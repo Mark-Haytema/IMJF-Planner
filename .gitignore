@@ -1,0 +1,7 @@
+node_modules
+.env
+deploy/vroom-conf
+deploy/osrm-data
+backups
+*.zip
+.DS_Store

@@ -1,0 +1,285 @@
+# IMJF planner (versie 0.12)
+
+Eigen routeplanner voor IkMaakJeFiets, als vervanging van Bumbal. Eén losse applicatie met vier schermen en VROOM als rekenmotor:
+
+| Scherm | Adres | Voor wie | Toegang |
+| --- | --- | --- | --- |
+| Planbord en beheer | `/beheer` | kantoor | wachtwoord (`ADMIN_PASSWORD`) |
+| Planportaal | `/plan/<token>` | klant | persoonlijke link |
+| Track & trace | `/volg/<token>` | klant | dezelfde persoonlijke link |
+| Monteur-pagina | `/monteur` | monteur (iPhone) | naam + pincode |
+
+Het bestaande portaal (op Replit) blijft waar het is. Het enige wat daar verandert: waar het nu een activiteit aanmaakt via de Bumbal-API, roept het straks `POST /api/v1/werkorders` van deze planner aan.
+
+## Zo werkt het
+
+1. Het portaal stuurt een gevalideerde werkorder naar de planner en krijgt een planlink terug. De klant krijgt die link ook per e-mail.
+2. De klant kiest een dag en een tijdvak: **09:00 - 14:00** of **12:00 - 18:00**. Alleen momenten die echt kunnen worden getoond:
+   - er staat op die dag een rit open (door kantoor opengezet), eventueel beperkt tot een regio (postcodes);
+   - de monteur van die rit heeft de vaardigheden die de klus vraagt;
+   - het sluitmoment is niet voorbij (standaard de dag ervoor om 17:00);
+   - de werkorder past nog in de route: VROOM rekent de rit door inclusief de nieuwe klant en de pauze.
+3. Op het sluitmoment wordt elke rit automatisch geoptimaliseerd. Kantoor kan op het planbord bijsturen (slepen, verdelen over monteurs) en klikt **Zet vast**. Elke klant krijgt dan een tijdvak van een uur.
+4. De monteur start zijn dienst op `/monteur`, meldt per stop "ik ga erheen", "aangekomen" en "klaar" of "niet gelukt".
+5. De klant ziet op `/volg/...` het tijdvak van een uur, dat meeschuift met de werkelijke voortgang. Zodra de monteur naar hém onderweg is, verschijnt de kaart met de live positie.
+
+## Nieuw in versie 0.12: cloud en GitHub
+
+- **GitHub.** `.github/workflows/test.yml` draait bij elke wijziging alle tests, met en zonder VROOM. `.github/workflows/deploy.yml` zet wat op `main` komt na geslaagde tests op de server.
+- **Bijwerken met terugzetten.** `deploy/werkbij.sh` maakt een back-up, haalt de nieuwe versie op, bouwt, controleert en zet de vorige versie terug als de nieuwe niet start.
+- **`deploy/CLOUD.md`**: de hele opzet stap voor stap (repository, server, sleutels).
+
+## Nieuw in versie 0.11: dashboard, kaart, regio's en instellingen
+
+- **Vandaag.** Een dashboard als startscherm: wat vraagt aandacht, hoeveel is er gedaan, wie is onderweg, de ritten met voortgang en volgende stop, de week in staafjes en alle routes op één kaart.
+- **Kaart.** Rustige, gedempte kaart waarop routes en stops opvallen; genummerde stops per rit in een eigen kleur, afgeronde stops hol, de bus als vierkant.
+- **Regio's tekenen.** Onder Regio's teken je een grens op de kaart: klikken om hoekpunten te zetten, slepen om te verplaatsen. De stippen zijn klantadressen van het laatste halfjaar. Een adres hoort bij een regio als de postcode in de lijst staat of als het binnen de grens ligt.
+- **Instellingen in tabbladen**: Boeken, Klant en berichten, WhatsApp, Rijden, Portaal en kantoor, Bedrijf. Nog steeds één knop Opslaan.
+- **Portaal.** Het menu heeft de donkere stijl van het portaal en een knop ernaartoe; "Open in portaal" bij een werkorder zodra het portaal een adres per ticket heeft. Voor de portaalcode: `statusVoorPortaal()` in het koppelpakket. Zie `deploy/portaal-koppeling/LEESMIJ.md`.
+- `start-lokaal.command` start alles lokaal in één keer; de lokale testgegevens blijven voortaan bewaard tussen versies.
+
+## Nieuw in versie 0.10: live gaan
+
+- **WhatsApp via WATI.** De planner stuurt klantberichten als goedgekeurd WATI-sjabloon, met de variabelen ingevuld. Per soort bericht kies je onder Instellingen het sjabloon; op de Systeem-pagina stuur je een test naar je eigen telefoon. Teksten, variabelen en instellen: `deploy/whatsapp-sjablonen.md`. Een geweigerd bericht staat bij Berichten en op de aandachtslijst.
+- **Installeren in één opdracht.** `sudo bash deploy/installeer.sh <domein>` op een verse Ubuntu-server: Docker, geheimen, starten, inrichting en back-up.
+- **`LIVEGANG.md`**: de kortste weg van zip naar in gebruik, stap voor stap.
+
+## Nieuw in versie 0.9: wat jullie in Bumbal gebruiken
+
+Gemaakt na het doorlopen van jullie Bumbal-omgeving. `npm run inrichting` zet de inrichting klaar zoals die in Bumbal stond: zeven zones, de soorten werk, tijdvakken en sluittijden.
+
+- **Soorten werk.** Naast een bezoek op locatie kent de planner nu ophalen en afleveren. Elk soort heeft eigen teksten voor de klant en mag eigen boekregels hebben.
+- **Boekregels.** Per weekdag instelbaar welke tijdvakken te kiezen zijn (maandag 10:00-14:00 in plaats van 09:00-14:00) en tot wanneer de klant kan boeken (donderdag na 19:00 schuift door naar maandag). Standaard onder Instellingen, afwijkend per soort werk onder Soorten werk.
+- **Ritten per soort werk en met meer zones.** Een rit is voor alle werk, alleen op locatie, of alleen ophalen en afleveren, en kan in meerdere zones rijden. Ritten hebben een naam ("Route AMST") en een voertuig.
+- **Geblokkeerde dagen** voor het hele bedrijf, en een vaste week die om de week kan rijden (even of oneven weken).
+- **Laden en lossen op het depot** gaat van de rijtijd af.
+- **Akkoordverklaring.** Bij afronden bevestigt de klant op de telefoon van de monteur dat het werk gedaan is, met naam. Verplicht te maken bij reparatie en afleveren.
+- **Bedankmail** na afronden, met de vraag om een beoordeling.
+- **Je-vorm** in alle Nederlandse berichten en klantpagina's.
+- **Prioriteit** per werkorder: voorrang staat vooraan in de wachtrij en krijgt bij krapte als eerste een plek.
+- **WhatsApp**, op drie manieren:
+  - Kantoor en monteur openen met één knop WhatsApp met het juiste bericht al ingevuld; versturen doe je zelf.
+  - Klanten krijgen op hun pagina een knop "Stuur ons een WhatsApp" (nummer onder Instellingen).
+  - Automatisch: zet `WHATSAPP_WEBHOOK_URL` en de planner stuurt elk klantbericht ook daarheen (`{ kanaal, naar, soort, taal, referentie, klant_naam, onderwerp, tekst, link }`, ondertekend met `WHATSAPP_WEBHOOK_SECRET`). Daarachter hangt jullie WhatsApp Business-dienst, die het als goedgekeurd sjabloon verstuurt. De planner praat niet zelf met WhatsApp.
+
+Voor het portaal: stuur `"werksoort": "ophalen"` of `"afleveren"` mee (of `"soort"`), en zo nodig `"prioriteit": "hoog"`.
+
+Let op bij bijwerken vanaf 0.8: de sluitregel is preciezer geworden. Met "minimaal dagen vooruit" op 2 of hoger schuift de eerste dag na het sluituur nu ook een dag op.
+
+## Nieuw in versie 0.8: klaar maken voor een proef
+
+Deze versie is gemaakt na een kritische doorlichting onder belasting. Het draaiboek voor de proef staat in `PILOT.md`.
+
+Gevonden en hersteld:
+
+- Het bericht "nieuw tijdvak" kon niet worden gemaakt en verdween zonder melding. Hersteld; berichten die mislukken staan nu op de Systeem-pagina.
+- Na heropenen en opnieuw vastzetten kreeg elke klant opnieuw een e-mail. Nu alleen wie een ander uur krijgt.
+- Een uitgeschakeld account of een uitgeschakelde monteur bleef ingelogd tot het cookie verliep. Nu stopt de toegang direct.
+- Een back-up die binnen dezelfde minuut werd gemaakt overschreef de vorige. Bestandsnamen hebben nu seconden, en er is een getest `deploy/herstel.sh`.
+- De planner start in productie niet meer met ontbrekende of voorbeeldgeheimen.
+- Statusmeldingen aan het portaal worden bij een fout nog twee keer geprobeerd.
+- Twee keer dezelfde afmelding van een monteur (dubbel tikken, haperend bereik) is geen fout meer.
+
+Nieuw voor het team:
+
+- **Aandachtslijst** bovenaan het planbord: rit niet vastgezet, monteur niet gestart, afspraak past niet in de route, adres niet gevonden, mislukte e-mails, afspraken die nooit zijn afgemeld, niet gelukte bezoeken zonder vervolg.
+- **Andere monteur**: een rit overdragen aan een collega, of bij uitval de stops verdelen over de andere ritten. Alleen klanten met een ander uur krijgen bericht.
+- **Herinnering** aan klanten die na drie dagen nog niet hebben gepland (hooguit twee keer, instelbaar).
+- **Meldingen aan kantoor** per e-mail: niet gelukt bezoek, melding van een monteur, en een dagoverzicht na het sluitmoment.
+- **Meldingen uit het team**: monteurs en kantoor leggen vast wat ze tegenkomen; te downloaden als CSV.
+- **Notitie van kantoor** bij een werkorder en **bericht opnieuw sturen**.
+- **Systeem-pagina** (beheerder): versie, rekenmotor, controle van de inrichting, testbericht en foutenlijst.
+- **Proef naast Bumbal**: `hoortBijProef()` in het koppelpakket stuurt alleen een proefgebied naar de planner.
+- `scripts/belastingproef.js` en `/gezond?alles=1` voor bewaking.
+
+## Nieuw in versie 0.7
+
+- **Eigen accounts voor kantoor.** Onder Gebruikers maak je per persoon een account (planner of beheerder). Een planner kan alles behalve instellingen en gebruikers wijzigen. Het algemene `ADMIN_PASSWORD` blijft werken als noodingang (laat het e-mailveld dan leeg).
+- **Geschiedenis per werkorder.** Klik op een klant of referentie: je ziet alle gegevens, wie wat wanneer deed (portaal, klant, monteur, planner), de verstuurde berichten en de foto's.
+- **Vaste weekindeling.** Leg vast welke monteur op welke weekdag rijdt; de planner zet die ritten elk uur vanzelf open (instelling "weken vooruit", standaard 4). Feestdagen en afwezigheid worden overgeslagen, en een rit die je bewust verwijdert komt niet terug.
+- **Afwezigheid.** Meld een monteur afwezig: lege ritten vervallen, ritten met klanten worden genoemd zodat je ze kunt verplaatsen.
+- **Weekoverzicht.** Bovenaan Ritten: per monteur per dag het aantal stops en hoe vol de werktijd is.
+- **Wachtlijst.** Is er geen moment vrij, dan kan de klant om een seintje vragen. Zodra er plek is die voor deze klant echt past, krijgt hij één e-mail.
+- **Engels.** De klant kan zijn pagina's op Engels zetten; de e-mails volgen. Het portaal mag ook `"taal": "en"` meesturen.
+- **Opmerking voor de monteur.** De klant kan iets achterlaten ("fiets staat in de schuur"); de monteur ziet het bij de stop.
+- **Spoed invoegen.** Een werkorder invoegen op een rit die al vaststaat of onderweg is, op de plek met de minste omweg. De klant krijgt direct een tijdvak.
+- **Opnieuw plannen.** Na een niet gelukt of geannuleerd bezoek maak je met één knop een nieuwe poging. Het oude bezoek blijft in de rapportage (referentie krijgt `~1`), de klantlink en de referentie voor het portaal blijven gelijk.
+- **Monteur-pagina.** Eigen vensters met snelle redenen in plaats van de kale browservraag.
+
+## Nieuw in versie 0.6
+
+- **Koppelpakket voor het portaal** in `deploy/portaal-koppeling/`: een kant-en-klare client, een voorbeeld voor het ontvangen van statusmeldingen, en uitleg. Daarnaast neemt de planner op `POST /api/bumbal/activity/set` dezelfde velden aan als de Bumbal-API, zodat het portaal met weinig wijzigingen kan overstappen.
+- **iPhone-app-schil** in `app/`: een Capacitor-project om de monteur-pagina heen, zodat locatie delen doorgaat met het scherm uit. Aangemaakt en gecontroleerd tot en met het iOS-project; bouwen en testen moet op een Mac met Xcode. Zie `app/LEESMIJ.md`.
+- **Vertragingsbericht**: loopt de monteur meer dan een instelbaar aantal minuten uit op het gemelde uur, dan krijgt de klant één keer een e-mail met de nieuwe verwachte tijd. De aankomsttijden worden nu elke minuut bijgewerkt, ook als niemand naar een scherm kijkt.
+- **Foto bij een stop**: de monteur kan foto's maken; kantoor ziet ze op het planbord.
+- **Afspraak afzeggen**: de klant kan zijn afspraak zelf afzeggen zolang verzetten ook kan, en later een nieuw moment kiezen.
+- **Feestdagen** worden overgeslagen bij het openzetten van ritten (uit te zetten).
+- **Routelijst afdrukken** per rit, of bewaren als pdf: het vangnet als telefoon of planner het niet doet.
+- **Bewaartermijn**: klantgegevens van afgehandelde werkorders worden na een instelbaar aantal maanden gewist; datum, postcodegebied, tijden en status blijven voor de rapportage.
+- **Beveiliging**: pagina's sturen geen verwijzer meer mee (de persoonlijke links van klanten bevatten een geheim token), en API-antwoorden worden niet opgeslagen door de browser.
+- **Back-upscript** in `deploy/backup.sh`.
+
+## Nieuw in versie 0.5
+
+- **Nieuwe vormgeving** voor alle schermen en de e-mails, in de stijl van afspraak.ikmaakjefiets.nl: het oranje van het merk, het lettertype Plus Jakarta Sans, en een donkere weergave die het toestel volgt. Huiskleur en logo zijn instelbaar onder Instellingen.
+- **Dagverloop** op het planbord: per monteur de dag als tijdlijn, met elke stop als blok, de pauze, en vandaag een lijn voor "nu". Daarboven de dag in cijfers, waaronder hoeveel stops uitlopen.
+- **Beoordeling door de klant**: na het bezoek kan de klant op de volgpagina 1 tot 5 sterren en een opmerking geven. Het resultaat staat in de rapportage, de CSV en de statusmelding naar het portaal.
+- **Zet in agenda**: de klant kan zijn afspraak als agenda-item downloaden.
+- **Afmelden zonder bereik**: de monteur kan stops afmelden zonder verbinding. De afmeldingen worden op het toestel bewaard met het tijdstip van drukken en verstuurd zodra er weer bereik is.
+- **Opgemaakte e-mails** met een knop naar de plan- of volgpagina.
+- **Filter op status** in de werkorderlijst.
+
+## Rekenmotor
+
+Alle planberekeningen lopen via `src/rekenmotor.js`:
+
+- **VROOM** (via vroom-express) doet de beschikbaarheidscontrole, het optimaliseren van een rit en het verdelen van een dag over monteurs. Tijdvakken, werktijden, pauze en "welke monteur mag deze klus doen" gaan als beperkingen mee.
+- De planner levert zelf de **reistijdmatrix** aan VROOM. Met OSRM zijn dat echte rijtijden voor het optimaliseren; zonder OSRM een schatting op afstand (snelheid, omrijfactor en parkeertijd zijn instelbaar). Zo rekenen VROOM en de live aankomsttijden met dezelfde uitgangspunten.
+- **Verdelen over monteurs** verdeelt eerst gelijk (geen monteur krijgt veel meer stops dan een ander). VROOM kiest uit zichzelf de minste reistijd en laat dan gerust een monteur thuis; dat is hier niet de bedoeling. Past gelijk verdelen niet door regio's of vaardigheden, dan verdeelt hij vrij.
+- **Vangnet:** is VROOM even niet bereikbaar, of is `VROOM_URL` niet ingesteld, dan rekent een ingebouwde rekenmotor met dezelfde regels. Klanten kunnen dan gewoon blijven boeken. Het planbord meldt bij elke berekening welke motor rekende, en Instellingen toont of VROOM bereikbaar is.
+
+## Zelf testen op je eigen computer
+
+Met Docker Desktop staat alles in een paar minuten klaar, inclusief VROOM en een testmailbox:
+
+```
+docker compose -f docker-compose.lokaal.yml up -d --build
+docker compose -f docker-compose.lokaal.yml exec planner node scripts/demo.js
+docker compose -f docker-compose.lokaal.yml exec planner node scripts/testdag.js
+```
+
+Daarna: planbord op http://localhost:3000/beheer (wachtwoord `test`), testmailbox op http://localhost:8025. **`TESTEN.md` beschrijft stap voor stap wat je kunt doorlopen**, inclusief een gesimuleerde monteur die de route rijdt zodat je track & trace live ziet bewegen.
+
+## Hosten met Docker (aanbevolen)
+
+Nodig: een server (VPS) met Docker, en een (sub)domein dat naar die server wijst, bijvoorbeeld `plan.ikmaakjefiets.nl`.
+
+1. Zet deze map op de server.
+2. `cp deploy/.env.voorbeeld .env` en vul domein, wachtwoorden en `PORTAL_API_KEY` in.
+3. `docker compose up -d`
+
+Dat start vier onderdelen: de planner, PostgreSQL, VROOM, en Caddy voor HTTPS met een automatisch certificaat. Controleren of alles draait: `docker compose ps` en `https://<domein>/gezond`. De tabellen worden bij de eerste start aangemaakt. Ga daarna naar `https://<domein>/beheer`.
+
+**Echte rijtijden (OSRM), optioneel:**
+
+1. `sh deploy/osrm-voorbereiden.sh` downloadt de kaart van Nederland en bereidt hem voor. Dat vraagt eenmalig enkele GB werkgeheugen en schijfruimte.
+2. Zet `OSRM_URL=http://osrm:5000` in `.env`.
+3. `docker compose --profile osrm up -d`
+
+Voorbeeldgegevens om meteen iets te zien: `docker compose exec planner node scripts/demo.js`.
+
+Back-up van de database: `sh deploy/backup.sh` (bewaart de laatste 14; zie het script voor een dagelijkse back-up en voor terugzetten).
+
+## Lokaal draaien (ontwikkelen)
+
+Node 20 of hoger en een PostgreSQL-database:
+
+```
+npm install
+DATABASE_URL=postgresql://... ADMIN_PASSWORD=... VROOM_URL=http://localhost:3000 npm start
+```
+
+Zonder `VROOM_URL` werkt alles ook, op de ingebouwde rekenmotor. Zie `.env.example` voor alle instellingen.
+
+## Eerste inrichting
+
+In `/beheer`, in deze volgorde:
+
+1. **Instellingen**: controleer depot (Lemelerbergweg 48), tijdvakken, sluitmoment en pauze. Bovenaan staat of VROOM bereikbaar is.
+2. **Monteurs**: naam, pincode en eventueel vaardigheden (bv. `e-bike`).
+3. **Regio's**: naam en postcodes, bv. `1101-1109, 1011`.
+4. **Werksoorten**: code, naam, duur en eventueel vereiste vaardigheden.
+5. **Ritten**: zet per monteur ritten open voor een periode en weekdagen, met of zonder regio.
+
+## Koppeling met het portaal
+
+Alle aanroepen krijgen de header `Authorization: Bearer <PORTAL_API_KEY>`.
+
+**Werkorder (activiteit) aanleveren of bijwerken** - `POST /api/v1/werkorders`
+
+```json
+{
+  "referentie": "WO-2026-0123",
+  "klant": { "naam": "J. Jansen", "email": "klant@example.com", "telefoon": "0612345678" },
+  "adres": { "straat": "Voorbeeldstraat", "huisnummer": "12", "postcode": "1102 AB", "plaats": "Amsterdam" },
+  "werksoort": "reparatie",
+  "duur_min": 45,
+  "omschrijving": "Achterband lek, remmen afstellen",
+  "klanttype": "particulier"
+}
+```
+
+Antwoord:
+
+```json
+{
+  "referentie": "WO-2026-0123",
+  "status": "planbaar",
+  "plan_url": "https://.../plan/3f9c...",
+  "volg_url": "https://.../volg/3f9c...",
+  "datum": null, "tijdvak": null, "verwacht_van": null, "verwacht_tot": null,
+  "adres_gevonden": true
+}
+```
+
+- Alleen `referentie` is verplicht; `werksoort`, `duur_min`, `klanttype`, `vaardigheden` en `adres.lat`/`adres.lon` zijn optioneel.
+- Zonder coördinaten zoekt de planner het adres op via PDOK. Een adres telt alleen als gevonden wanneer de postcode exact klopt. Lukt dat niet, dan wordt de status `adres_onbekend` en verschijnt de werkorder op het planbord om te corrigeren.
+- Dezelfde `referentie` nog eens sturen werkt de werkorder bij.
+- `"stuur_planlink": false` als het portaal de link liever zelf toont of mailt.
+
+**Overige aanroepen**
+
+| Aanroep | Doet |
+| --- | --- |
+| `GET /api/v1/werkorders/:referentie` | Actuele status, datum, tijdvak en verwacht uur |
+| `GET /api/v1/werkorders/:referentie/opties` | Beschikbare dagen en tijdvakken (om de keuze in het portaal zelf te tonen) |
+| `DELETE /api/v1/werkorders/:referentie` | Annuleren |
+
+Kant-en-klare voorbeeldaanroepen staan in `deploy/api-voorbeelden.http`.
+
+**Statusmeldingen terug naar het portaal**: zet `PORTAL_WEBHOOK_URL`. Elke melding, gelukt of mislukt, is terug te lezen onder het tabblad Berichten. Bij elke wijziging stuurt de planner een `POST` met
+`{ referentie, status, datum, tijdvak, verwacht_van, verwacht_tot, reden, notitie, volg_url }`. Met `PORTAL_WEBHOOK_SECRET` krijgt het bericht een
+header `X-Planner-Signature` (HMAC-SHA256 van de body).
+
+Statussen: `adres_onbekend`, `planbaar`, `dag_gekozen`, `ingepland`, `onderweg`, `aangekomen`, `afgerond`, `niet_gelukt`, `geannuleerd`.
+
+## Testen
+
+```
+DATABASE_URL=postgresql://.../planner_test VROOM_URL=http://localhost:3000 npm test
+```
+
+Let op: de test maakt de opgegeven database leeg. Gebruik een aparte testdatabase. Met `VROOM_URL` draait alles tegen de echte VROOM, zonder tegen de ingebouwde rekenmotor. Zonder `DATABASE_URL` draaien alleen de rekentests.
+
+## Wat deze versie nog niet doet
+
+- **Locatie delen op de achtergrond** werkt alleen in de iPhone-app uit `app/`, en die is nog niet gebouwd of getest. In de browser wordt de positie gedeeld zolang de pagina open en het scherm aan is; gaat de iPhone op slot, dan stopt het delen tot de monteur terugkomt.
+- **Foto's versturen** kan alleen met bereik; afmelden kan ook zonder.
+- **Beschikbaarheid rekent met de reistijdschatting**, ook als OSRM draait. Dat houdt het planportaal snel; de echte route wordt bij het optimaliseren met OSRM-tijden berekend.
+- **Verdelen bij het boeken.** Een klant wordt bij het kiezen op de eerste passende rit gezet; pas "Verdeel over monteurs" kijkt naar de hele dag.
+- **Alleen e-mail** (via `SMTP_URL`). Zonder SMTP worden berichten bewaard onder het tabblad Berichten, maar niet verstuurd.
+- **Eén organisatie.** Elke tabel heeft al een `organisatie_id`, maar er is nog geen scherm om meerdere organisaties te beheren.
+- **Kaarttegels** komen van de openbare OpenStreetMap-server. Voor productie is een eigen tegelaanbieder netter.
+
+## Indeling van de code
+
+```
+src/server.js          start, routes en de minuutronde voor het sluitmoment
+src/schema.sql         tabellen
+src/planning.js        beschikbaarheid, kiezen, optimaliseren, verdelen, vastzetten, automatisch sluiten, live aankomsttijd
+src/rekenmotor.js      VROOM-koppeling (vertaling heen en terug) met de ingebouwde rekenmotor als vangnet
+src/optimizer.js       ingebouwde rekenmotor
+src/reistijd.js        reistijdschatting of OSRM
+src/geocode.js         adres opzoeken via PDOK
+src/berichten.js       e-mail en webhook
+src/routes/            portaal-API, klant, monteur, beheer
+public/                de vier schermen
+scripts/demo.js        voorbeeldgegevens (monteurs, regio's, ritten, werkorders)
+scripts/testdag.js     complete testdag voor vandaag
+scripts/simuleer.js    gesimuleerde monteur die de rit van vandaag rijdt
+deploy/                Caddyfile, voorbeeld-.env, OSRM-voorbereiding, back-upscript en het koppelpakket voor het portaal
+app/                   iPhone-app-schil (Capacitor) voor locatie delen met het scherm uit
+Dockerfile, docker-compose.yml (server), docker-compose.lokaal.yml (testen op eigen computer)
+TESTEN.md              testplan
+test/                  rekentests, VROOM-vertaling en twee volledige doorlopen
+```

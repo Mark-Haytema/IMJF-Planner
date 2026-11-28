@@ -1,0 +1,13 @@
+{
+  "appId": "nl.ikmaakjefiets.monteur",
+  "appName": "IMJF Route",
+  "webDir": "www",
+  "appendUserAgent": "IMJFMonteurApp",
+  "server": {
+    "url": "https://plan.ikmaakjefiets.nl/monteur",
+    "allowNavigation": ["plan.ikmaakjefiets.nl"]
+  },
+  "ios": {
+    "contentInset": "automatic"
+  }
+}

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Afspraak plannen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="/stijl.css">
+</head>
+<body>
+<main class="smal" id="app"><p class="zacht">Laden...</p></main>
+<script type="module">
+import { api, h, tokenUitPad, merk, merkKop } from '/gedeeld.js';
+import { t } from '/teksten.js';
+const token = tokenUitPad();
+const app = document.getElementById('app');
+const huisstijl = await merk();
+let melding = null, T = t('nl');
+
+// Kop met rechts de knop om van taal te wisselen; de keuze geldt ook voor de e-mails.
+const kop = d => h('div', { class: 'rij tussen', style: 'align-items:flex-start' }, merkKop(huisstijl),
+  h('button', { class: 'mini', lang: d.taal === 'en' ? 'nl' : 'en', onclick: async () => { await api(`/plan/${token}/taal`, { body: { taal: d.taal === 'en' ? 'nl' : 'en' } }); laad(); } }, T('taal_wissel')));
+
+// 'dinsdag 17 november' -> datumblokje met weekdag, dagnummer en maand
+function datumBlok(tekst) {
+  const [wd, nr, mnd] = tekst.split(' ');
+  return h('div', { class: 'datum', 'aria-hidden': 'true' }, h('span', { class: 'wd' }, wd.slice(0, 2)), h('span', { class: 'nr' }, nr), h('span', { class: 'mnd' }, mnd.slice(0, 3)));
+}
+
+async function laad() {
+  let d;
+  try { d = await api(`/plan/${token}`); }
+  catch (e) { app.replaceChildren(merkKop(huisstijl), h('div', { class: 'melding fout' }, e.message)); return; }
+  if (document.activeElement?.tagName === 'TEXTAREA') return; // niet verversen terwijl iemand typt
+  T = t(d.taal);
+  document.documentElement.lang = d.taal === 'en' ? 'en' : 'nl';
+  document.title = `${T('plan_titel')} - ${d.bedrijf}`;
+  const delen = [
+    kop(d),
+    h('h1', {}, d.afspraak ? T('afspraak_titel') : T(d.soort === 'stop' ? 'plan_titel' : `plan_titel_${d.soort}`)),
+    h('p', { class: 'zacht' }, T(d.soort === 'stop' ? 'komt_naar' : `komt_naar_${d.soort}`), h('strong', { style: 'color:var(--inkt)' }, d.adres || T('uw_adres')), '.'),
+    melding,
+  ];
+
+  if (d.afspraak) {
+    delen.push(h('div', { class: 'kaart' },
+      h('div', { class: 'zacht klein' }, T('gepland_op')),
+      h('div', { class: 'groot-tijd hoofd' }, d.afspraak.datum_tekst),
+      h('p', {}, T('tussen'), h('strong', {}, d.afspraak.label), T('uur_later')),
+      h('div', { class: 'rij' },
+        h('a', { class: 'knop primair', href: `/volg/${token}` }, T('volgen')),
+        ['dag_gekozen', 'ingepland'].includes(d.status) ? h('a', { class: 'knop', href: `/api/plan/${token}/afspraak.ics` }, T('agenda')) : null,
+        d.mag_kiezen ? h('button', { class: 'gevaar', onclick: afzeggen }, T('afzeggen')) : null)));
+    if (['dag_gekozen', 'ingepland'].includes(d.status)) delen.push(opmerking(d));
+  }
+
+  if (d.status === 'adres_onbekend') {
+    delen.push(h('div', { class: 'melding let-op' }, T('adres_onbekend')));
+  } else if (d.mag_kiezen) {
+    const kaart = h('div', { class: 'kaart' }, h('h2', {}, d.afspraak ? T('verzetten') : T('kies')));
+    if (!d.dagen.length) {
+      kaart.append(h('p', { class: 'zacht' }, T('geen_plek'), d.op_wachtlijst ? ` ${T('seintje_aan')}` : ''),
+        h('button', { class: d.op_wachtlijst ? '' : 'primair', onclick: async () => { try { await api(`/plan/${token}/wachtlijst`, { body: { aan: !d.op_wachtlijst } }); } catch (e) { melding = h('div', { class: 'melding fout' }, e.message); } laad(); } }, d.op_wachtlijst ? T('seintje_uit') : T('seintje')));
+    } else {
+      kaart.append(h('ul', { class: 'dagen' }, d.dagen.map(dag => h('li', { class: 'dag' },
+        datumBlok(dag.tekst),
+        h('div', { class: 'vakken', role: 'group', 'aria-label': dag.tekst }, d.tijdvakken.map(tv => {
+          const vrij = dag.tijdvakken.includes(tv.code);
+          const huidig = d.afspraak && d.afspraak.datum === dag.datum && d.afspraak.tijdvak === tv.code;
+          return h('button', { class: huidig ? 'gekozen' : '', disabled: !vrij || huidig, 'aria-label': `${dag.tekst}, ${tv.label}${huidig ? `, ${T('uw_keuze')}` : vrij ? '' : `, ${T('vol_kort')}`}`, onclick: () => kies(dag, tv) }, tv.label.replace(' - ', ' – '));
+        }))))));
+      kaart.append(h('p', { class: 'zacht klein', style: 'margin:.9rem 0 0' }, T('vol')));
+    }
+    delen.push(kaart);
+  } else if (d.afspraak) {
+    delen.push(h('p', { class: 'zacht klein' }, T('niet_meer')));
+  }
+  if (huisstijl?.whatsapp) delen.push(h('p', { style: 'margin-top:1rem' }, h('a', { class: 'knop wa', href: huisstijl.whatsapp, target: '_blank', rel: 'noopener' }, T('whatsapp'))));
+  app.replaceChildren(...delen.filter(Boolean));
+}
+
+// Opmerking voor de monteur, te wijzigen tot de monteur op pad gaat.
+function opmerking(d) {
+  const veld = h('textarea', { rows: 2, maxlength: 500, placeholder: T('opmerking_hulp') });
+  veld.value = d.klant_opmerking || '';
+  const knop = h('button', { onclick: async () => {
+    try { await api(`/plan/${token}/opmerking`, { body: { tekst: veld.value } }); knop.textContent = T('opgeslagen'); setTimeout(() => { knop.textContent = T('opslaan'); }, 2000); }
+    catch (e) { melding = h('div', { class: 'melding fout' }, e.message); laad(); }
+  } }, T('opslaan'));
+  return h('div', { class: 'kaart' }, h('label', { style: 'font-size:1rem;color:var(--inkt);font-weight:700' }, T('opmerking_titel'), veld), knop);
+}
+
+async function afzeggen() {
+  if (!confirm(T('afzeg_vraag'))) return;
+  try {
+    await api(`/plan/${token}/afzeggen`, { method: 'POST' });
+    melding = h('div', { class: 'melding' }, T('afgezegd'));
+  } catch (e) { melding = h('div', { class: 'melding fout' }, e.message); }
+  await laad();
+}
+
+async function kies(dag, tv) {
+  if (!confirm(T('bevestig', dag.tekst, tv.label))) return;
+  try {
+    await api(`/plan/${token}/kies`, { body: { datum: dag.datum, tijdvak: tv.code } });
+    melding = h('div', { class: 'melding' }, T('vast'));
+  } catch (e) {
+    melding = h('div', { class: 'melding fout' }, e.message);
+  }
+  await laad();
+  scrollTo({ top: 0, behavior: 'smooth' });
+}
+laad();
+</script>
+</body>
+</html>

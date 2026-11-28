@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Routelijst</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
+<style>
+  /* Routelijst op papier: de noodoplossing als telefoon of planner het niet doet. Altijd licht, ook in donkere weergave. */
+  body { font: 400 12pt/1.4 "Plus Jakarta Sans", -apple-system, "Segoe UI", sans-serif; color: #1F1F1F; background: #fff; margin: 0; padding: 1.5rem; max-width: 60rem; margin-inline: auto; }
+  h1 { font-size: 20pt; font-weight: 800; letter-spacing: -.02em; margin: 0 0 .2rem; }
+  p { margin: 0 0 1rem; color: #555; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: .5rem .5rem; border-bottom: 1px solid #ccc; vertical-align: top; }
+  th { font-size: 9pt; font-weight: 700; color: #555; }
+  td.nr { font-weight: 800; font-size: 14pt; width: 2rem; }
+  td.vak { width: 3.2rem; }
+  td.vak span { display: inline-block; width: 1.3rem; height: 1.3rem; border: 2px solid #1F1F1F; border-radius: 4px; }
+  tr.pauze td { color: #555; font-style: italic; background: #f3f3f3; }
+  .klein { font-size: 10pt; color: #555; }
+  tr { break-inside: avoid; }
+  button { font: inherit; padding: .5rem 1rem; margin-bottom: 1rem; }
+  @media print { button { display: none; } body { padding: 0; } }
+</style>
+</head>
+<body>
+<button onclick="print()">Afdrukken of bewaren als pdf</button>
+<div id="app">Laden...</div>
+<script type="module">
+import { api, h } from '/gedeeld.js';
+const vraag = new URLSearchParams(location.search);
+const app = document.getElementById('app');
+try {
+  const d = await api(`/beheer/dag/${vraag.get('datum')}`);
+  const r = d.ritten.find(x => String(x.id) === vraag.get('rit'));
+  if (!r) throw new Error('Deze rit bestaat niet (meer).');
+  const dag = new Date(d.datum + 'T00:00:00Z').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  document.title = `Routelijst ${r.monteur_naam} ${d.datum}`;
+  const rijen = [];
+  let pauzeGezet = false;
+  for (const s of r.stops.filter(x => x.volgorde != null)) {
+    if (r.pauze && !pauzeGezet && s.gepland_aankomst_min > r.pauze_start_min) { pauzeGezet = true; rijen.push(h('tr', { class: 'pauze' }, h('td'), h('td', { colspan: 5 }, `Pauze ${r.pauze}`))); }
+    rijen.push(h('tr', {},
+      h('td', { class: 'nr' }, s.volgorde),
+      h('td', {}, s.gepland, h('div', { class: 'klein' }, `klant: ${s.klant_venster || s.tijdvak}`)),
+      h('td', {}, h('strong', {}, s.klant_naam), h('div', {}, `${s.straat || ''} ${s.huisnummer || ''}, ${s.postcode || ''} ${s.plaats || ''}`), h('div', { class: 'klein' }, [s.telefoon, s.extern_ref].filter(Boolean).join(', '))),
+      h('td', {}, s.werksoort || '', h('div', { class: 'klein' }, `${s.duur_min} min`), s.omschrijving ? h('div', { class: 'klein' }, s.omschrijving) : null),
+      h('td', { class: 'vak' }, h('span')), h('td', { style: 'width:28%' })));
+  }
+  app.replaceChildren(
+    h('h1', {}, `Routelijst ${r.monteur_naam}`),
+    h('p', {}, `${dag}, vertrek ${r.start} vanaf ${d.depot.adres}, ${rijen.length - (pauzeGezet ? 1 : 0)} stops`),
+    h('table', {}, h('thead', {}, h('tr', {}, ['#', 'Gepland', 'Klant en adres', 'Klus', 'Klaar', 'Notitie'].map(k => h('th', {}, k)))), h('tbody', {}, rijen)));
+} catch (e) {
+  app.replaceChildren(h('p', {}, e.status === 401 ? 'Log eerst in op het planbord en open de routelijst daarna opnieuw.' : e.message));
+}
+</script>
+</body>
+</html>

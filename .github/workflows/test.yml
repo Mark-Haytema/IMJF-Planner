@@ -1,0 +1,44 @@
+# Draait bij elke wijziging alle tests: één keer met de ingebouwde rekenmotor en één keer met VROOM.
+name: Tests
+on:
+  push:
+    branches-ignore: [main]   # op main draait de uitrol deze tests zelf
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        rekenmotor: [ingebouwd, vroom]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: planner_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: VROOM starten
+        if: matrix.rekenmotor == 'vroom'
+        run: |
+          docker run -d --name vroom -p 3999:3000 ghcr.io/vroom-project/vroom-docker:v1.14.0
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:3999/health >/dev/null && break; sleep 2; done
+          echo "VROOM_URL=http://127.0.0.1:3999" >> "$GITHUB_ENV"
+      - run: npm test
+        env:
+          DATABASE_URL: postgresql://postgres:test@127.0.0.1:5432/planner_test

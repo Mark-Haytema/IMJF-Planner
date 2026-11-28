@@ -1,0 +1,45 @@
+### Voorbeeldaanroepen voor de koppeling met het portaal.
+### Te gebruiken met de REST Client-extensie van VS Code, of als voorbeeld voor curl/fetch.
+### Lokaal testen: sleutel "test-sleutel". Op de server: de waarde van PORTAL_API_KEY.
+
+@basis = http://localhost:3000
+@sleutel = test-sleutel
+
+### 1. Activiteit (werkorder) aanleveren - antwoord bevat plan_url voor de klant
+POST {{basis}}/api/v1/werkorders
+Authorization: Bearer {{sleutel}}
+Content-Type: application/json
+
+{
+  "referentie": "WO-TEST-001",
+  "klant": { "naam": "Test Klant", "email": "klant@example.com", "telefoon": "0612345678" },
+  "adres": { "straat": "Bijlmerdreef", "huisnummer": "100", "postcode": "1102 CT", "plaats": "Amsterdam" },
+  "werksoort": "reparatie",
+  "omschrijving": "Achterband lek",
+  "klanttype": "particulier"
+}
+
+### 2. Status opvragen
+GET {{basis}}/api/v1/werkorders/WO-TEST-001
+Authorization: Bearer {{sleutel}}
+
+### 3. Beschikbare dagen en tijdvakken (als het portaal de keuze zelf wil tonen)
+GET {{basis}}/api/v1/werkorders/WO-TEST-001/opties
+Authorization: Bearer {{sleutel}}
+
+### 4. Annuleren
+DELETE {{basis}}/api/v1/werkorders/WO-TEST-001
+Authorization: Bearer {{sleutel}}
+
+### Hetzelfde met curl:
+# curl -X POST http://localhost:3000/api/v1/werkorders \
+#   -H "Authorization: Bearer test-sleutel" -H "Content-Type: application/json" \
+#   -d '{"referentie":"WO-TEST-002","klant":{"naam":"Test Klant","email":"klant@example.com"},"adres":{"postcode":"1102 CT","huisnummer":"100"},"werksoort":"reparatie"}'
+
+### En vanuit JavaScript in het portaal (op de plek van de Bumbal-aanroep):
+# const res = await fetch(`${process.env.PLANNER_URL}/api/v1/werkorders`, {
+#   method: 'POST',
+#   headers: { Authorization: `Bearer ${process.env.PLANNER_API_KEY}`, 'Content-Type': 'application/json' },
+#   body: JSON.stringify({ referentie: werkorder.id, klant: { naam, email, telefoon }, adres: { postcode, huisnummer, straat, plaats }, werksoort: 'reparatie', omschrijving }),
+# });
+# const { plan_url, status } = await res.json();   // plan_url tonen of mailen aan de klant

@@ -1,0 +1,88 @@
+# Alles wat de planner nodig heeft op één server:
+#   planner  - deze applicatie
+#   db       - PostgreSQL
+#   vroom    - de rekenmotor (VROOM + vroom-express)
+#   osrm     - echte rijtijden op de Nederlandse kaart (optioneel, zie deploy/osrm-voorbereiden.sh)
+#   caddy    - HTTPS met een automatisch certificaat voor jullie domein
+#
+# Starten zonder OSRM:  docker compose up -d
+# Starten met OSRM:     docker compose --profile osrm up -d   (en OSRM_URL=http://osrm:5000 in .env)
+services:
+  planner:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      vroom:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql://planner:${DB_WACHTWOORD}@db:5432/planner
+      VROOM_URL: http://vroom:3000
+      OSRM_URL: ${OSRM_URL:-}
+      BASE_URL: https://${DOMEIN}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      SESSION_SECRET: ${SESSION_SECRET}
+      PORTAL_API_KEY: ${PORTAL_API_KEY}
+      PORTAL_WEBHOOK_URL: ${PORTAL_WEBHOOK_URL:-}
+      PORTAL_WEBHOOK_SECRET: ${PORTAL_WEBHOOK_SECRET:-}
+      WHATSAPP_WEBHOOK_URL: ${WHATSAPP_WEBHOOK_URL:-}
+      WHATSAPP_WEBHOOK_SECRET: ${WHATSAPP_WEBHOOK_SECRET:-}
+      WATI_API_URL: ${WATI_API_URL:-}
+      WATI_TOKEN: ${WATI_TOKEN:-}
+      WATI_CHANNEL_NUMBER: ${WATI_CHANNEL_NUMBER:-}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/gezond"]
+      interval: 15s
+      timeout: 3s
+      retries: 10
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: planner
+      POSTGRES_PASSWORD: ${DB_WACHTWOORD}
+      POSTGRES_DB: planner
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U planner -d planner"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  vroom:
+    image: ghcr.io/vroom-project/vroom-docker:v1.14.0
+    restart: unless-stopped
+    environment:
+      VROOM_ROUTER: osrm
+    volumes:
+      - ./deploy/vroom-conf:/conf
+
+  osrm:
+    profiles: ["osrm"]
+    image: ghcr.io/project-osrm/osrm-backend
+    restart: unless-stopped
+    command: osrm-routed --algorithm mld --max-table-size 500 /data/netherlands-latest.osrm
+    volumes:
+      - ./deploy/osrm-data:/data
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [planner]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMEIN: ${DOMEIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+
+volumes:
+  dbdata:
+  caddydata:

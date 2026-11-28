@@ -1,0 +1,70 @@
+# Alles om de planner op je eigen computer te testen:  docker compose -f docker-compose.lokaal.yml up -d --build
+#   http://localhost:3000/beheer   planbord (wachtwoord: test)
+#   http://localhost:3000/monteur  monteur-pagina
+#   http://localhost:8025          testmailbox: alle e-mails aan klanten komen hier binnen, er gaat niets echt de deur uit
+# Zie TESTEN.md voor de stappen.
+# Vaste projectnaam: je testgegevens blijven bewaard als je een nieuwe versie in een andere map uitpakt.
+name: imjf-planner-lokaal
+
+services:
+  planner:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      vroom:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql://planner:lokaal@db:5432/planner
+      VROOM_URL: http://vroom:3000
+      BASE_URL: http://localhost:3000
+      ADMIN_PASSWORD: test
+      SESSION_SECRET: alleen-voor-lokaal-testen
+      PORTAL_API_KEY: test-sleutel
+      SMTP_URL: smtp://mailpit:1025
+      MAIL_FROM: IkMaakJeFiets test <test@example.com>
+      # Statusmeldingen die anders naar het portaal gaan, komen bij een ingebouwde testontvanger terecht
+      # en zijn terug te lezen onder het tabblad Berichten.
+      PORTAL_WEBHOOK_URL: http://localhost:3000/api/testontvanger
+      TESTONTVANGER: "1"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/gezond"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: planner
+      POSTGRES_PASSWORD: lokaal
+      POSTGRES_DB: planner
+    volumes:
+      - dbdata-lokaal:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U planner -d planner"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  vroom:
+    image: ghcr.io/vroom-project/vroom-docker:v1.14.0
+    restart: unless-stopped
+    environment:
+      VROOM_ROUTER: osrm
+    volumes:
+      - vroom-conf-lokaal:/conf
+
+  mailpit:
+    image: axllent/mailpit
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+
+volumes:
+  dbdata-lokaal:
+  vroom-conf-lokaal:
