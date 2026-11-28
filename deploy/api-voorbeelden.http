@@ -27,6 +27,13 @@ Authorization: Bearer {{sleutel}}
 GET {{basis}}/api/v1/werkorders/WO-TEST-001/opties
 Authorization: Bearer {{sleutel}}
 
+### Alleen de fietsgegevens bijwerken (komt onder de omschrijving)
+PATCH {{basis}}/api/v1/werkorders/WO-TEST-001
+Authorization: Bearer {{sleutel}}
+Content-Type: application/json
+
+{ "aanvulling": "Fiets 1: VanMoof S3\nFiets 2: Gazelle Orange" }
+
 ### 4. Annuleren
 DELETE {{basis}}/api/v1/werkorders/WO-TEST-001
 Authorization: Bearer {{sleutel}}

@@ -95,6 +95,24 @@ portaal.get('/werkorders/:ref', veilig(async (req, res) => {
   res.json(await werkorderAntwoord(await vind(req.params.ref)));
 }));
 
+/** Omschrijving, aanvulling, duur of prioriteit bijwerken zonder de rest opnieuw te sturen (bv. als in het portaal de fietsgegevens wijzigen). */
+portaal.patch('/werkorders/:ref', veilig(async (req, res) => {
+  const [wo] = await q('SELECT * FROM werkorders WHERE organisatie_id=1 AND extern_ref=$1', [req.params.ref]);
+  if (!wo) throw new Fout(404, 'Werkorder niet gevonden');
+  const b = req.body || {};
+  const duur = b.duur_min === undefined ? wo.duur_min : Math.round(Number(b.duur_min));
+  if (!(duur >= 5 && duur <= 600)) throw new Fout(400, 'duur_min moet tussen 5 en 600 liggen');
+  const prio = b.prioriteit === undefined ? wo.prioriteit : ({ hoog: 1, laag: -1, gewoon: 0 }[b.prioriteit] ?? 0);
+  // 'aanvulling' komt onder de bestaande omschrijving te staan en vervangt een eerdere aanvulling, zodat de tekst niet blijft groeien.
+  const KOP = '\n\nBijgewerkt vanuit het portaal:\n';
+  let tekst = b.omschrijving === undefined ? wo.omschrijving : String(b.omschrijving);
+  if (b.aanvulling !== undefined) tekst = `${(tekst || '').split(KOP)[0]}${String(b.aanvulling).trim() ? KOP + String(b.aanvulling).trim() : ''}`;
+  const [nieuw] = await q('UPDATE werkorders SET omschrijving=$2, duur_min=$3, prioriteit=$4 WHERE id=$1 RETURNING *',
+    [wo.id, tekst == null ? null : tekst.slice(0, 4000), duur, prio]);
+  await log(wo.id, 'Gegevens bijgewerkt vanuit het portaal', 'portaal');
+  res.json(await werkorderAntwoord(nieuw));
+}));
+
 portaal.get('/werkorders/:ref/opties', veilig(async (req, res) => {
   res.json(await beschikbareOpties(await vind(req.params.ref)));
 }));

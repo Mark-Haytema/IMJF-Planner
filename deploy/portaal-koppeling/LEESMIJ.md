@@ -1,5 +1,7 @@
 # Het portaal koppelen aan de planner
 
+**Kant-en-klaar voor het huidige portaal:** in de map `portaal/` staat de koppeling uitgewerkt op de echte portaalcode (`server/freightliveService.ts`), met een proef per postcodegebied. Begin daar: `portaal/PATCH.md`. De rest van dit document beschrijft de algemene aanroepen.
+
 Het portaal maakt nu activiteiten aan in Bumbal. Straks meldt het werkorders aan bij de planner. Er zijn twee manieren; kies er één.
 
 ## Manier 1: de eigen aanroep van de planner (aanbevolen)

@@ -1,0 +1,165 @@
+From 1f0df6ca3657205261e85314b746bcc16d7deb41 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 28 Nov 2026 20:30:07 +0100
+Subject: [PATCH] Koppeling met de IMJF planner (proef per postcodegebied)
+
+Werkbonnen in het proefgebied gaan naar de eigen planner in plaats van naar
+Bumbal. Zonder PLANNER_PROEF verandert er niets.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01KLHjKc2JwEkX2ChfWn67hJ
+---
+ server/freightliveService.ts |  13 +++++
+ server/plannerService.ts     | 104 +++++++++++++++++++++++++++++++++++
+ 2 files changed, 117 insertions(+)
+ create mode 100644 server/plannerService.ts
+
+diff --git a/server/freightliveService.ts b/server/freightliveService.ts
+index 62c6be7..56e4fb7 100644
+--- a/server/freightliveService.ts
++++ b/server/freightliveService.ts
+@@ -1,4 +1,5 @@
+ import axios from "axios";
++import { naarPlanner, maakPlannerWerkorder, werkPlannerNotitiesBij } from "./plannerService";
+ 
+ interface FreightLiveContact {
+   name: string;
+@@ -184,6 +185,15 @@ export async function createFreightLiveActivity(
+     activityRef = `Ticket ${uniqueId}`;
+   }
+ 
++  // Proef met de eigen planner: werkbonnen in het proefgebied gaan daarheen in plaats van naar Bumbal.
++  if (naarPlanner(activityPostalCode)) {
++    return maakPlannerWerkorder({
++      activityRef, taskType, durationMinutes, customerName, notes, shortRemarks,
++      email: customer.email, phone: customer.phoneE164 || customer.phone,
++      street: activityStreet, houseNumber: activityHouseNr, postalCode: activityPostalCode, city: activityCity,
++    });
++  }
++
+   // Build activity payload using existing FreightLive API structure
+   const finalRemarks = shortRemarks || `Service ${taskType}`;
+   console.log("🧪 FreightLive remarks:", finalRemarks);
+@@ -281,6 +291,9 @@ export async function updateFreightLiveActivityNotes(
+   updatedBikes: any[]
+ ): Promise<boolean> {
+   try {
++    // Staat deze werkbon in de planner, dan daar bijwerken en Bumbal overslaan.
++    if (await werkPlannerNotitiesBij(activityId, formatBikeInfoForFreightLive(updatedBikes))) return true;
++
+     const token = await getFreightLiveToken();
+     
+     // Format bike information for FreightLive notes
+diff --git a/server/plannerService.ts b/server/plannerService.ts
+new file mode 100644
+index 0000000..2e5bcc7
+--- /dev/null
++++ b/server/plannerService.ts
+@@ -0,0 +1,104 @@
++// server/plannerService.ts — koppeling van het portaal met de IMJF planner.
++//
++// Dit bestand hoort in de map server/ van het portaal, naast freightliveService.ts. Het stuurt een goedgekeurde
++// werkbon naar de planner in plaats van naar Bumbal (FreightLive), met dezelfde gegevens die
++// createFreightLiveActivity() al krijgt. Zie PATCH.md voor de drie regels die in freightliveService.ts erbij komen.
++//
++// Secrets in Replit:
++//   PLANNER_URL              adres van de planner, bv. https://plan.ikmaakjefiets.nl
++//   PLANNER_API_KEY          de PORTAL_API_KEY uit de .env van de planner
++//   PLANNER_PROEF            'uit' (alles naar Bumbal, de standaard), 'postcodes' (alleen het proefgebied) of 'alles'
++//   PLANNER_PROEF_POSTCODES  bij 'postcodes': bv. '1101-1109, 1011'
++import axios from "axios";
++
++type TaakSoort = "stop" | "pickup" | "dropoff";
++const WERKSOORT: Record<TaakSoort, string> = { stop: "reparatie", pickup: "ophalen", dropoff: "afleveren" };
++
++const basis = () => String(process.env.PLANNER_URL || "").replace(/\/+$/, "");
++const kop = () => ({ Authorization: `Bearer ${process.env.PLANNER_API_KEY}`, "Content-Type": "application/json" });
++
++/** Gaat een werkbon met deze postcode naar de planner (true) of nog naar Bumbal (false)? */
++export function naarPlanner(postcode?: string | null): boolean {
++  if (!basis() || !process.env.PLANNER_API_KEY) return false;
++  const stand = (process.env.PLANNER_PROEF || "uit").toLowerCase();
++  if (stand === "alles") return true;
++  if (stand !== "postcodes") return false;
++  const pc = parseInt(String(postcode || "").replace(/\s/g, "").slice(0, 4), 10);
++  if (!Number.isInteger(pc)) return false;
++  return String(process.env.PLANNER_PROEF_POSTCODES || "").split(",").some((deel) => {
++    const [van, tot] = deel.trim().split("-").map((x) => parseInt(x, 10));
++    return Number.isInteger(van) && pc >= van && pc <= (Number.isInteger(tot) ? tot : van);
++  });
++}
++
++/**
++ * De referentie van een werkbon in de planner. Gelijk aan het nummer dat Bumbal kreeg ("Ticket 6842 - vanmoof S3");
++ * afleveren krijgt een toevoeging, zodat ophalen en afleveren van hetzelfde ticket naast elkaar kunnen bestaan.
++ */
++export const plannerReferentie = (activityRef: string, taskType: TaakSoort) => (taskType === "dropoff" ? `${activityRef} (afleveren)` : activityRef);
++
++export interface PlannerOpdracht {
++  activityRef: string;
++  taskType: TaakSoort;
++  durationMinutes: number;
++  customerName: string;
++  email?: string | null;
++  phone?: string | null;
++  street?: string | null;
++  houseNumber?: string | null;
++  postalCode?: string | null;
++  city?: string | null;
++  notes?: string;
++  shortRemarks?: string;
++}
++
++/** Maakt de werkorder aan in de planner (of werkt hem bij als de referentie al bestaat). De klant krijgt de planlink van de planner. */
++export async function maakPlannerWerkorder(o: PlannerOpdracht): Promise<{ id: string; planner: true; plan_url?: string; volg_url?: string; status?: string }> {
++  const referentie = plannerReferentie(o.activityRef, o.taskType);
++  try {
++    const { data } = await axios.post(
++      `${basis()}/api/v1/werkorders`,
++      {
++        referentie,
++        werksoort: WERKSOORT[o.taskType] || "reparatie",
++        duur_min: o.durationMinutes,
++        omschrijving: [o.shortRemarks, o.notes].filter(Boolean).join("\n\n").slice(0, 4000),
++        klant: { naam: o.customerName, email: o.email || undefined, telefoon: o.phone || undefined },
++        adres: { straat: o.street || "", huisnummer: o.houseNumber || "", postcode: String(o.postalCode || "").replace(/\s/g, "").toUpperCase(), plaats: o.city || "" },
++      },
++      { headers: kop(), timeout: 15000 },
++    );
++    console.log(`✅ Planner: werkorder ${referentie} aangemaakt (${data.status})`);
++    return { id: referentie, planner: true, plan_url: data.plan_url, volg_url: data.volg_url, status: data.status };
++  } catch (error: any) {
++    console.error("❌ Planner: werkorder aanmaken mislukt:", error.response?.data || error.message);
++    throw new Error(`Planner: werkorder aanmaken mislukt: ${error.response?.data?.fout || error.message}`);
++  }
++}
++
++/**
++ * Zet gewijzigde fietsgegevens onder de omschrijving van de werkorder (een eerdere aanvulling wordt vervangen).
++ * Geeft false als de planner deze referentie niet kent; dan staat de werkbon nog in Bumbal.
++ */
++export async function werkPlannerNotitiesBij(referentie: string, aanvulling: string): Promise<boolean> {
++  if (!basis() || !process.env.PLANNER_API_KEY) return false;
++  try {
++    await axios.patch(`${basis()}/api/v1/werkorders/${encodeURIComponent(referentie)}`, { aanvulling }, { headers: kop(), timeout: 15000 });
++    return true;
++  } catch (error: any) {
++    if (error.response?.status !== 404) console.error("❌ Planner: notities bijwerken mislukt:", error.response?.data || error.message);
++    return false;
++  }
++}
++
++/** Trekt de afspraak in (ticket afgewezen of verwijderd na goedkeuring). Stil als de planner de referentie niet kent. */
++export async function annuleerPlannerWerkorder(referentie: string): Promise<boolean> {
++  if (!basis() || !process.env.PLANNER_API_KEY) return false;
++  try {
++    await axios.delete(`${basis()}/api/v1/werkorders/${encodeURIComponent(referentie)}`, { headers: kop(), timeout: 15000 });
++    return true;
++  } catch (error: any) {
++    if (error.response?.status !== 404) console.error("❌ Planner: annuleren mislukt:", error.response?.data || error.message);
++    return false;
++  }
++}
+-- 
+2.43.0
+

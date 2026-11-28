@@ -1,4 +1,4 @@
-# IMJF planner (versie 0.12)
+# IMJF planner (versie 0.12.1)
 
 Eigen routeplanner voor IkMaakJeFiets, als vervanging van Bumbal. Eén losse applicatie met vier schermen en VROOM als rekenmotor:
 
@@ -22,6 +22,13 @@ Het bestaande portaal (op Replit) blijft waar het is. Het enige wat daar verande
 3. Op het sluitmoment wordt elke rit automatisch geoptimaliseerd. Kantoor kan op het planbord bijsturen (slepen, verdelen over monteurs) en klikt **Zet vast**. Elke klant krijgt dan een tijdvak van een uur.
 4. De monteur start zijn dienst op `/monteur`, meldt per stop "ik ga erheen", "aangekomen" en "klaar" of "niet gelukt".
 5. De klant ziet op `/volg/...` het tijdvak van een uur, dat meeschuift met de werkelijke voortgang. Zodra de monteur naar hém onderweg is, verschijnt de kaart met de live positie.
+
+## Nieuw in versie 0.12.1: de koppeling voor het portaal
+
+- De portaalcode in GitHub (`IkMaakJeFiets-Portal`) is doorgelezen. Alles wat naar Bumbal gaat loopt via één bestand, `server/freightliveService.ts`. De koppeling is daardoor klein: één nieuw bestand (`plannerService.ts`) en dertien regels in het bestaande.
+- In `deploy/portaal-koppeling/portaal/` staan het bestand, de wijziging als patch (`planner-koppeling.patch`) en de uitleg (`PATCH.md`).
+- Proef per postcodegebied: met `PLANNER_PROEF=postcodes` gaan alleen werkbonnen in het proefgebied naar de planner, de rest blijft naar Bumbal gaan. Zonder die instelling verandert er niets.
+- Nieuw in de API: `PATCH /api/v1/werkorders/:referentie`, waarmee het portaal gewijzigde fietsgegevens onder de omschrijving zet.
 
 ## Nieuw in versie 0.12: cloud en GitHub
 
@@ -233,6 +240,7 @@ Antwoord:
 | --- | --- |
 | `GET /api/v1/werkorders/:referentie` | Actuele status, datum, tijdvak en verwacht uur |
 | `GET /api/v1/werkorders/:referentie/opties` | Beschikbare dagen en tijdvakken (om de keuze in het portaal zelf te tonen) |
+| `PATCH /api/v1/werkorders/:referentie` | Alleen `omschrijving`, `aanvulling`, `duur_min` of `prioriteit` bijwerken. Een `aanvulling` komt onder de omschrijving te staan en vervangt een eerdere aanvulling |
 | `DELETE /api/v1/werkorders/:referentie` | Annuleren |
 
 Kant-en-klare voorbeeldaanroepen staan in `deploy/api-voorbeelden.http`.

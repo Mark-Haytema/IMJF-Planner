@@ -318,4 +318,30 @@ test('soorten werk in de praktijk', { skip: !heeftDb && 'DATABASE_URL niet gezet
     assert.equal((await zet(`/api/beheer/regios/${g.data.id}/grens`, { grens: null })).data.grens, null);
     assert.equal(await op27(binnen), false);
   });
+  await t.test('portaalkoppeling: werkbon zoals het portaal hem stuurt, bijwerken en intrekken', async () => {
+    const stuur = (method, pad, body) => roep(pad, { method, body, sleutel: 'test-sleutel' });
+    const ref = 'Ticket 6842 - vanmoof S3';
+    const nieuw = await stuur('POST', '/api/v1/werkorders', { referentie: ref, werksoort: 'reparatie', duur_min: 45, omschrijving: 'Achterband lek',
+      klant: { naam: 'Portaal Klant', email: 'pk@example.com', telefoon: '+31612345678' }, adres: { straat: 'Teststraat', huisnummer: '9', postcode: '1102AB', plaats: 'Amsterdam', lat: 52.312, lon: 4.944 } });
+    assert.equal(nieuw.status, 201);
+    assert.equal(nieuw.data.status, 'planbaar');
+    assert.ok(nieuw.data.plan_url && nieuw.data.volg_url);
+    const enc = encodeURIComponent(ref);
+    const bij = await stuur('PATCH', `/api/v1/werkorders/${enc}`, { omschrijving: 'Achterband lek, ook remmen nakijken' });
+    assert.equal(bij.status, 200);
+    assert.equal((await roep('/api/beheer/werkorders?zoek=6842', { als: 'baas' })).data[0].omschrijving, 'Achterband lek, ook remmen nakijken');
+    // aanvulling komt eronder en vervangt een eerdere aanvulling
+    await stuur('PATCH', `/api/v1/werkorders/${enc}`, { aanvulling: 'Fiets 1: VanMoof S3' });
+    await stuur('PATCH', `/api/v1/werkorders/${enc}`, { aanvulling: 'Fiets 1: VanMoof S3\nFiets 2: Gazelle' });
+    assert.equal((await roep('/api/beheer/werkorders?zoek=6842', { als: 'baas' })).data[0].omschrijving,
+      'Achterband lek, ook remmen nakijken\n\nBijgewerkt vanuit het portaal:\nFiets 1: VanMoof S3\nFiets 2: Gazelle');
+    assert.equal((await stuur('PATCH', '/api/v1/werkorders/bestaat-niet', { omschrijving: 'x' })).status, 404);
+    assert.equal((await stuur('PATCH', `/api/v1/werkorders/${enc}`, { duur_min: 2 })).status, 400);
+    // afleveren van hetzelfde ticket bestaat ernaast
+    const breng = await stuur('POST', '/api/v1/werkorders', { referentie: `${ref} (afleveren)`, werksoort: 'afleveren', duur_min: 20, klant: { naam: 'Portaal Klant' }, adres: { straat: 'Teststraat', huisnummer: '9', postcode: '1102AB', plaats: 'Amsterdam', lat: 52.312, lon: 4.944 } });
+    assert.equal(breng.status, 201);
+    assert.equal((await stuur('DELETE', `/api/v1/werkorders/${enc}`)).status, 200);
+    assert.equal((await stuur('GET', `/api/v1/werkorders/${enc}`)).data.status, 'geannuleerd');
+    assert.equal((await stuur('GET', `/api/v1/werkorders/${encodeURIComponent(`${ref} (afleveren)`)}`)).data.status, 'planbaar');
+  });
 });
