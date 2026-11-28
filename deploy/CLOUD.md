@@ -12,19 +12,17 @@ De planner bestaat uit vier onderdelen die samen draaien: de planner zelf, de da
 
 ## Eenmalig instellen (ongeveer een half uur)
 
-### 1. Repository op GitHub
+### 1. Repository op GitHub (gedaan)
 
-Maak op github.com een nieuwe, besloten repository, bijvoorbeeld `imjf-planner`, zonder README. Zet de code erin vanaf je Mac, in de uitgepakte map:
+De code staat in de besloten repository `Mark-Haytema/IMJF-Planner`, op de tak `main`. De tests draaien daar bij elke wijziging; zolang er geen servergegevens zijn ingesteld (stap 3) wordt het uitrollen overgeslagen.
+
+Wil je de code ook op je Mac hebben, haal hem dan op met:
 
 ```
-git init -b main
-git add .
-git commit -m "IMJF planner 0.12"
-git remote add origin git@github.com:<jouw-account>/imjf-planner.git
-git push -u origin main
+git clone git@github.com:Mark-Haytema/IMJF-Planner.git
 ```
 
-Het bestand `.env` met de geheimen gaat niet mee; dat staat in `.gitignore` en hoort alleen op de server.
+Het bestand `.env` met de geheimen staat niet in de repository; dat staat in `.gitignore` en hoort alleen op de server.
 
 ### 2. Server
 
@@ -44,7 +42,7 @@ su - deploy -c 'ssh-keygen -t ed25519 -N "" -f ~/.ssh/github && cat ~/.ssh/githu
 Plak de getoonde regel in GitHub onder de repository: Settings > Deploy keys > Add deploy key (schrijfrechten uit). Daarna:
 
 ```
-su - deploy -c 'printf "Host github.com\n  IdentityFile ~/.ssh/github\n" >> ~/.ssh/config && git clone git@github.com:<jouw-account>/imjf-planner.git /opt/imjf-planner'
+su - deploy -c 'printf "Host github.com\n  IdentityFile ~/.ssh/github\n" >> ~/.ssh/config && git clone git@github.com:Mark-Haytema/IMJF-Planner.git /opt/imjf-planner'
 cd /opt/imjf-planner && bash deploy/installeer.sh plan.ikmaakjefiets.nl && chown -R deploy:deploy /opt/imjf-planner
 ```
 
