@@ -135,7 +135,6 @@
       ? `Op ${hostVan(adres)} reageert de planner niet zoals verwacht. Probeer het zo nog eens, of vraag kantoor of het adres nog klopt.`
       : `De planner op ${hostVan(adres)} is nu niet bereikbaar. Controleer je bereik en probeer het opnieuw.`;
     toon('geen');
-    el('knop-opnieuw').focus({ preventScroll: true });
   }
   function toonAdres() {
     beurt++;

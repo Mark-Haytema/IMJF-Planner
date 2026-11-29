@@ -885,7 +885,21 @@ body.beheer .wacht-kop h2 { margin: 0; }
 body.beheer td.wacht-acties .rij { flex-wrap: wrap; }
 button.ritknop { padding-left: .3rem; gap: .4rem; }
 button.ritknop:hover:not(:disabled) { border-color: var(--rit, var(--inkt)); box-shadow: inset 0 0 0 1px var(--rit, var(--inkt)); }
-@media (max-width: 700px) { .wacht-zoek { width: 100%; flex: 1 1 12rem; } }
+/* Op een telefoon is elke werkorder een blokje onder elkaar, met de knoppen over de volle breedte (geen tabel die opzij schuift) */
+@media (max-width: 700px) {
+  .wacht-zoek { width: 100%; flex: 1 1 12rem; }
+  .wacht-kop .rij { justify-content: flex-start; }
+  .wachtrij .tabel-wrap { overflow: visible; margin: 0; }
+  .wachtrij thead { display: none; }
+  .wachtrij table, .wachtrij tbody { display: block; }
+  .wachtrij tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .8rem; padding: .8rem 0; border-bottom: 1px solid var(--lijn); }
+  .wachtrij tbody tr:last-child { border-bottom: 0; }
+  .wachtrij tbody tr[hidden] { display: none; }
+  .wachtrij td { border: 0; padding: 0; }
+  .wachtrij td:nth-child(4) { grid-column: 2; grid-row: 1; justify-self: end; }
+  .wachtrij td:nth-child(2), .wachtrij td:nth-child(3), .wachtrij td.wacht-acties { grid-column: 1 / -1; }
+  .wachtrij td.wacht-acties { margin-top: .45rem; }
+}
 /* De strook die bovenaan verschijnt zolang je sleept: per rit een vak om op los te laten */
 .sleepbalk { display: none; position: fixed; top: .75rem; left: 50%; transform: translateX(-50%); z-index: 1500; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem;
   max-width: calc(100vw - 1.5rem); padding: .6rem .75rem; border-radius: 18px; background: var(--held); color: var(--op-held); box-shadow: 0 14px 36px rgba(0, 0, 0, .4); }
@@ -970,7 +984,14 @@ body.monteur .m-legenda .speld.m-open { border-color: var(--inkt); }
 body.klant input, body.klant select, body.klant textarea { font-size: max(16px, 1rem); }
 /* De bevestigknop plakt onder aan het scherm op een strook in de kleur van de kaart, met een verloop erboven:
    de rij eronder schuift er zichtbaar onderdoor in plaats van dat de knop er los overheen zweeft. */
-.bevestig:not(:empty) { bottom: 0; margin: 0 -1.15rem -1.2rem; padding: 1.7rem 1.15rem calc(.95rem + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, transparent, var(--kaart) 1.5rem); border-radius: 0 0 18px 18px; pointer-events: none; }
+.bevestig:not(:empty) { bottom: 0; margin: 0 calc(-1 * var(--kaartrand, 1.15rem)) -1.2rem; padding: 1.4rem var(--kaartrand, 1.15rem) calc(.95rem + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, transparent, var(--kaart) 1.2rem); border-radius: 0 0 18px 18px; pointer-events: none; }
 .bevestig button { pointer-events: auto; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); }
 /* Een aangetikt tijdvak schuift zo nodig boven de strook met de knop uit. */
 body.klant .vakken button { scroll-margin: 1rem 0 7.5rem; }
+/* Op een smal scherm (320px) staken de tijdvakken rechts buiten de kaart: minder rand en iets kleinere letters. */
+@media (max-width: 350px) {
+  body.klant .kaart { --kaartrand: .8rem; padding-left: .8rem; padding-right: .8rem; }
+  body.klant .dag { grid-template-columns: 2.3rem minmax(0, 1fr); gap: .5rem; }
+  body.klant .vakken { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .35rem; }
+  body.klant .vakken button { padding: .5rem .1rem; font-size: .8rem; letter-spacing: -.01em; }
+}

@@ -81,7 +81,8 @@ async function toon() {
     // Knoppen met een vaste sleutel (data-fk) houden de focus als het scherm opnieuw wordt opgebouwd, zodat je met het toetsenbord kunt doorwerken.
     const fk = document.activeElement?.dataset?.fk;
     app.replaceChildren(...[melding, ...inhoud].filter(Boolean));
-    if (fk) app.querySelector(`[data-fk="${fk}"]:not(:disabled)`)?.focus({ preventScroll: true });
+    // Is de knop zelf nu uitgeschakeld (de onderste regel kan niet verder omlaag), dan gaat de focus naar zijn tegenhanger.
+    if (fk) (app.querySelector(`[data-fk="${fk}"]:not(:disabled)`) || app.querySelector(`[data-fk="${fk.replace(/^(op|neer)-/, m => (m === 'op-' ? 'neer-' : 'op-'))}"]:not(:disabled)`))?.focus({ preventScroll: true });
     melding = null;
     if (tab === 'planning') { tekenKaart(); legTijdlijn(); licht(); timer = setInterval(() => { if (!document.hidden && !sleep && !document.querySelector('select:focus, input:focus, textarea:focus, dialog[open]')) toon(); }, 30000); }
   } catch (e) {
@@ -311,7 +312,7 @@ function tijdlijn(d) {
   const stip = (klasse, tekst) => h('span', {}, h('i', { class: klasse }), tekst);
   return h('div', { class: 'kaart tijdlijn' }, h('h2', {}, 'Dagverloop'),
     h('div', { class: 'tl-schuif' }, h('div', { class: 'tl-rooster', style: `--uren:${(tot - van) / 60}` },
-    h('div', { class: 'tl-as' }, h('span'), h('div', { class: 'tl-uren' }, uren.filter((_, i) => i % stapUren === 0).map(u => h('span', { class: u === tot ? 'laatste' : '', style: `left:${pct(u)}` }, naarTijd(u))),
+    h('div', { class: 'tl-as' }, h('span'), h('div', { class: 'tl-uren' }, uren.filter((u, i) => i % stapUren === 0 && !(nuZichtbaar && Math.abs(u - nuMin) < (tot - van) * 0.05)).map(u => h('span', { class: u === tot ? 'laatste' : '', style: `left:${pct(u)}` }, naarTijd(u))),
       nuZichtbaar ? h('span', { class: 'tl-nu-tijd', style: `left:${pct(nuMin)}` }, h('span', { class: 'alleen-lezer' }, 'Nu: '), naarTijd(nuMin)) : null)),
     ritten.map(r => { const ri = d.ritten.indexOf(r); return h('div', { class: 'tl-rij' + (bord.focusRit != null && bord.focusRit !== r.id ? ' gedimd' : ''), 'data-rit': r.id, style: kleurStijl(ri) }, h('div', { class: 'tl-naam', title: r.monteur_naam }, ritNr(ri, 'mini'), h('span', {}, r.monteur_naam)),
       h('div', { class: 'tl-baan', style: `--uur:${100 / ((tot - van) / 60)}%` },
