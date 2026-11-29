@@ -28,9 +28,9 @@ Node.js 20+ (ESM, gewoon JavaScript), Express 4, PostgreSQL (`pg`), nodemailer. 
 | `src/routes/` | `portaal.js` (`/api/v1`, Bearer-sleutel), `klant.js`, `monteur.js`, `beheer*.js` |
 | `public/` | `/beheer` (kantoor), `/plan/<token>` en `/volg/<token>` (klant), `/monteur` |
 | `deploy/` | server, cloud, Cloudflare, back-up en herstel, WhatsApp-sjablonen, portaalkoppeling |
-| `app/` | schil voor een iPhone-app (Capacitor); niet gebouwd of getest |
+| `app/` | iPhone-app voor monteurs (Capacitor 7, iOS-project in `app/ios`, adres van de planner instelbaar); bouwklaar, niet gebouwd of getest. Zie `app/LEESMIJ.md` |
 
-Vaste keuzes: tijd in Europe/Amsterdam, datums als tekst `JJJJ-MM-DD`, tijden als minuten na middernacht. `zetKlok()` zet in tests een nepklok; `now()` in de database blijft de echte tijd, dus gebruik in logica die getest wordt de klok uit `src/tijd.js` en niet `now()`. Schermen gebruiken de hulpfunctie `h()` uit `public/gedeeld.js`; kaarten zijn Leaflet met OpenStreetMap. Huisstijl (van ikmaakjefiets.nl, sinds 0.13): oranje `#F18C25` met witte tekst, zwarte `.held`-blokken met koppen in kapitalen (Archivo), pilknoppen, lopende tekst in Plus Jakarta Sans; alles in `public/stijl.css`, de ontwerpen in `docs/ontwerp-0.13/`.
+Vaste keuzes: tijd in Europe/Amsterdam, datums als tekst `JJJJ-MM-DD`, tijden als minuten na middernacht. `zetKlok()` zet in tests een nepklok; `now()` in de database blijft de echte tijd, dus gebruik in logica die getest wordt de klok uit `src/tijd.js` en niet `now()`. Schermen gebruiken de hulpfunctie `h()` uit `public/gedeeld.js`; kaarten zijn Leaflet met OpenStreetMap. Huisstijl (van ikmaakjefiets.nl, sinds 0.13): oranje `#F18C25` met witte tekst, zwarte `.held`-blokken met koppen in kapitalen (Archivo), pilknoppen, lopende tekst in Plus Jakarta Sans; alles in `public/stijl.css` (per versie en per schermgroep een eigen deel), de ontwerpen in `docs/ontwerp-0.13/`. Op de monteur-pagina staat donkere tekst op oranje, voor het contrast buiten.
 
 ## Draaien en testen
 
@@ -45,6 +45,7 @@ Lokaal bekijken: `start-lokaal.command` of `docker compose -f docker-compose.lok
 
 ## Werkwijze in deze repository
 
+- `.github/workflows/ios.yml` bouwt de iPhone-app naar TestFlight; start alleen met de hand of bij een tag `app-v*`.
 - Elke wijziging op `main` start op GitHub de tests (met en zonder VROOM) en daarna het uitrollen. Uitrollen wordt overgeslagen zolang de secrets `SERVER_HOST`, `SERVER_USER`, `SERVER_SSH_KEY` en `SERVER_HOST_KEY` ontbreken. Draai de tests lokaal voordat je naar `main` stuurt.
 - Bij een oplevering: versie in `package.json` en bovenaan `README.md` ophogen, een stuk "Nieuw in versie ..." in `README.md`, en `docs/besluiten-en-uitgangspunten.md` bijwerken.
 - Geheimen staan alleen in `.env` op de server (staat in `.gitignore`); nooit in de repository.
@@ -52,7 +53,7 @@ Lokaal bekijken: `start-lokaal.command` of `docker compose -f docker-compose.lok
 
 ## Waar het project staat
 
-- De code is af tot en met versie 0.13; er draait nog niets in productie.
+- De code is af tot en met versie 0.14; er draait nog niets in productie.
 - Hosting: Mark wil Cloudflare gebruiken. De planner kan niet óp Cloudflare draaien (zie `deploy/CLOUDFLARE.md`); voorbereid is Cloudflare Tunnel vóór een gewone server. Nog te kiezen: de server, en welk domein in Cloudflare komt.
 - Portaalkoppeling: uitgewerkt in `deploy/portaal-koppeling/portaal/` als patch op de portaalcode, met een proef per postcodegebied (`PLANNER_PROEF`). Nog niet in de portaal-repository gezet en niet op Replit getest.
 - Daarna: maildienst, WATI-sjablonen laten goedkeuren, proef volgens `PILOT.md` en `LIVEGANG.md`.

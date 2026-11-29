@@ -21,6 +21,7 @@ Code: besloten GitHub-repository `Mark-Haytema/IMJF-Planner`, tak `main`.
 - Grote stappen (28-11-2026, versie 0.11): een mooi en duidelijk dashboard, moderne kaart, opgeruimde instellingen, regio's gemakkelijk aanmaken (grens tekenen op de kaart), en naadloos samenwerken met portal.ikmaakjefiets.nl, waar werkbonnen binnenkomen en de validatie gebeurt.
 - De planner komt in de cloud, met GitHub eraan gekoppeld (28-11-2026, versie 0.12). Mark heeft de repository aangemaakt.
 - Een nieuwe versie in de huisstijl van IkMaakJeFiets, met de schermen eerst ontworpen met de beeldgenerator van ElevenLabs (29-11-2026, versie 0.13).
+- Versie 0.14 (29-11-2026): Instellingen in duidelijke tabbladen, planbord verder uitwerken, monteur-pagina sterker, e-mails in de huisstijl, 0.13 nalopen, en een echte iPhone-app voor de monteurs. Mark heeft een Mac en een Apple Developer-account; het adres van de planner is in de app instelbaar.
 - Mark wil Cloudflare gebruiken (29-11-2026) en heeft zijn Cloudflare-account aan Claude gekoppeld. Nog niet gekozen: Cloudflare vóór een server elders, of een ombouw om alles op Cloudflare te draaien.
 
 ## Huidige situatie
@@ -72,7 +73,18 @@ Cloudflare (29-11-2026):
 - De koppeling "Cloudflare Developer Platform" kan Workers bekijken en KV, R2, D1 en Hyperdrive beheren, en de documentatie doorzoeken. DNS, tunnels en Zero Trust zitten er niet in; dat gaat via het dashboard. Cloudflare meldt dat deze koppeling is verouderd.
 - Volgens de documentatie van Cloudflare (29-11-2026) is de schijf van een Container tijdelijk en stopt een Container bij inactiviteit; Containers vragen het betaalde Workers-abonnement (5 dollar per maand). De database van de planner kan daar niet draaien, en Cloudflare heeft zelf geen PostgreSQL.
 
-## Stand: versie 0.13 (29-11-2026, op de tak `claude/laughing-ride-60lgyh`, nog niet op `main`)
+## Stand: versie 0.14 (29-11-2026, op de tak `claude/laughing-ride-60lgyh`, pull request 1, nog niet op `main`)
+
+- Instellingen: zes tabbladen (Bedrijf en huisstijl, Tijdvakken en boekregels, Ritten en route, Klant en berichten, WhatsApp, Portaal en kantoor), zoekveld, balk voor niet-opgeslagen wijzigingen. De inhoud van `PUT /api/beheer/instellingen` is vergeleken met die van 0.13 en is gelijk. Bij een fout van de server blijft de invoer nu staan.
+- Planbord: kleur per rit, inklappen, dagverloop met stapeling en tijdvak van de klant, aanwijzen koppelt dagverloop, tabel en kaart, wachtrij met zoeken, knop per rit en slepen. Slepen uit de wachtrij doet twee aanroepen na elkaar (`toewijzen`, dan `volgorde`); mislukt de tweede, dan staat de werkorder wel op de rit maar achteraan.
+- Monteur-pagina: donkere tekst op oranje (gemeten 7,5 op 1), compacte stops die openklappen, kaart met de route, bevestiging na afmelden, knop Vernieuwen. Leaflet wordt pas geladen als het nodig is en komt van unpkg; zonder bereik kan de kaartondergrond ontbreken. De klantschermen en het kantoor houden wit op oranje.
+- Klantschermen nagelopen: ophalen/afleveren, wachtlijst, afzeggen, opmerking, taal, agenda, 320 breed. Een vol tijdvak is alleen in de browser nagebootst.
+- E-mails in de huisstijl; het logo in de mail is `logo-donker.png` van de planner zelf (werkt pas als `BASE_URL` een adres op internet is).
+- iPhone-app: geen vast adres meer in de app. Hij start met een eigen scherm, controleert `/gezond` en `/api/merk`, bewaart het adres en gaat door naar `/monteur`; bij elke start staat twee seconden de knop "Ander adres". `allowNavigation` staat op `*` omdat het domein nog niet vaststaat; vervangen door het domein zodra dat er is. Ondertekenen in GitHub gaat met een distributiecertificaat en een App Store Connect-sleutel als secrets (zes stuks, namen in `app/LEESMIJ.md`).
+- Het werk is weer verdeeld over subsessies (instellingen, planbord, monteur en klant, app); de e-mails zijn los gedaan. Tests: 70 (69 geslaagd, 1 overgeslagen zonder VROOM).
+- Niet bekeken in 0.14: overdragen via "Andere monteur", spoed invoegen op een vaste rit, de meeste kantoortabbladen op telefoonbreedte in lichte modus, foto maken en het schermslot op de monteur-pagina, de waarschuwing van de browser bij sluiten met niet-opgeslagen instellingen, een afwijkende merkkleur. Bekend: op Vandaag is de speld van de bus in donkere modus een leeg vierkantje; rittabellen schuiven op een telefoon opzij.
+
+### Uit 0.13 (29-11-2026)
 
 - Alle schermen in de huisstijl van ikmaakjefiets.nl. Uitgelezen van de website (29-11-2026): oranje `#F18C25` met witte tekst op knoppen, hover `#E67A1A`, zwarte vlakken (`#141414`-achtig) met koppen in vette kapitalen, pilknoppen, kaarten met ruime ronding, kleine groene opschriften met een stip. De letter van de website is PP Neue Corp (Pangram Pangram, licentie nodig); de planner gebruikt Archivo voor koppen en Plus Jakarta Sans voor tekst.
 - De ontwerpen (ElevenLabs, model gpt-image-2, zestien beelden, ongeveer 0,50 dollar aan tegoed) staan in `docs/ontwerp-0.13/`: dashboard, planbord, klant, monteur. In de opdrachten stonden alleen verzonnen namen en adressen.
@@ -143,7 +155,8 @@ Cloudflare (29-11-2026):
 ## Nog nooit getest (komt aan bod bij de livegang)
 
 - Het installatiescript op een echte server; `npm ci` binnen de Docker-build; de uitrolstap van de GitHub-workflow (de tests op GitHub draaien wel).
-- De monteur-pagina op een echte iPhone; de iPhone-app.
+- De monteur-pagina op een echte iPhone.
+- De iPhone-app: bouwen in Xcode, ondertekenen, TestFlight, de workflow `ios.yml`, en of locatie delen met het scherm uit werkt nu de monteur-pagina van de server komt (volgens de broncode van Capacitor 7 wel). Ook niet nagegaan: of Capacitor 7 bouwt met de Xcode-versie die Apple nu eist; zo niet, dan eerst naar Capacitor 8.
 - De schermen van 0.13 in Safari (iPhone en Mac) en Firefox: alleen in Chromium bekeken. De letters komen van Google Fonts; zonder internet valt de kop terug op een systeemletter.
 - Een echte maildienst, een echt domein met certificaat, het echte WATI-account.
 - De portaalkoppeling in het draaiende portaal op Replit.
@@ -163,6 +176,7 @@ Cloudflare (29-11-2026):
 
 ## Open vragen
 
+- iPhone-app: welke naam krijgt hij op het beginscherm (nu "IMJF Route")? Krijgt elke monteur een App Store Connect-account (nodig voor interne testers in TestFlight)?
 - Huisstijl: heeft IkMaakJeFiets een licentie voor PP Neue Corp die ook voor de planner geldt? Dan kan de echte letter erin. En: wit op oranje houden (huisstijl) of donkere tekst op oranje (beter leesbaar buiten, op de monteur-pagina)?
 - Cloudflare: ervoor (server elders, kan snel) of alles erop (ombouw)? Bij "ervoor": waar komt de server, en verhuist `ikmaakjefiets.nl` naar Cloudflare of komt er een apart domein?
 - Welke maildienst? Daarna: server inrichten en de vier secrets in GitHub zetten (`deploy/CLOUD.md`, stap 2 en 3).

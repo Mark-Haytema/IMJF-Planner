@@ -551,7 +551,7 @@ async function stam(naam) {
     : h('input', { type: soort === 'getal' ? 'number' : 'text', value: soort === 'lijst' ? (waarde || []).join(', ') : waarde ?? '', style: soort === 'breed' ? 'min-width:22rem;width:100%' : 'width:100%' });
   const lees = els => Object.fromEntries(def.velden.map(([k, , soort], i) => [k, soort === 'vink' ? els[i].checked : soort === 'getal' ? Number(els[i].value) : els[i].value]));
   const regel = rij => {
-    const els = def.velden.map(([k, , soort]) => invoer(soort, rij?.[k]));
+    const els = def.velden.map(([k, kop, soort]) => { const el = invoer(soort, rij?.[k]); el.setAttribute('aria-label', rij ? `${kop} van ${rij[def.velden[0][0]] ?? 'deze regel'}` : `${kop} (nieuwe regel)`); return el; });
     return h('tr', {}, els.map(el => h('td', {}, el)), h('td', { style: 'white-space:nowrap' },
       rij ? [def.extra ? [def.extra(rij), ' '] : null, h('button', { class: 'mini', onclick: () => doe(() => api(`/beheer/${naam}/${rij.id}`, { method: 'PUT', body: lees(els) }), 'Opgeslagen.') }, 'Bewaar'), ' ', h('button', { class: 'mini gevaar', onclick: () => { if (confirm('Verwijderen?')) doe(() => api(`/beheer/${naam}/${rij.id}`, { method: 'DELETE' })); } }, 'Verwijder')]
         : h('button', { class: 'mini primair', onclick: () => doe(() => api(`/beheer/${naam}`, { body: lees(els) }), 'Toegevoegd.') }, 'Voeg toe')));
@@ -816,8 +816,10 @@ async function vasteWeek(monteurs, regios, voertuigen = []) {
 async function gebruikers() {
   const lijst = await api('/beheer/gebruikers');
   const regel = g => {
-    const naam = h('input', { value: g?.naam || '' }), email = h('input', { type: 'email', value: g?.email || '' }), ww = h('input', { type: 'password', autocomplete: 'new-password', placeholder: g ? 'ongewijzigd' : 'minstens 10 tekens' });
-    const rol = h('select', {}, h('option', { value: 'planner' }, 'Planner'), h('option', { value: 'beheerder', selected: g?.rol === 'beheerder' }, 'Beheerder')), actief = h('input', { type: 'checkbox', checked: g?.actief ?? true });
+    // De kolomkop staat alleen boven de tabel; elk veld krijgt daarom een eigen omschrijving voor schermlezers.
+    const van = g ? ` van ${g.naam}` : ' van de nieuwe gebruiker';
+    const naam = h('input', { value: g?.naam || '', 'aria-label': `Naam${van}` }), email = h('input', { type: 'email', value: g?.email || '', 'aria-label': `E-mailadres${van}` }), ww = h('input', { type: 'password', autocomplete: 'new-password', placeholder: g ? 'ongewijzigd' : 'minstens 10 tekens', 'aria-label': `Nieuw wachtwoord${van}` });
+    const rol = h('select', { 'aria-label': `Rol${van}` }, h('option', { value: 'planner' }, 'Planner'), h('option', { value: 'beheerder', selected: g?.rol === 'beheerder' }, 'Beheerder')), actief = h('input', { type: 'checkbox', checked: g?.actief ?? true, 'aria-label': `Actief${van}` });
     const body = () => ({ naam: naam.value, email: email.value, rol: rol.value, actief: actief.checked, wachtwoord: ww.value || undefined });
     return h('tr', {}, h('td', {}, naam), h('td', {}, email), h('td', {}, rol), h('td', {}, ww), h('td', {}, actief), h('td', { class: 'zacht klein' }, g?.laatst_ingelogd ? moment(g.laatst_ingelogd) : ''),
       h('td', { style: 'white-space:nowrap' }, g ? [h('button', { class: 'mini', onclick: () => doe(() => api(`/beheer/gebruikers/${g.id}`, { method: 'PUT', body: body() }), 'Opgeslagen.') }, 'Bewaar'), ' ', h('button', { class: 'mini gevaar', onclick: () => { if (confirm(`${g.naam} verwijderen?`)) doe(() => api(`/beheer/gebruikers/${g.id}`, { method: 'DELETE' })); } }, 'Verwijder')]

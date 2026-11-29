@@ -901,13 +901,12 @@ button.ritknop:hover:not(:disabled) { border-color: var(--rit, var(--inkt)); box
   .wachtrij td.wacht-acties { margin-top: .45rem; }
 }
 /* Nagelopen op telefoonbreedte (0.14): lange woorden in een tegel (Systeem: "Ingebouwd") bleven niet binnen de tegel, de knoppen
-   achter een werkorder braken in vier regels, en de naam van een regio werd afgekapt naast het label. */
+   achter een werkorder braken in vier regels, en de naam van een regio werd afgekapt naast het label (staat nu op een eigen regel). */
 @media (max-width: 700px) {
   body.beheer .tegel { min-width: 0; }
   body.beheer .tegel .groot-tijd { font-size: clamp(1.45rem, 7vw, 2.3rem); overflow: hidden; text-overflow: ellipsis; }
   body.beheer td.acties { white-space: nowrap; min-width: 0; }
-  body.beheer .regiolijst li > .rij:first-child { flex-wrap: nowrap; }
-  body.beheer .regiolijst li > .rij:first-child input { flex: 1 1 0; min-width: 0; width: auto; }
+  body.beheer .regiolijst li > .rij:first-child input { flex: 1 1 100%; order: 1; }
 }
 /* De strook die bovenaan verschijnt zolang je sleept: per rit een vak om op los te laten */
 .sleepbalk { display: none; position: fixed; top: .75rem; left: 50%; transform: translateX(-50%); z-index: 1500; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem;

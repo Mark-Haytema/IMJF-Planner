@@ -1,4 +1,4 @@
-# IMJF planner (versie 0.13)
+# IMJF planner (versie 0.14)
 
 Eigen routeplanner voor IkMaakJeFiets, als vervanging van Bumbal. Eén losse applicatie met vier schermen en VROOM als rekenmotor:
 
@@ -22,6 +22,17 @@ Het bestaande portaal (op Replit) blijft waar het is. Het enige wat daar verande
 3. Op het sluitmoment wordt elke rit automatisch geoptimaliseerd. Kantoor kan op het planbord bijsturen (slepen, verdelen over monteurs) en klikt **Zet vast**. Elke klant krijgt dan een tijdvak van een uur.
 4. De monteur start zijn dienst op `/monteur`, meldt per stop "ik ga erheen", "aangekomen" en "klaar" of "niet gelukt".
 5. De klant ziet op `/volg/...` het tijdvak van een uur, dat meeschuift met de werkelijke voortgang. Zodra de monteur naar hém onderweg is, verschijnt de kaart met de live positie.
+
+## Nieuw in versie 0.14: duidelijker, sterker, en een iPhone-app
+
+Schermafbeeldingen staan in `docs/schermen-0.14/`.
+
+- **Instellingen in zes tabbladen**: Bedrijf en huisstijl, Tijdvakken en boekregels, Ritten en route, Klant en berichten, WhatsApp, Portaal en kantoor. Elk tabblad zegt in één zin wat je er regelt en verwijst naar verwante menu-items. Bovenaan een zoekveld; onderaan een balk zodra er iets is gewijzigd dat nog niet is opgeslagen, en een vraag als je dan weggaat. Een tabblad heeft een eigen adres (`/beheer#instellingen/whatsapp`). Wat er wordt opgeslagen is niet veranderd.
+- **Planbord**: elke rit een eigen kleur (kaart, spelden, dagverloop, tabel); ritten inklapbaar; in het dagverloop vallen korte klussen niet meer over elkaar en zie je bij aanwijzen het tijdvak van de klant; een stop aanwijzen licht hem op in dagverloop, tabel en kaart. "Nog in te plannen" heeft een zoekveld en per werkorder één knop per rit, en je kunt een werkorder naar een rit slepen.
+- **Monteur-pagina**: donkere tekst op oranje (contrast 7,5 op 1, voor in de zon); alleen de stop die aan de beurt is staat voluit, de rest klap je open; een knop "Kaart" met de route en je eigen positie; een korte bevestiging na elke afmelding; "Vernieuwen" met het tijdstip.
+- **Klantschermen**: nagelopen voor ophalen en afleveren, wachtlijst, afzeggen en smalle schermen (320 breed). De wachtlijstknop staat er alleen nog als hij werkt.
+- **E-mails aan klanten** in dezelfde stijl: zwart blok met logo en onderwerp, witte kaart, oranje pilknop. Het logo is `public/logo-donker.png` zolang er bij Instellingen geen eigen logo staat; de mail haalt het op bij `BASE_URL`.
+- **iPhone-app voor de monteurs** (`app/`): het iOS-project staat in de repository. De app vraagt één keer om het adres van de planner en opent daarna de monteur-pagina; locatie delen gaat door met het scherm uit. Er is een handmatige GitHub-workflow (`.github/workflows/ios.yml`) die naar TestFlight bouwt. **De app is niet gebouwd en niet op een iPhone getest**; de stappen staan in `app/LEESMIJ.md`.
 
 ## Nieuw in versie 0.13: de huisstijl van IkMaakJeFiets
 
