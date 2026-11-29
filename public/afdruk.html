@@ -7,20 +7,27 @@
 <title>Routelijst</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,800..900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
 <style>
-  /* Routelijst op papier: de noodoplossing als telefoon of planner het niet doet. Altijd licht, ook in donkere weergave. */
-  body { font: 400 12pt/1.4 "Plus Jakarta Sans", -apple-system, "Segoe UI", sans-serif; color: #1F1F1F; background: #fff; margin: 0; padding: 1.5rem; max-width: 60rem; margin-inline: auto; }
-  h1 { font-size: 20pt; font-weight: 800; letter-spacing: -.02em; margin: 0 0 .2rem; }
-  p { margin: 0 0 1rem; color: #555; }
+  /* Routelijst op papier: de noodoplossing als telefoon of planner het niet doet. Altijd licht, ook in donkere weergave.
+     Huisstijl (v0.13) in het logo en de koppen; verder zuinig met inkt: geen gevulde vlakken, alleen lijnen. */
+  :root { color-scheme: light; }
+  body { font: 400 11.5pt/1.4 "Plus Jakarta Sans", -apple-system, "Segoe UI", sans-serif; color: #141414; background: #fff; margin: 0; padding: 1.5rem; max-width: 60rem; margin-inline: auto; font-feature-settings: "tnum" 1; }
+  .kop { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem; padding-bottom: .7rem; border-bottom: 3px solid #F18C25; margin-bottom: .9rem; }
+  .kop img { height: 42px; width: auto; display: block; flex: none; }
+  .kop .dag { text-align: right; font-size: 9pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #141414; }
+  h1 { font-family: "Archivo", "Arial Narrow", "Plus Jakarta Sans", sans-serif; font-stretch: 78%; font-weight: 900; text-transform: uppercase; font-size: 26pt; line-height: 1; margin: 0 0 .35rem; }
+  p { margin: 0 0 1rem; color: #444; }
   table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: .5rem .5rem; border-bottom: 1px solid #ccc; vertical-align: top; }
-  th { font-size: 9pt; font-weight: 700; color: #555; }
-  td.nr { font-weight: 800; font-size: 14pt; width: 2rem; }
+  th, td { text-align: left; padding: .5rem .5rem; border-bottom: 1px solid #bbb; vertical-align: top; }
+  th { font-size: 8pt; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #141414; border-bottom: 2px solid #141414; }
+  td.nr { font-family: "Archivo", "Arial Narrow", sans-serif; font-stretch: 78%; font-weight: 900; font-size: 17pt; line-height: 1.1; width: 2rem; }
   td.vak { width: 3.2rem; }
-  td.vak span { display: inline-block; width: 1.3rem; height: 1.3rem; border: 2px solid #1F1F1F; border-radius: 4px; }
-  tr.pauze td { color: #555; font-style: italic; background: #f3f3f3; }
-  .klein { font-size: 10pt; color: #555; }
+  td.vak span { display: inline-block; width: 1.3rem; height: 1.3rem; border: 2px solid #141414; border-radius: 50%; }
+  tr.pauze td { color: #444; font-weight: 600; border-bottom-style: dashed; }
+  .klein { font-size: 9.5pt; color: #444; }
   tr { break-inside: avoid; }
-  button { font: inherit; padding: .5rem 1rem; margin-bottom: 1rem; }
+  thead { display: table-header-group; }
+  button { font: 700 11pt/1.2 "Plus Jakarta Sans", -apple-system, sans-serif; padding: .7rem 1.4rem; margin-bottom: 1.2rem; min-height: 44px; border: 0; border-radius: 999px; background: #F18C25; color: #fff; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #141414; outline-offset: 2px; }
   @media print { button { display: none; } body { padding: 0; } }
 </style>
 </head>
@@ -28,11 +35,14 @@
 <button onclick="print()">Afdrukken of bewaren als pdf</button>
 <div id="app">Laden...</div>
 <script type="module">
-import { api, h } from '/gedeeld.js';
+import { api, h, logoVan } from '/gedeeld.js';
 const vraag = new URLSearchParams(location.search);
 const app = document.getElementById('app');
 try {
   const d = await api(`/beheer/dag/${vraag.get('datum')}`);
+  // Het logo uit Instellingen, anders dat van IkMaakJeFiets (de lichte versie: zwart en oranje op wit papier).
+  let huisstijl = null;
+  try { huisstijl = await (await fetch('/api/merk')).json(); } catch { /* zonder logo-instelling het meegeleverde logo */ }
   const r = d.ritten.find(x => String(x.id) === vraag.get('rit'));
   if (!r) throw new Error('Deze rit bestaat niet (meer).');
   const dag = new Date(d.datum + 'T00:00:00Z').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -49,8 +59,9 @@ try {
       h('td', { class: 'vak' }, h('span')), h('td', { style: 'width:28%' })));
   }
   app.replaceChildren(
+    h('header', { class: 'kop' }, h('img', { src: logoVan(huisstijl), alt: huisstijl?.naam || 'IkMaakJeFiets' }), h('div', { class: 'dag' }, dag)),
     h('h1', {}, `Routelijst ${r.monteur_naam}`),
-    h('p', {}, `${dag}, vertrek ${r.start} vanaf ${d.depot.adres}, ${rijen.length - (pauzeGezet ? 1 : 0)} stops`),
+    h('p', {}, `Vertrek ${r.start} vanaf ${d.depot.adres}, ${rijen.length - (pauzeGezet ? 1 : 0)} stops`),
     h('table', {}, h('thead', {}, h('tr', {}, ['#', 'Gepland', 'Klant en adres', 'Klus', 'Klaar', 'Notitie'].map(k => h('th', {}, k)))), h('tbody', {}, rijen)));
 } catch (e) {
   app.replaceChildren(h('p', {}, e.status === 401 ? 'Log eerst in op het planbord en open de routelijst daarna opnieuw.' : e.message));

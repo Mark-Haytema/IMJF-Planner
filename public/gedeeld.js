@@ -75,8 +75,9 @@ export async function merk() {
   } catch { return { naam: '', kleur: null, logo: null }; }
 }
 
-/** Het logo: het adres uit Instellingen, anders het meegeleverde logo van IkMaakJeFiets (donker = voor op een zwart vlak). */
-export const logoVan = (m, donker = false) => m?.logo || (donker ? '/logo-donker.svg' : '/logo.svg');
+/** Het logo: het adres uit Instellingen, anders het meegeleverde logo van IkMaakJeFiets.
+ *  Op een zwart vlak (donker) altijd het meegeleverde lichte logo: een eigen logo is daar mogelijk onleesbaar. */
+export const logoVan = (m, donker = false) => donker ? '/logo-donker.svg' : m?.logo || '/logo.svg';
 
 /** De kop bovenaan klant- en monteurpagina's: het logo. */
 export function merkKop(m, donker = false) {

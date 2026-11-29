@@ -15,12 +15,36 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,800..900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="/stijl.css">
 </head>
-<body>
+<body class="monteur">
 <main class="smal" id="app"><p class="zacht">Laden...</p></main>
 <script type="module">
-import { api, h, statusLabel, merk } from '/gedeeld.js';
+import { api, h, statusLabel, merk, merkKop } from '/gedeeld.js';
 const app = document.getElementById('app');
-merk();
+const huisstijl = merk();
+
+// ---- Vormgeving (v0.13) -------------------------------------------------------------------------
+// Het inlogscherm is schermvullend zwart; de route staat op de lichte achtergrond met een zwart blok bovenaan.
+// De kleur van de statusbalk van de telefoon loopt mee.
+const balkKleur = document.querySelector('meta[name=theme-color]');
+function zetScherm(login) {
+  document.body.classList.toggle('m-login', login);
+  if (login) balkKleur.content = '#141414'; else balkKleur.content = getComputedStyle(document.documentElement).getPropertyValue('--merk').trim() || '#F18C25';
+}
+// Kleine lijn-iconen voor de knoppen bij een stop. Ze nemen de kleur van de tekst over.
+const ICONEN = {
+  navigeer: '<path d="M3 11.2 21 3l-8.2 18-2.3-7.5z"/>',
+  bel: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  whatsapp: '<path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5z"/><path d="M9.2 8.8c.2 3 2.9 5.7 6 6"/>',
+  foto: '<path d="M4 8h3l1.6-2.5h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/>',
+};
+function icoon(naam) {
+  const el = document.createElement('span');
+  el.className = 'm-icoon';
+  el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">${ICONEN[naam]}</svg>`;
+  return el;
+}
+const aantalStops = n => `${n} ${n === 1 ? 'stop' : 'stops'}`;
 let volgId = null, laatstVerstuurd = 0, schermslot = null, gpsTekst = '', bezigMetLeeg = false;
 
 // ---- Wachtrij voor afmeldingen zonder bereik ----------------------------------------------------
@@ -65,7 +89,7 @@ async function laad() {
     try { bewaard = JSON.parse(localStorage.getItem('imjf-vandaag')); } catch { /* geen bewaarde route */ }
     const zelfdeDag = bewaard && new Date(bewaard.tijd).toDateString() === new Date().toDateString();
     // Bij een storing van de planner (5xx) werkt de monteur door op de bewaarde route, net als zonder bereik.
-    if (!wachtEven(e) || !zelfdeDag) { app.replaceChildren(h('div', { class: 'melding fout' }, e.status && e.status < 500 ? e.message : 'Geen verbinding met de planner. Probeer het zo opnieuw.'), h('button', { style: 'margin-top:.75rem', onclick: () => laad() }, 'Opnieuw proberen')); return; }
+    if (!wachtEven(e) || !zelfdeDag) { zetScherm(false); app.replaceChildren(h('div', { class: 'melding fout' }, e.status && e.status < 500 ? e.message : 'Geen verbinding met de planner. Probeer het zo opnieuw.'), h('button', { class: 'groot', onclick: () => laad() }, 'Opnieuw proberen')); return; }
     d = bewaard.d;
     offline = new Date(bewaard.tijd).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
   }
@@ -80,22 +104,35 @@ async function laad() {
   const bezig = d.rit?.status === 'onderweg';
   bezig ? startLocatie() : stopLocatie();
 
+  // Het zwarte blok bovenaan: datum, begroeting, de stand van de dag en de knop om de dienst te starten.
+  const held = h('section', { class: 'held m-held' },
+    h('div', { class: 'm-top' },
+      h('p', { class: 'oogje' }, d.datum_tekst),
+      h('button', { class: 'mini m-uit', onclick: async () => { try { await api('/monteur/uitloggen', { method: 'POST' }); } catch { /* ook zonder bereik uitloggen */ } localStorage.removeItem('imjf-vandaag'); stopLocatie(); toonLogin(); } }, 'Uitloggen')),
+    h('h1', {}, `Hoi ${d.naam.split(' ')[0]}`));
   const delen = [
-    h('div', { class: 'rij tussen', style: 'align-items:flex-start;margin-bottom:.6rem' },
-      h('div', {}, h('h1', {}, `Hoi ${d.naam.split(' ')[0]}`), h('p', { class: 'zacht hoofd', style: 'margin:0' }, d.datum_tekst)),
-      h('button', { class: 'mini', onclick: async () => { try { await api('/monteur/uitloggen', { method: 'POST' }); } catch { /* ook zonder bereik uitloggen */ } localStorage.removeItem('imjf-vandaag'); stopLocatie(); toonLogin(); } }, 'Uitloggen')),
+    held,
     offline ? h('div', { class: 'melding let-op' }, `Geen verbinding. Je ziet de route van ${offline}. Afmelden kan gewoon; het wordt verstuurd zodra je bereik hebt.`) : null,
     wacht.length ? h('div', { class: 'melding let-op' }, `${wacht.length} ${wacht.length === 1 ? 'afmelding wacht' : 'afmeldingen wachten'} op verbinding.`) : null,
   ];
   if (!d.rit) {
-    delen.push(h('div', { class: 'kaart' }, h('h2', {}, 'Geen rit vandaag'), h('p', { class: 'zacht', style: 'margin:0' }, 'Zodra kantoor een rit voor je vastzet, staat hij hier.')));
+    held.append(h('p', { class: 'm-regel' }, 'Geen rit vandaag'), h('p', { class: 'm-uitleg' }, 'Zodra kantoor een rit voor je vastzet, staat hij hier.'));
   } else {
     const open = d.stops.filter(s => ['ingepland', 'onderweg', 'aangekomen'].includes(s.status));
     const gedaan = d.stops.length - open.length;
-    if (d.rit.status === 'vastgezet') delen.push(h('button', { class: 'primair groot', onclick: () => doe('/monteur/rit/start') }, 'Start dienst'), h('p', { class: 'zacht klein', style: 'margin:.5rem 0 1rem' }, inApp ? 'Vanaf nu wordt je locatie gedeeld, tot je de dienst beëindigt. Dat gaat door als je telefoon op slot gaat.' : 'Vanaf nu wordt je locatie gedeeld, tot je de dienst beëindigt. Houd deze pagina open.'));
-    else if (['open', 'gesloten'].includes(d.rit.status)) delen.push(h('div', { class: 'melding let-op' }, 'Kantoor heeft de rit nog niet vastgezet. De volgorde kan nog wijzigen.'));
-    else if (d.rit.status === 'klaar') delen.push(h('div', { class: 'melding' }, 'Dienst beëindigd. Tot de volgende keer!'));
-    if (bezig) delen.push(h('p', { class: 'zacht klein' }, `${gedaan} van ${d.stops.length} stops gedaan. Locatie delen: ${gpsTekst || 'bezig met starten...'}`));
+    const eersteTijd = open[0]?.verwacht;
+    if (bezig) {
+      held.append(
+        h('p', { class: 'm-regel' }, `${gedaan} van ${aantalStops(d.stops.length)} gedaan`),
+        h('div', { class: 'm-voortgang', 'aria-hidden': 'true' }, h('span', { style: `width:${d.stops.length ? Math.round(gedaan / d.stops.length * 100) : 0}%` })),
+        h('p', { class: 'm-uitleg' }, eersteTijd ? `Volgende stop om ${eersteTijd}. ` : null, `Locatie delen: ${gpsTekst || 'bezig met starten...'}`));
+    } else if (d.rit.status === 'klaar') {
+      held.append(h('p', { class: 'm-regel' }, 'Dienst beëindigd. Tot de volgende keer!'), h('p', { class: 'm-uitleg' }, `${gedaan} van ${aantalStops(d.stops.length)} gedaan.`));
+    } else {
+      held.append(h('p', { class: 'm-regel' }, `${aantalStops(d.stops.length)}${eersteTijd ? ` · eerste om ${eersteTijd}` : ''}`));
+      if (d.rit.status === 'vastgezet') held.append(h('button', { class: 'primair groot', onclick: () => doe('/monteur/rit/start') }, 'Start dienst'), h('p', { class: 'm-uitleg' }, inApp ? 'Vanaf nu wordt je locatie gedeeld, tot je de dienst beëindigt. Dat gaat door als je telefoon op slot gaat.' : 'Vanaf nu wordt je locatie gedeeld, tot je de dienst beëindigt. Houd deze pagina open.'));
+      else if (['open', 'gesloten'].includes(d.rit.status)) held.append(h('p', { class: 'm-uitleg m-let-op' }, 'Kantoor heeft de rit nog niet vastgezet. De volgorde kan nog wijzigen.'));
+    }
 
     const eerste = open[0];
     const lijst = h('ol', { class: 'stops' });
@@ -109,9 +146,9 @@ async function laad() {
       const adres = `${s.straat || ''} ${s.huisnummer || ''}, ${s.postcode || ''} ${s.plaats || ''}`.trim();
       const kaart = h('li', { class: `kaart stop ${klaar ? 'klaar' : ''} ${s.status === 'niet_gelukt' ? 'mislukt' : ''} ${s === eerste ? 'nu' : ''}` },
         h('span', { class: 'nr', 'aria-hidden': 'true' }, s.volgorde ?? '-'),
-        h('div', { class: 'rij tussen' }, h('strong', {}, s.soort && s.soort !== 'stop' ? h('span', { class: 'label ' + s.soort, style: 'margin-right:.4rem' }, s.soort === 'ophalen' ? 'Ophalen' : 'Afleveren') : null, s.klant_naam, s.prioriteit > 0 ? h('span', { class: 'label let-op', style: 'margin-left:.4rem' }, 'voorrang') : null, s.spoed ? h('span', { class: 'label let-op', style: 'margin-left:.4rem' }, 'spoed') : null), statusLabel(s.status)),
-        h('div', {}, adres),
-        h('div', { class: 'zacht klein' }, `Verwacht ${s.verwacht || '-'}, klant koos ${s.tijdvak || '-'}, ${s.duur_min} min`),
+        h('div', { class: 'm-stopkop' }, h('strong', {}, s.soort && s.soort !== 'stop' ? h('span', { class: 'label ' + s.soort, style: 'margin-right:.4rem' }, s.soort === 'ophalen' ? 'Ophalen' : 'Afleveren') : null, s.klant_naam, s.prioriteit > 0 ? h('span', { class: 'label let-op', style: 'margin-left:.4rem' }, 'voorrang') : null, s.spoed ? h('span', { class: 'label let-op', style: 'margin-left:.4rem' }, 'spoed') : null), statusLabel(s.status)),
+        h('div', { class: 'm-adres' }, adres),
+        h('div', { class: 'zacht klein m-meta' }, h('div', {}, `Verwacht ${s.verwacht || '-'} · ${s.duur_min} min`), h('div', {}, `Klant koos ${s.tijdvak || '-'}`)),
         s.werksoort || s.omschrijving ? h('p', { style: 'margin:.5rem 0 0' }, [s.werksoort, s.omschrijving].filter(Boolean).join(': ')) : null,
         s.afmeld_reden ? h('p', { class: 'zacht klein', style: 'margin:.4rem 0 0' }, `Reden: ${s.afmeld_reden}`) : null,
         s.klant_opmerking ? h('p', { style: 'margin:.4rem 0 0' }, h('strong', {}, 'Klant: '), s.klant_opmerking) : null,
@@ -119,16 +156,16 @@ async function laad() {
         klaar && s.fotos ? h('p', { class: 'zacht klein', style: 'margin:.4rem 0 0' }, `${s.fotos} ${s.fotos === 1 ? 'foto' : "foto's"}`) : null);
       if (!klaar) {
         const knoppen = h('div', { class: 'knoppen' },
-          h('a', { class: 'knop', href: `https://maps.apple.com/?daddr=${s.lat},${s.lon}&dirflg=d` }, 'Navigeer'),
-          s.telefoon ? h('a', { class: 'knop', href: `tel:${s.telefoon}` }, 'Bel klant') : h('span'),
-          s.whatsapp_url ? h('a', { class: 'knop wa', href: s.whatsapp_url, target: '_blank', rel: 'noopener' }, 'WhatsApp') : null);
+          h('a', { class: 'knop pil', href: `https://maps.apple.com/?daddr=${s.lat},${s.lon}&dirflg=d` }, icoon('navigeer'), 'Navigeer'),
+          s.telefoon ? h('a', { class: 'knop pil', href: `tel:${s.telefoon}` }, icoon('bel'), 'Bel klant') : null,
+          s.whatsapp_url ? h('a', { class: 'knop pil wa', href: s.whatsapp_url, target: '_blank', rel: 'noopener' }, icoon('whatsapp'), 'WhatsApp') : null);
         if (bezig) {
-          if (s.status === 'ingepland') knoppen.append(h('button', { class: s === eerste ? 'primair' : '', onclick: () => doe(`/monteur/stop/${s.id}/onderweg`) }, 'Ik ga erheen'));
+          if (s.status === 'ingepland') knoppen.append(h('button', { class: s === eerste ? 'primair' : 'breed', onclick: () => doe(`/monteur/stop/${s.id}/onderweg`) }, 'Ik ga erheen'));
           // Alleen de stop die aan de beurt is toont alle knoppen; bij de rest volstaat "Ik ga erheen".
           const aanDeBeurt = s === eerste || s.status !== 'ingepland';
           if (aanDeBeurt && ['ingepland', 'onderweg'].includes(s.status)) knoppen.append(h('button', { class: s.status === 'onderweg' ? 'primair' : '', onclick: () => doe(`/monteur/stop/${s.id}/aangekomen`) }, 'Aangekomen'));
           if (s.status === 'aangekomen') knoppen.append(h('button', { class: 'primair', onclick: () => (s.soort === 'ophalen' ? vraag({ titel: `Opgehaald bij ${s.klant_naam}`, hulp: 'Notitie voor kantoor (mag leeg blijven)', knop: 'Afronden', klaar: notitie => doe(`/monteur/stop/${s.id}/klaar`, { notitie }) }) : akkoordVenster(s, d.akkoord_verplicht)) }, 'Klaar'));
-          if (aanDeBeurt && s.status !== 'ingepland') knoppen.append(h('button', { onclick: () => kiesFoto(s.id) }, s.fotos ? `Foto erbij (${s.fotos})` : 'Foto maken'));
+          if (aanDeBeurt && s.status !== 'ingepland') knoppen.append(h('button', { onclick: () => kiesFoto(s.id) }, icoon('foto'), s.fotos ? `Foto erbij (${s.fotos})` : 'Foto maken'));
           if (aanDeBeurt) knoppen.append(h('button', { class: 'gevaar', onclick: () => vraag({ titel: `Niet gelukt bij ${s.klant_naam}`, hulp: 'Wat was de reden?', verplicht: true, knop: 'Melden', keuzes: ['Klant niet aanwezig', 'Door vertraging niet meer uitvoerbaar', 'Onderdelen niet voorradig', 'Vervolgafspraak nodig', 'Fiets niet aanwezig', 'Adres niet bereikbaar'], klaar: reden => doe(`/monteur/stop/${s.id}/niet_gelukt`, { reden }) }) }, 'Niet gelukt'));
         }
         kaart.append(knoppen);
@@ -137,9 +174,10 @@ async function laad() {
     }
     delen.push(lijst);
     if (bezig && !open.length) delen.push(h('button', { class: 'primair groot', disabled: wacht.length > 0, onclick: () => doe('/monteur/rit/einde') }, 'Dienst beëindigen'));
-    if (d.depot) delen.push(h('p', { class: 'zacht klein', style: 'margin-top:1rem' }, `Start en einde: ${d.depot.adres}`));
+    if (d.depot) delen.push(h('p', { class: 'zacht klein m-depot' }, `Start en einde: ${d.depot.adres}`));
   }
-  delen.push(h('p', { style: 'margin-top:1.5rem' }, h('button', { onclick: () => window.meldIets() }, 'Iets melden aan kantoor')));
+  delen.push(h('p', { class: 'm-meld' }, h('button', { class: 'groot', onclick: () => window.meldIets() }, 'Iets melden aan kantoor')));
+  zetScherm(false);
   app.replaceChildren(...delen.filter(Boolean));
 }
 
@@ -185,7 +223,8 @@ async function toonLogin() {
   const kies = h('select', {}, monteurs.map(m => h('option', { value: m.id }, m.naam)));
   const pin = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'current-password' });
   const fout = h('div', {});
-  app.replaceChildren(h('header', { class: 'kop' }, 'Mijn route'), h('h1', {}, 'Inloggen'), h('form', { class: 'kaart', onsubmit: async e => {
+  zetScherm(true);
+  app.replaceChildren(merkKop(await huisstijl, true), h('h1', {}, 'Monteur ', h('em', {}, 'inloggen')), h('form', { class: 'kaart', onsubmit: async e => {
     e.preventDefault();
     try { await api('/monteur/login', { body: { monteur_id: Number(kies.value), pincode: pin.value } }); laad(); }
     catch (err) { fout.replaceChildren(h('div', { class: 'melding fout' }, err.status ? err.message : 'Geen verbinding.')); }
