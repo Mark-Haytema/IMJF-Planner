@@ -79,6 +79,9 @@ Cloudflare (29-11-2026):
 - Het logo van de website staat in `public/logo.svg` en `public/logo-donker.svg` en is de standaard zolang `logo_url` leeg is. In e-mails staat nog steeds alleen een logo als `logo_url` is ingevuld (SVG werkt in veel mailprogramma's niet).
 - Wit op oranje is de keuze van de huisstijl, maar het contrast is laag (ongeveer 2,4 op 1; de richtlijn voor gewone tekst is 4,5 op 1). Daarom is tekst op oranje altijd vet en niet klein. De functie `tekstOp()` (schermen en e-mails) kiest nu wit tot een helderheid van 0,45.
 - Planportaal: kiezen gaat in twee stappen (tijdvak aantikken, dan "Bevestig afspraak" onderaan); het bevestigingsvenster van de browser is weg. Verder is er geen gedrag gewijzigd.
+- Planbord: de kolom "Gekozen" staat nu onder "Klant ziet" in dezelfde kolom, zodat de rittabel naast de kaart past. De tekens voor omhoog, omlaag en van de rit halen zijn ronde icoonknoppen met een omschrijving voor schermlezers.
+- Het werk is verdeeld over drie subsessies (kantoor, klant, monteur) op één gedeelde basis in `public/stijl.css`; elk heeft daar een eigen deel. Schermafbeeldingen van het resultaat staan naast de ontwerpen in `docs/ontwerp-0.13/` (`resultaat-*.png`).
+- Niet bekeken in 0.13: slepen en de volgorde-knoppen in een open rit met stops (de code daarvan is niet gewijzigd), een planbord met meerdere ritten naast de kaart, de meeste kantoortabbladen op telefoonbreedte en in donkere modus, ophalen/afleveren op de klantschermen, een vol tijdvak, een eigen logo of afwijkende merkkleur uit Instellingen, afdrukken op papier.
 - Tests: 70 (69 geslaagd, 1 overgeslagen zonder VROOM). De schermen zelf hebben geen automatische tests; ze zijn in een browser (Chromium, 1440 en 390 breed, licht en donker) bekeken.
 
 ### Uit 0.12.2 (29-11-2026, op GitHub)

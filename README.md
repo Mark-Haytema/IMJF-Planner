@@ -30,10 +30,11 @@ Alle schermen zijn opnieuw vormgegeven in de stijl van ikmaakjefiets.nl. Er is n
 - **Ontwerp eerst.** Voor het dashboard, het planbord, de klantschermen en de monteur-pagina zijn schermontwerpen gemaakt met de beeldgenerator van ElevenLabs (model gpt-image-2). De gekozen ontwerpen staan in `docs/ontwerp-0.13/`; de naam "Fietsfix" daarin is door de generator verzonnen, in de planner staat het echte logo.
 - **Huisstijl.** Het oranje van de website (`#F18C25`) met witte, vette tekst op knoppen; zwarte blokken met een grote kop in kapitalen bovenaan elk scherm; ronde pilknoppen; witte kaarten op warm lichtgrijs. Het logo van IkMaakJeFiets staat in de planner (`public/logo.svg`, en `public/logo-donker.svg` voor op zwart) en verschijnt vanzelf zolang er bij Instellingen geen eigen logo-adres is ingevuld.
 - **Letters.** De website gebruikt PP Neue Corp, een letter waar een licentie voor nodig is. De planner gebruikt voor koppen Archivo (smal en vet, vrij te gebruiken) en voor lopende tekst Plus Jakarta Sans. Met de licentie is het één regel in `public/stijl.css` (`--kop-letter`).
-- **Kantoor** (`/beheer`): zwart menu met logo en iconen, dashboard en planbord volgens het ontwerp, inlogscherm in de huisstijl.
+- **Kantoor** (`/beheer`): zwart menu met logo en iconen, dashboard en planbord volgens het ontwerp, inlogscherm in de huisstijl. Op het planbord staat het door de klant gekozen tijdvak nu onder "Klant ziet".
 - **Planportaal** (`/plan/...`): de klant tikt een tijdvak aan en bevestigt met een knop onderaan het scherm, in plaats van het meldingsvenster van de browser.
 - **Track & trace** (`/volg/...`): tijdvak en voortgang in één zwart blok, daaronder de kaart en wie er komt.
-- **Monteur-pagina** (`/monteur`): inlogscherm en route in de huisstijl, grotere knoppen met iconen.
+- **Monteur-pagina** (`/monteur`): inlogscherm en route in de huisstijl, grotere knoppen met iconen, voortgang van de dag bovenaan. De afdrukpagina van een rit heeft het logo en is zuinig met inkt.
+- Schermafbeeldingen van het resultaat staan naast de ontwerpen in `docs/ontwerp-0.13/`.
 - De standaard huiskleur voor een nieuwe installatie is `#F18C25` (was `#EF8A25`); een bestaande installatie houdt de kleur die bij Instellingen staat.
 
 ## Nieuw in versie 0.12.2: Cloudflare ervoor
