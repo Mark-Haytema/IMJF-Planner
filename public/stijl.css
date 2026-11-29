@@ -1572,3 +1572,161 @@ body.beheer dialog .akkoord-kaart h3 { margin: 0 0 .6rem; }
   body.beheer .ritkaart td.rit-acties button.mini.rond { width: 2.5rem; height: 2.5rem; margin: 0; }
   body.beheer .ritkaart td.rit-acties button.mini.rond .icoon svg { width: 1.1rem; height: 1.1rem; }
 }
+
+/* == 0.16 nieuw binnen == */
+/* Nieuw binnen op Vandaag (proef): werkorders uit het portaal beoordelen en inplannen. Drie kolommen: de lijst, het gekozen
+   ticket en inplannen (kleine kaart met de mogelijkheden). Onder 1250px staat de lijst als strook bovenaan, onder 800px
+   staat alles onder elkaar. Het ontwerp staat in docs/ontwerp-0.16/. Alles hieronder begint met .nb. */
+.nb { margin: 0 0 1.5rem; }
+.nb :focus-visible { outline: 3px solid var(--inkt); outline-offset: 2px; }
+.nb-kop { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1.4rem; margin: 1.4rem 0 .9rem; }
+.nb-kop h2 { font-size: clamp(2.1rem, 4.4vw, 3rem); line-height: .95; margin: 0; }
+.nb-tel { margin: 0; color: var(--zacht); }
+.nb-proef { margin-left: auto; align-self: center; font-size: .78rem; font-weight: 700; letter-spacing: .02em; padding: .28rem .8rem; border-radius: var(--pil); background: var(--let-op-zacht); color: var(--let-op); border: 1px dashed currentColor; white-space: nowrap; }
+.nb-proef[hidden] { display: none; }
+
+/* Geen nieuwe tickets: één rustige regel */
+.nb.leeg { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: 1.1rem 0 1.2rem; }
+.nb.leeg .nb-kop { display: contents; }
+.nb.leeg .nb-kop h2, .nb.leeg .nb-tel { display: none; }
+.nb.leeg .nb-proef { margin-left: 0; order: 1; }
+.nb.leeg .nb-status { flex: 1 1 100%; order: -1; }
+.nb.leeg .nb-status:empty { display: none; }
+.nb-leeg { display: flex; align-items: center; gap: .6rem; margin: 0; color: var(--zacht); font-weight: 600; }
+.nb-leeg::before { content: ""; width: .6rem; height: .6rem; border-radius: 50%; background: var(--goed); flex: none; }
+.nb-leeg.fout { color: var(--fout); }
+.nb-leeg.fout::before { background: var(--fout); }
+.nb-leeg[hidden], .nb-raster[hidden] { display: none; }
+
+/* Wat er het laatst is gebeurd, met de verwijzing naar de werkorder */
+.nb-melding { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .7rem; margin-bottom: 1rem; }
+.nb-melding-tekst { flex: 1 1 18rem; min-width: 0; }
+.nb-melding button { background: var(--kaart); color: var(--inkt); }
+.nb-melding .nb-sluit { border-color: transparent; background: none; color: inherit; }
+
+.nb-raster { display: grid; grid-template-columns: minmax(13rem, 15rem) minmax(0, 1.15fr) minmax(19rem, 1fr); gap: 1rem; align-items: stretch; }
+.nb-raster > .kaart { margin: 0; min-width: 0; }
+
+/* Links: de lijst. Hij is zo hoog als het ticket ernaast en schuift zelf als er meer tickets zijn. */
+.nb-lijst { contain: size; overflow-y: auto; min-height: 22rem; padding: 2px 4px 2px 2px; margin: -2px -4px -2px -2px; scrollbar-width: thin; }
+.nb-kaartje { display: grid; gap: .3rem; background: var(--kaart); border: 1px solid var(--lijn); border-radius: 18px; padding: .85rem 1rem .8rem; margin-bottom: .6rem; cursor: pointer; }
+.nb-kaartje:last-child { margin-bottom: 0; }
+.nb-kaartje:hover { border-color: color-mix(in srgb, var(--inkt) 45%, var(--kaart)); }
+.nb-kaartje[aria-selected="true"] { border-color: var(--merk); box-shadow: 0 0 0 1px var(--merk); }
+.nb-naam { font-family: var(--kop-letter); font-stretch: 78%; font-weight: 900; text-transform: uppercase; font-size: 1.08rem; line-height: 1.1; overflow-wrap: anywhere; }
+.nb-regel { color: var(--zacht); font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nb-pillen { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.nb-pil { display: inline-flex; align-items: center; font-size: .78rem; font-weight: 600; line-height: 1.2; padding: .22rem .65rem; border-radius: var(--pil); background: var(--verdiept); color: var(--inkt); white-space: nowrap; }
+.nb-pil.vlak { border-radius: 7px; padding: .16rem .45rem; font-size: .74rem; color: var(--zacht); white-space: normal; }
+.nb-pil.snel { background: var(--inkt); color: var(--kaart); }
+.nb-tijd { color: var(--zacht); font-size: .82rem; }
+
+/* Midden: het gekozen ticket */
+.nb-ticket { padding: 1.4rem 1.5rem 1.3rem; display: flex; flex-direction: column; }
+.nb-nummer { display: flex; justify-content: space-between; gap: 1rem; font-size: .74rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--zacht); }
+.nb-binnen { letter-spacing: 0; text-transform: none; font-weight: 600; white-space: nowrap; }
+.nb-ticket h3.nb-klant { font-size: clamp(1.8rem, 3.2vw, 2.7rem); line-height: .95; margin: .55rem 0 .65rem; overflow-wrap: anywhere; text-wrap: balance; }
+.nb-ticket > .nb-pillen { margin-bottom: .8rem; }
+.nb-contact { display: grid; gap: .35rem; padding-bottom: 1rem; margin-bottom: 1.1rem; border-bottom: 1px solid var(--lijn); }
+.nb-feit { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.nb-feit > .icoon { color: var(--zacht); }
+.nb-feit a { overflow-wrap: anywhere; }
+.nb-contact .nb-feit { align-items: flex-start; }
+.nb-contact .nb-feit > .icoon { margin-top: .12rem; }
+.nb-regio { display: block; color: var(--zacht); font-size: .85rem; }
+.nb-fiets strong { font-size: 1.05rem; }
+.nb-fiets p { margin: .15rem 0 .7rem; }
+.nb-fotos { display: flex; flex-wrap: wrap; gap: .6rem; margin: .2rem 0 1rem; }
+.nb-foto { padding: 0; width: 7.2rem; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; border: 1px solid var(--lijn); background: var(--verdiept); }
+.nb-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nb-intern { display: flex; gap: .55rem; align-items: flex-start; background: var(--verdiept); border-radius: 12px; padding: .6rem .8rem; font-size: .9rem; margin-bottom: 1rem; }
+.nb-intern > .icoon { color: var(--zacht); margin-top: .05rem; }
+.nb-feiten { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.5rem; padding: .85rem 0; border-top: 1px solid var(--lijn); border-bottom: 1px solid var(--lijn); margin: auto 0 1rem; }
+.nb-klus select { padding: .45rem .7rem; min-width: 0; max-width: 15rem; font-weight: 600; }
+.nb-duur { display: inline-flex; align-items: center; gap: .4rem; color: var(--zacht); white-space: nowrap; }
+.nb-duur input { width: 4.6rem; padding: .45rem .6rem; font-weight: 600; }
+.nb-let-op { list-style: none; margin: 0 0 1rem; padding: .65rem .9rem; border-radius: 12px; background: var(--let-op-zacht); color: var(--let-op); font-weight: 600; font-size: .92rem; display: grid; gap: .3rem; }
+.nb-knoppen { display: grid; grid-template-columns: 1.3fr 1fr; gap: .6rem; }
+.nb-knoppen button { padding: .8rem .6rem; font-size: .92rem; }
+.nb-knoppen button.primair { font-weight: 800; }
+.nb-knoppen .nb-afwijzen { border-color: transparent; background: none; color: var(--fout); font-weight: 700; }
+.nb-knoppen .nb-afwijzen:hover:not(:disabled) { background: var(--fout-zacht); border-color: transparent; }
+.nb-uitleg { margin: .75rem 0 0; color: var(--zacht); font-size: .86rem; }
+
+/* Rechts: inplannen. De kleine kaart met het adres en de ritten van de gekozen dag, en de mogelijkheden als keuzerondjes. */
+.nb-plan { padding: 1.3rem 1.3rem 1.2rem; }
+.nb-plan .oogje { color: var(--inkt); margin-bottom: .8rem; }
+.nb-plan .oogje::before { background: var(--goed); }
+.nb-ticket .oogje { color: var(--inkt); }
+.nb-ticket .oogje::before { background: var(--goed); }
+.nb-kaart { height: 15rem; margin-bottom: .55rem; border-radius: 16px; }
+.nb-legenda { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .9rem; font-size: .82rem; color: var(--zacht); margin: 0 0 1.1rem; min-height: 1.3rem; }
+.nb-legenda strong { color: var(--inkt); }
+.nb-rit { display: inline-flex; align-items: center; white-space: nowrap; }
+.nb-rit .stip { margin-right: .35rem; }
+.nb-rit.deze { color: var(--inkt); font-weight: 700; }
+.nb-speld { position: relative; width: 36px; height: 46px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .45)); }
+.nb-speld::before { content: ""; position: absolute; left: 2px; top: 2px; width: 32px; height: 32px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--merk); border: 3px solid #fff; }
+.nb-speld svg { position: absolute; left: 8px; top: 8px; width: 20px; height: 20px; fill: none; stroke: var(--op-merk); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.nb-opties { display: grid; gap: .5rem; }
+label.nb-optie { display: flex; align-items: center; gap: .85rem; margin: 0; padding: .7rem .95rem; border: 1px solid var(--lijn); border-radius: 14px; cursor: pointer; color: var(--inkt); font-size: .95rem; font-weight: 400; }
+label.nb-optie:hover { border-color: color-mix(in srgb, var(--inkt) 45%, var(--kaart)); }
+label.nb-optie.aan { background: var(--merk-zacht); border-color: var(--merk); }
+label.nb-optie > input { display: inline-block; flex: none; width: 1.3rem; height: 1.3rem; margin: 0; accent-color: var(--merk); }
+label.nb-optie:has(input:focus-visible) { outline: 3px solid var(--inkt); outline-offset: 2px; }
+label.nb-optie > input:focus-visible { outline: none; }
+.nb-optie-tekst { display: grid; gap: .1rem; min-width: 0; }
+.nb-optie-tekst strong { font-weight: 700; }
+.nb-optie-tekst span { color: var(--zacht); font-size: .88rem; }
+.nb-geen, .nb-geen-kaart { margin: 0 0 .5rem; }
+.nb-plan button.nb-meer { border: 0; background: none; padding: .7rem .2rem .2rem; border-radius: 6px; color: var(--inkt); font-weight: 600; text-decoration: underline; text-decoration-color: var(--merk); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.nb-laden { display: flex; align-items: center; gap: .7rem; color: var(--zacht); padding: 1.2rem 0; }
+.nb-draai { width: 1.1rem; height: 1.1rem; border-radius: 50%; border: 2.5px solid var(--lijn); border-top-color: var(--merk); flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .nb-draai { animation: nb-draai .8s linear infinite; }
+  @keyframes nb-draai { to { transform: rotate(360deg); } }
+}
+
+/* De vensters: de reden bij "In afwachting" en "Afwijzen", en een foto groot */
+body.beheer dialog.nb-venster { width: min(31rem, calc(100vw - 1.5rem)); }
+.nb-venster form { margin: 0; }
+.nb-redenen { border: 0; padding: 0; margin: 0 0 1rem; display: grid; gap: .15rem; }
+.nb-redenen legend { font-weight: 700; padding: 0; margin-bottom: .35rem; }
+.nb-redenen label.vink { display: flex; min-height: 2.5rem; padding: 0 .2rem; }
+.nb-venster textarea { display: block; width: 100%; margin-top: .25rem; resize: vertical; }
+.nb-veldfout { color: var(--fout); font-weight: 600; font-size: .9rem; margin: .5rem 0 0; min-height: 1.35rem; }
+.nb-venster-knoppen { margin-top: .6rem; }
+button.primair.nb-rood { background: var(--fout); border-color: var(--fout); color: var(--kaart); }
+button.primair.nb-rood:hover:not(:disabled) { background: color-mix(in srgb, var(--fout) 88%, #000); border-color: color-mix(in srgb, var(--fout) 88%, #000); }
+body.beheer dialog.nb-fotovenster { width: min(58rem, 96vw); }
+.nb-grootbeeld { display: block; width: 100%; max-height: 68vh; object-fit: contain; border-radius: 14px; background: var(--verdiept); margin-bottom: 1rem; }
+
+/* Smaller: de lijst wordt een strook die opzij schuift, met ticket en inplannen eronder */
+@media (max-width: 1249px) {
+  .nb-raster { grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 1fr); }
+  .nb-lijst { grid-column: 1 / -1; contain: none; min-height: 0; display: flex; gap: .6rem; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; padding: 2px 2px .5rem; margin: -2px; }
+  .nb-kaartje { flex: 0 0 15rem; margin-bottom: 0; scroll-snap-align: start; }
+}
+/* Telefoon: lijst, ticket en inplannen onder elkaar; knoppen over de volle breedte en met de duim te raken */
+@media (max-width: 800px) {
+  .nb-kop { margin: 1.1rem 0 .7rem; gap: .2rem .9rem; }
+  .nb-kop h2 { font-size: 2.1rem; }
+  .nb-proef { margin-left: 0; }
+  .nb-raster { grid-template-columns: minmax(0, 1fr); gap: .8rem; }
+  .nb-kaartje { flex-basis: min(72vw, 16.5rem); }
+  body.beheer .kaart.nb-ticket { padding: 1.15rem 1.05rem; }
+  body.beheer .kaart.nb-plan { padding: 1.1rem 1.05rem; }
+  .nb-ticket h3.nb-klant { font-size: 2rem; }
+  .nb-foto { width: calc((100% - 1.2rem) / 3); }
+  .nb-klus { flex-wrap: wrap; }
+  .nb-klus select { max-width: none; flex: 1 1 calc(100% - 2.2rem); }
+  .nb-klus .nb-duur { margin-left: 1.85rem; }
+  .nb-klus select, .nb-duur input { min-height: 2.75rem; font-size: 1rem; }
+  .nb-knoppen { grid-template-columns: 1fr; }
+  .nb-knoppen button { min-height: 3rem; font-size: 1rem; }
+  label.nb-optie { min-height: 3.5rem; }
+  .nb-plan button.nb-meer { min-height: 2.75rem; }
+  .nb-kaart { height: 13rem; }
+  .nb-venster-knoppen button { flex: 1 1 100%; min-height: 3rem; }
+  .nb-melding button.mini { min-height: 2.5rem; padding: .4rem .9rem; }
+}

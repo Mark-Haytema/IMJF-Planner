@@ -16,6 +16,7 @@ delete process.env.WHATSAPP_WEBHOOK_URL;
 delete process.env.WATI_API_URL;
 delete process.env.WATI_TOKEN;
 delete process.env.OSRM_URL;
+delete process.env.PORTAAL_BRON; // Nieuw binnen (0.16) staat hier uit; zie test/nieuwbinnen.test.js
 
 let server, basis, db, tijd, planning;
 const cookies = {};
@@ -232,7 +233,8 @@ test('versie 0.15', { skip: !heeftDb && 'DATABASE_URL niet gezet' }, async t => 
     assert.equal((await roep('/api/beheer/tellers')).status, 401);
     const tellers = (await roep('/api/beheer/tellers', { als: 'piet' })).data;
     const punten = (await roep('/api/beheer/aandacht', { als: 'piet' })).data;
-    assert.deepEqual(tellers, { meldingen: 1, berichten: 1, aandacht: punten.length });
+    // nieuw (sinds 0.16): tickets uit het portaal die op beoordeling wachten; 0 zolang PORTAAL_BRON uit staat, zoals hier.
+    assert.deepEqual(tellers, { meldingen: 1, berichten: 1, aandacht: punten.length, nieuw: 0 });
     assert.ok(punten.some(p => p.soort === 'melding'));
   });
 

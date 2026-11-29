@@ -30,6 +30,9 @@ services:
       # en zijn terug te lezen onder het tabblad Berichten.
       PORTAL_WEBHOOK_URL: http://localhost:3000/api/testontvanger
       TESTONTVANGER: "1"
+      # Proef "Nieuw binnen" (0.16): nieuwe werkorders op het startscherm beoordelen en inplannen, tegen een nagebootst portaal
+      # met verzonnen tickets (npm run proeftickets zet ze klaar of terug). Haal deze regel weg, of zet hem op "uit", om de proef uit te zetten.
+      PORTAAL_BRON: nagebootst
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:3000/gezond"]
       interval: 10s

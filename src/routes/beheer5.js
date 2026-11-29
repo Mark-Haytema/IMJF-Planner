@@ -87,8 +87,12 @@ async function gebiedVan(t, punt) {
 beheer5.get('/nieuw', veilig(async (_req, res) => {
   const bron = bronNaam();
   if (bron === 'uit') return res.json({ bron, tickets: [], afwachting_redenen: [] });
+  // Antwoordt de bron niet (het portaal is even weg, of de koppeling is er nog niet), dan blijft de rest van het startscherm
+  // gewoon werken: een lege lijst met de reden erbij, geen fout.
+  let ruw;
+  try { ruw = await nieuweTickets(); } catch (e) { return res.json({ bron, tickets: [], afwachting_redenen: AFWACHTING_REDENEN, fout: e.status && e.status !== 500 ? e.message : 'De tickets konden niet worden opgehaald.' }); }
   const nu = nuMoment().getTime();
-  const tickets = (await nieuweTickets())
+  const tickets = ruw
     .map(t => ({ ...t, wachtend_min: t.binnen ? Math.max(0, Math.round((nu - new Date(t.binnen).getTime()) / 60000)) : null }))
     .sort((a, b) => Number(b.fast_lane) - Number(a.fast_lane) || (b.wachtend_min ?? -1) - (a.wachtend_min ?? -1) || String(a.nummer).localeCompare(String(b.nummer)));
   res.json({ bron, tickets, afwachting_redenen: AFWACHTING_REDENEN });

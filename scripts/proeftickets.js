@@ -1,18 +1,20 @@
 // Zet de proef "Nieuw binnen" klaar: vult het nagebootste portaal met acht verzonnen tickets.
-//   npm run proeftickets        (of: docker compose -f docker-compose.lokaal.yml exec planner npm run -s proeftickets)
-// Start de planner daarna met PORTAAL_BRON=nagebootst; de tickets staan dan op het startscherm van /beheer.
+//   PORTAAL_BRON=nagebootst npm run proeftickets
+//   (lokaal met Docker staat die instelling al goed: docker compose -f docker-compose.lokaal.yml exec planner npm run -s proeftickets)
+// Draait de planner ook met PORTAAL_BRON=nagebootst, dan staan de tickets op het startscherm van /beheer.
 // Opnieuw draaien zet de proef terug naar de beginstand: alle proeftickets staan weer op "nieuw" en de werkorders die
 // uit de proef zijn ontstaan (referentie PROEF-...) zijn weg, met hun berichten en geschiedenis.
 // De namen, e-mailadressen en telefoonnummers zijn verzonnen. De adressen bestaan echt (openbare gebouwen en gewone
 // straten in Amsterdam en Haarlem), zodat regio's en reistijden iets betekenen; de planner zoekt ze op zoals bij een
 // echte werkorder. De foto's zijn eigen tekeningen uit public/proef/.
-// Alleen voor een test- of demodatabase. Het script weigert in productie en zodra de bron het echte portaal is.
+// Alleen voor een test- of demodatabase. Het script doet alleen iets als PORTAAL_BRON op "nagebootst" staat: zo kan het
+// niet per ongeluk draaien op een planner die uit staat voor dit onderdeel of die aan het echte portaal hangt.
 import { init, q, sluit, organisatie } from '../src/db.js';
 import { nu, datumPlus, weekdag } from '../src/tijd.js';
 import { regelsVoor } from '../src/regels.js';
 
-if (process.env.NODE_ENV === 'production' || String(process.env.PORTAAL_BRON || '').toLowerCase() === 'portaal') {
-  console.error('Niet uitgevoerd: proeftickets zijn alleen voor een test- of demodatabase (niet in productie, niet met PORTAAL_BRON=portaal).');
+if (String(process.env.PORTAAL_BRON || '').trim().toLowerCase() !== 'nagebootst') {
+  console.error('Niet uitgevoerd: proeftickets zijn alleen voor een test- of demodatabase met het nagebootste portaal. Zet PORTAAL_BRON=nagebootst (nu: "' + (process.env.PORTAAL_BRON || 'niet ingesteld') + '").');
   process.exit(1);
 }
 
@@ -106,5 +108,5 @@ if (!aantal) {
   if (gemaakt) console.log(`Er stonden geen ritten open in de komende dagen: voor de proef ${gemaakt} ritten opengezet (${monteurs.map(m => m.naam).join(' en ')}, alle regio's).`);
 } else console.log(`${aantal} open ritten in de komende tien dagen: daar plant de proef op in.`);
 
-console.log(String(process.env.PORTAAL_BRON || '').toLowerCase() === 'nagebootst' ? 'De planner toont ze onder Vandaag, in het blok Nieuw binnen.' : 'Start de planner met PORTAAL_BRON=nagebootst om ze onder Vandaag te zien.');
+console.log('De planner toont ze onder Vandaag, in het blok Nieuw binnen (als hij ook met PORTAAL_BRON=nagebootst draait).');
 await sluit();

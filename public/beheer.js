@@ -1,6 +1,7 @@
 import { api, h, statusLabel, statusTekst, maakKaart, speld, merk, logoVan } from '/gedeeld.js';
 import { maakZoek } from '/beheer/zoek.js';
 import { maakChat } from '/beheer/gesprek.js';
+import { maakNieuwBinnen } from '/beheer/nieuwbinnen.js';
 let huis = null; // huisstijl uit Instellingen (naam, kleur, logo); komt binnen terwijl het scherm al wordt opgebouwd
 const huisKlaar = merk().then(m => { huis = m; });
 
@@ -1037,7 +1038,8 @@ const RITKLEUR = ['#F18C25', '#2F6FDE', '#1E9E6A', '#B4479A', '#7A5AE0', '#0E9AA
 let dashKaart = null, dashLaag = null;
 const dashKaartEl = h('div', { class: 'kaartvlak groot' });
 async function vandaagScherm() {
-  const dag = vandaag(), [d, punten, w] = await Promise.all([api(`/beheer/dag/${dag}`), api('/beheer/aandacht'), api(`/beheer/week/${maandagVan(dag)}`)]);
+  // Nieuw binnen (0.16, proef): de lijst komt mee met de rest; staat de bron uit, dan komt het blok niet in het scherm.
+  const dag = vandaag(), [d, punten, w, bronNieuw] = await Promise.all([api(`/beheer/dag/${dag}`), api('/beheer/aandacht'), api(`/beheer/week/${maandagVan(dag)}`), nieuwBinnen.laad()]);
   const stops = d.ritten.flatMap(r => r.stops), klaar = stops.filter(s => s.status === 'afgerond').length, mislukt = stops.filter(s => s.status === 'niet_gelukt').length;
   const bezig = stops.filter(s => ['onderweg', 'aangekomen'].includes(s.status)).length, laat = stops.filter(s => s.loopt_uit || s.te_laat).length;
   const uur = new Date().getHours(), groet = uur < 12 ? 'Goedemorgen' : uur < 18 ? 'Goedemiddag' : 'Goedenavond';
@@ -1070,7 +1072,7 @@ async function vandaagScherm() {
     h('div', { class: 'staaf' }, h('span', { style: `height:${Math.round(x.stops / top * 100)}%` })), h('strong', {}, x.stops), h('span', { class: 'zacht klein' }, new Date(x.datum + 'T00:00:00Z').toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }))))));
 
   const rechts = h('div', { class: 'kaart' }, h('h2', {}, 'Ritten van vandaag'), d.ritten.length ? d.ritten.map(ritKaart) : h('p', { class: 'zacht' }, 'Geen ritten vandaag. Zet ritten open onder Ritten, of leg een vaste week vast.'));
-  const delen = [kop, punten.length ? aandachtKaart(punten) : null, tegels, h('div', { class: 'dash-raster' }, h('div', { class: 'kaart kaartkaart' }, dashKaartEl, h('div', { class: 'legenda' }, d.ritten.map((r, ri) => h('span', {}, h('span', { class: 'stip', style: `background:${RITKLEUR[ri % RITKLEUR.length]}` }), r.monteur_naam)))), h('div', {}, rechts, week))];
+  const delen = [kop, bronNieuw !== 'uit' ? nieuwBinnen.el : null, punten.length ? aandachtKaart(punten) : null, tegels, h('div', { class: 'dash-raster' }, h('div', { class: 'kaart kaartkaart' }, dashKaartEl, h('div', { class: 'legenda' }, d.ritten.map((r, ri) => h('span', {}, h('span', { class: 'stip', style: `background:${RITKLEUR[ri % RITKLEUR.length]}` }), r.monteur_naam)))), h('div', {}, rechts, week))];
   requestAnimationFrame(() => {
     if (!dashKaart) { dashKaart = maakKaart(dashKaartEl, d.depot, 11); dashLaag = L.layerGroup().addTo(dashKaart); }
     dashKaart.invalidateSize(); dashLaag.clearLayers();
@@ -1088,7 +1090,8 @@ async function vandaagScherm() {
     });
     if (alle.length > 1) dashKaart.fitBounds(alle, { padding: [40, 40], maxZoom: 14 });
   });
-  timer = setInterval(() => { if (tab === 'vandaag' && !document.querySelector('dialog[open]')) toon(); }, 60000);
+  // Verversen stoort niet wie net iets invult of kiest (een open venster, een keuzelijst, een invoerveld).
+  timer = setInterval(() => { if (tab === 'vandaag' && !document.querySelector('dialog[open], select:focus, input:focus, textarea:focus')) toon(); }, 60000);
   return delen;
 }
 
@@ -1174,12 +1177,14 @@ function zetTeller(knop, n, label) {
 /** Tekent de tellers uit wat er het laatst is opgehaald: in het menu, op de knoppen "Bericht aan ..." en in de titel van het tabblad. */
 function toonTellers() {
   if (!ik) return;
-  const m = tellers.meldingen || 0, b = tellers.berichten || 0;
-  const knopM = balk.querySelector('[data-tab="meldingen"]'), knopG = balk.querySelector('[data-tab="gesprekken"]');
+  const m = tellers.meldingen || 0, b = tellers.berichten || 0, n = tellers.nieuw || 0;
+  const knopM = balk.querySelector('[data-tab="meldingen"]'), knopG = balk.querySelector('[data-tab="gesprekken"]'), knopV = balk.querySelector('[data-tab="vandaag"]');
+  // Nieuwe werkorders uit het portaal die op beoordeling wachten staan op Vandaag (0.16); 0 zolang dat onderdeel uit staat.
+  if (knopV) zetTeller(knopV, n, n ? `Vandaag, ${n} ${n === 1 ? 'nieuwe werkorder' : 'nieuwe werkorders'} te beoordelen` : null);
   if (knopM) zetTeller(knopM, m, m ? `Meldingen, ${m} niet afgehandeld` : null);
   if (knopG) zetTeller(knopG, b, b ? `Gesprekken, ${b} ${b === 1 ? 'ongelezen bericht' : 'ongelezen berichten'}` : null);
   for (const knop of app.querySelectorAll('[data-chat]')) { const n = ongelezenPer.get(Number(knop.dataset.chat)) || 0; zetTeller(knop, n, `Bericht aan ${knop.dataset.naam}${n ? `, ${n} ongelezen` : ''}`); }
-  document.title = `${m + b ? `(${m + b}) ` : ''}${TITEL[tab] || TABS.find(t => t[0] === tab)?.[1] || 'Planbord'} - IMJF planner`;
+  document.title = `${m + b + n ? `(${m + b + n}) ` : ''}${TITEL[tab] || TABS.find(t => t[0] === tab)?.[1] || 'Planbord'} - IMJF planner`;
 }
 // Ophalen: bij het laden, elke 30 seconden (niet als de pagina verborgen is) en direct na een handeling die het getal verandert.
 // Een fout wordt stil genegeerd; de volgende ronde probeert het opnieuw.
@@ -1194,6 +1199,8 @@ async function haalTellers() {
     if (t.berichten || ongelezenPer.size) ongelezenPer = new Map((await api('/beheer/monteurberichten')).gesprekken.filter(g => g.ongelezen).map(g => [g.monteur_id, g.ongelezen]));
     tellers = t;
     toonTellers();
+    // Is er iets bijgekomen of door een collega beoordeeld, dan loopt de lijst op Vandaag stil mee.
+    if (tab === 'vandaag' && nieuwBinnen.el.isConnected && (t.nieuw || 0) !== nieuwBinnen.aantal() && !document.querySelector('dialog[open]')) nieuwBinnen.laad().catch(() => {});
   } catch { /* stil */ } finally {
     tellerBezig = false;
     if (tellerNogEens) { tellerNogEens = false; haalTellers(); }
@@ -1222,9 +1229,14 @@ const busSpeld = kleur => L.divIcon({ className: '', html: `<div class="busspeld
 
 const chat = maakChat({ icoon, details, vandaag, bijGewijzigd: haalTellers, uitgelogd: toonLogin });
 
+// Nieuw binnen (0.16, proef): werkorders uit het portaal beoordelen en inplannen, bovenaan Vandaag. Zie public/beheer/nieuwbinnen.js.
+const nieuwBinnen = maakNieuwBinnen({ icoon, details, ritKleur, uitgelogd: toonLogin,
+  naarPlanbord: d => { datum = d; gaNaar('planning'); },
+  bijGewijzigd: () => { haalTellers(); if (tab === 'vandaag') toon(); } });
+
 // Zoek overal. De namen van de zes tabbladen van Instellingen staan hier nog een keer (zie instellingen()); de woorden erachter helpen bij het vinden.
 const VAAK = ['vandaag', 'planning', 'werkorders', 'gesprekken', 'meldingen', 'ritten'];
-const TREFWOORD = { vandaag: 'dashboard overzicht start', planning: 'planbord dag kaart route', ritten: 'vaste week afwezigheid openzetten', regios: 'postcodes werkgebied', monteurs: 'voertuigen bussen pincode', werksoorten: 'klussen duur boekregels',
+const TREFWOORD = { vandaag: 'dashboard overzicht start nieuw binnen beoordelen goedkeuren', planning: 'planbord dag kaart route', ritten: 'vaste week afwezigheid openzetten', regios: 'postcodes werkgebied', monteurs: 'voertuigen bussen pincode', werksoorten: 'klussen duur boekregels',
   rapport: 'cijfers beoordelingen csv', gesprekken: 'chat berichten monteurs team', berichten: 'e-mail mail logboek portaal', meldingen: 'team feedback', gebruikers: 'accounts wachtwoord', systeem: 'fouten versie rekenmotor testbericht' };
 const INST_DELEN = [['bedrijf', 'Bedrijf en huisstijl', 'naam depot kleur logo'], ['boeken', 'Tijdvakken en boekregels', 'sluittijd dagen vooruit'], ['ritten', 'Ritten en route', 'pauze reistijd laden optimaliseren vastzetten'],
   ['klant', 'Klant en berichten', 'herinnering akkoord bedankmail review google sterren vertraging'], ['whatsapp', 'WhatsApp', 'wati sjablonen nummer'], ['portaal', 'Portaal en kantoor', 'koppeling ticket e-mailadres']];

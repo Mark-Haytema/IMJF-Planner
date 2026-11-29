@@ -32,10 +32,13 @@ echo
 
 $C exec -T planner npm run -s inrichting
 $C exec -T planner npm run -s testdag
+# Proef "Nieuw binnen": acht verzonnen tickets op het startscherm. Elke start zet de proef terug naar de beginstand.
+$C exec -T planner npm run -s proeftickets
 
 echo
 echo "Klaar."
 echo "  Kantoor:      http://localhost:3000/beheer    (wachtwoord: test, e-mailveld leeg)"
+echo "                bovenaan Vandaag staat de proef Nieuw binnen; opnieuw beginnen: $C exec planner npm run -s proeftickets"
 echo "  Monteur:      http://localhost:3000/monteur   (Testmonteur, pincode 1111)"
 echo "  Testmailbox:  http://localhost:8025"
 command -v open >/dev/null 2>&1 && open http://localhost:3000/beheer
