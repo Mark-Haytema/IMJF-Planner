@@ -132,7 +132,8 @@ export function navAdres(s, keuze = navKeuze()) {
 // zodat het invoerveld van Berichten en de bladen van onderaf erboven blijven (zie stijl.css).
 const zicht = window.visualViewport;
 function meetToetsenbord() {
-  const t = zicht ? Math.max(0, Math.round(window.innerHeight - zicht.height - zicht.offsetTop)) : 0;
+  // Ingezoomd (knijpen) is het zichtbare deel ook kleiner; dat is geen toetsenbord.
+  const t = zicht && Math.abs(zicht.scale - 1) < 0.01 ? Math.max(0, Math.round(window.innerHeight - zicht.height - zicht.offsetTop)) : 0;
   document.documentElement.style.setProperty('--toets', `${t}px`);
   document.body.classList.toggle('m-toetsen', t > 120);
 }

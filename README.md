@@ -1,4 +1,4 @@
-# IMJF planner (versie 0.14)
+# IMJF planner (versie 0.15)
 
 Eigen routeplanner voor IkMaakJeFiets, als vervanging van Bumbal. Eén losse applicatie met vier schermen en VROOM als rekenmotor:
 
@@ -22,6 +22,33 @@ Het bestaande portaal (op Replit) blijft waar het is. Het enige wat daar verande
 3. Op het sluitmoment wordt elke rit automatisch geoptimaliseerd. Kantoor kan op het planbord bijsturen (slepen, verdelen over monteurs) en klikt **Zet vast**. Elke klant krijgt dan een tijdvak van een uur.
 4. De monteur start zijn dienst op `/monteur`, meldt per stop "ik ga erheen", "aangekomen" en "klaar" of "niet gelukt".
 5. De klant ziet op `/volg/...` het tijdvak van een uur, dat meeschuift met de werkelijke voortgang. Zodra de monteur naar hém onderweg is, verschijnt de kaart met de live positie.
+
+## Nieuw in versie 0.15: de monteur-pagina wordt een app, kantoor zoekt overal
+
+Na een rondgang door de hele planner: wat ontbrak is toegevoegd. Ontwerpen (ElevenLabs) staan in `docs/ontwerp-0.15/`, schermafbeeldingen van het resultaat in `docs/schermen-0.15/`.
+
+**Monteur-app** (`/monteur`, code nu in `public/monteur/`):
+- Een tabbalk onderaan: **Vandaag**, **Kaart**, **Berichten**, **Meer**.
+- Vandaag: voortgangsring, de volgende stop als grote kaart met een strook kaart, de rest compact; afgemelde stops onderaan.
+- **Berichten** met kantoor, in twee richtingen, met snelle antwoorden ("Ik loop uit", "Klant niet thuis", "Bel me even"). Zonder bereik wacht een bericht in de wachtrij.
+- **Eerder bij deze klant**: bij een stop de vorige bezoeken met de notitie van de monteur van toen.
+- **Handtekening** van de klant op het scherm bij de akkoordverklaring.
+- **Komende dagen**: per dag het aantal stops, de starttijd en of de rit definitief is.
+- **Dagoverzicht** na het beëindigen van de dienst: stops, op tijd, tijd bij klanten, wat klanten zeiden, en morgen.
+- Kiezen tussen Apple Kaarten, Google Maps en Waze.
+- Een melding als kantoor de route aanpast (nieuw, vervallen, volgorde).
+
+**Kantoor** (`/beheer`):
+- **Zoek overal** (Ctrl/Cmd+K of `/`): werkorders, ritten, monteurs en schermen; een datum brengt je naar het planbord van die dag.
+- **Tellers** in het menu en in de titel van het tabblad.
+- **Gesprekken** met monteurs als tabblad en als paneel vanaf Vandaag, het planbord en een werkorder. Het oude tabblad "Berichten" heet nu "Klantberichten".
+- De akkoordverklaring met handtekening in de werkorderdetails.
+- De speld van de bus is ook in donkere modus herkenbaar; de rittabel is op een telefoon een rij blokjes.
+
+**Klant** (`/volg/...`):
+- Na een goede beoordeling de vraag om ook een **Google-review** te schrijven. Adres en minimum aantal sterren stel je in bij Instellingen > Klant en berichten; leeg = geen uitnodiging. Bij 1 of 2 sterren krijgt kantoor een melding.
+
+**Onder de motorkap**: nieuwe tabel `monteurberichten`; pagina's en scripts worden bij elke aanvraag nagevraagd bij de server, zodat een pagina en haar modules na een uitrol niet uit de pas lopen. Tests: 83.
 
 ## Nieuw in versie 0.14: duidelijker, sterker, en een iPhone-app
 

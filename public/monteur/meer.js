@@ -76,7 +76,7 @@ export function openMeer(sub) {
 
 async function uitloggen() {
   const n = wachtrij().length;
-  if (n && !await bevestig({ titel: 'Toch uitloggen?', tekst: `Er ${n === 1 ? 'wacht nog 1 melding' : `wachten nog ${n} meldingen`} op verbinding. Ze blijven op deze telefoon staan en worden pas verstuurd als je weer bent ingelogd.`, ja: 'Toch uitloggen', nee: 'Ingelogd blijven' })) return;
+  if (n && !await bevestig({ titel: 'Toch uitloggen?', tekst: n === 1 ? 'Er wacht nog 1 melding op verbinding. Die blijft op deze telefoon staan en wordt pas verstuurd als je weer bent ingelogd.' : `Er wachten nog ${n} meldingen op verbinding. Ze blijven op deze telefoon staan en worden pas verstuurd als je weer bent ingelogd.`, ja: 'Toch uitloggen', nee: 'Ingelogd blijven' })) return;
   acties.uitloggen();
 }
 
@@ -130,7 +130,7 @@ function tekenDag(vak, na) {
   const datum = d?.datum_tekst || v?.datum_tekst || '';
   const held = h('section', { class: 'held m-klaar' },
     h('p', { class: 'oogje' }, na ? 'Dienst beëindigd' : datum),
-    na ? h('h1', {}, 'Lekker ', h('em', {}, 'gewerkt!')) : h('h1', {}, 'Mijn dag'),
+    na ? h('h1', {}, 'Lekker ', h('em', {}, 'gewerkt!')) : h('h1', { class: 'm-neutraal' }, 'Mijn dag'),
     na ? h('p', { class: 'm-klaardatum hoofd' }, datum) : null,
     h('div', { class: 'm-tegels' },
       tegel(gedaan, gedaan === 1 ? 'stop gedaan' : 'stops gedaan'),

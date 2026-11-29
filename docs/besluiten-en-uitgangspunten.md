@@ -73,7 +73,17 @@ Cloudflare (29-11-2026):
 - De koppeling "Cloudflare Developer Platform" kan Workers bekijken en KV, R2, D1 en Hyperdrive beheren, en de documentatie doorzoeken. DNS, tunnels en Zero Trust zitten er niet in; dat gaat via het dashboard. Cloudflare meldt dat deze koppeling is verouderd.
 - Volgens de documentatie van Cloudflare (29-11-2026) is de schijf van een Container tijdelijk en stopt een Container bij inactiviteit; Containers vragen het betaalde Workers-abonnement (5 dollar per maand). De database van de planner kan daar niet draaien, en Cloudflare heeft zelf geen PostgreSQL.
 
-## Stand: versie 0.14 (29-11-2026, op de tak `claude/laughing-ride-60lgyh`, pull request 1, nog niet op `main`)
+## Stand: versie 0.15 (29-11-2026, op de tak `claude/laughing-ride-60lgyh`, pull request 1, nog niet op `main`)
+
+- Aanleiding: Mark zag de app in de simulator (iPhone 16) en vroeg om de hele planner na te lopen op wat ontbreekt. Bouwen op zijn eigen iPhone lukte nog niet: Xcode 16.2 kent iOS 27 niet; hij werkt macOS en Xcode bij.
+- Monteur-app: tabbalk (Vandaag, Kaart, Berichten, Meer), volgende stop als grote kaart, berichten met kantoor, klantgeschiedenis, handtekening bij het akkoord, komende dagen, dagoverzicht, keuze van navigatie-app, melding bij een aangepaste route. De code staat in modules onder `public/monteur/`.
+- Kantoor: zoeken overal, tellers, gesprekken met monteurs (tabblad en paneel), akkoord met handtekening in de details, busspeld en rittabel op telefoon hersteld. Modules in `public/beheer/`.
+- Klant: uitnodiging voor een Google-review na een goede beoordeling (`review_url`, `review_min_sterren`); bij 1 of 2 sterren een melding aan kantoor.
+- Server: tabel `monteurberichten`, nieuwe aanroepen in `src/routes/monteur.js`, `klant.js` en `beheer4.js`. De handtekening zit in het JSON-veld `akkoord` en gaat niet mee in lijsten of naar het portaal. De bewaartermijn wist nu ook naam, toelichting en handtekening uit het akkoord, en oude monteurberichten. Tests: 83 (82 geslaagd, 1 overgeslagen zonder VROOM).
+- Bewust niet gedaan: pushmeldingen op de iPhone (vraagt een Apple-sleutel en is hier niet te testen) en de app laten starten zonder bereik (vraagt een andere opzet van de app).
+- Niet bekeken in 0.15: echte iPhone en de app-schil (veilige zones, het iOS-toetsenbord over het invoerveld, de koppelingen naar Kaarten/Google Maps/Waze, "Adres van de planner"), foto maken, een bericht dat een monteur via de app stuurt en op kantoor aankomt in één proef (beide kanten zijn los getest), Safari en Firefox. Bekend: een bericht kan dubbel aankomen als het antwoord van de server zoekraakt; het berichtenpaneel op kantoor ligt onder 1700 pixels breed over de rechterrand van het planbord.
+
+### Uit 0.14 (29-11-2026)
 
 - Instellingen: zes tabbladen (Bedrijf en huisstijl, Tijdvakken en boekregels, Ritten en route, Klant en berichten, WhatsApp, Portaal en kantoor), zoekveld, balk voor niet-opgeslagen wijzigingen. De inhoud van `PUT /api/beheer/instellingen` is vergeleken met die van 0.13 en is gelijk. Bij een fout van de server blijft de invoer nu staan.
 - Planbord: kleur per rit, inklappen, dagverloop met stapeling en tijdvak van de klant, aanwijzen koppelt dagverloop, tabel en kaart, wachtrij met zoeken, knop per rit en slepen. Slepen uit de wachtrij doet twee aanroepen na elkaar (`toewijzen`, dan `volgorde`); mislukt de tweede, dan staat de werkorder wel op de rit maar achteraan.

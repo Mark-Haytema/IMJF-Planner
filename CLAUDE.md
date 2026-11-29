@@ -25,8 +25,8 @@ Node.js 20+ (ESM, gewoon JavaScript), Express 4, PostgreSQL (`pg`), nodemailer. 
 | `src/rekenmotor.js`, `src/optimizer.js`, `src/reistijd.js` | VROOM (`VROOM_URL`) met de ingebouwde rekenmotor als vangnet; OSRM optioneel |
 | `src/operatie.js`, `src/automaat.js` | aandachtslijst, overdragen, uitval, vaste week, wachtlijst |
 | `src/berichten.js`, `src/wati.js` | e-mail, WhatsApp (WATI of webhook), meldingen naar het portaal |
-| `src/routes/` | `portaal.js` (`/api/v1`, Bearer-sleutel), `klant.js`, `monteur.js`, `beheer*.js` |
-| `public/` | `/beheer` (kantoor), `/plan/<token>` en `/volg/<token>` (klant), `/monteur` |
+| `src/routes/` | `portaal.js` (`/api/v1`, Bearer-sleutel), `klant.js`, `monteur.js`, `beheer*.js` (`beheer4.js`: gesprekken met monteurs, tellers, zoeken) |
+| `public/` | `/beheer` (kantoor; `beheer.js` met modules in `public/beheer/`), `/plan/<token>` en `/volg/<token>` (klant), `/monteur` (`monteur.html` is alleen de schil; de app staat in `public/monteur/`) |
 | `deploy/` | server, cloud, Cloudflare, back-up en herstel, WhatsApp-sjablonen, portaalkoppeling |
 | `app/` | iPhone-app voor monteurs (Capacitor 7, iOS-project in `app/ios`, adres van de planner instelbaar); bouwklaar, niet gebouwd of getest. Zie `app/LEESMIJ.md` |
 
@@ -39,7 +39,7 @@ npm ci
 DATABASE_URL=postgresql://<gebruiker>:<wachtwoord>@127.0.0.1:5432/planner_test npm test
 ```
 
-De testdatabase wordt leeggemaakt; gebruik nooit een database met echte gegevens. Zonder `DATABASE_URL` worden de meeste tests overgeslagen. Met `VROOM_URL` (bijvoorbeeld `docker run -d -p 3999:3000 ghcr.io/vroom-project/vroom-docker:v1.14.0` en `VROOM_URL=http://127.0.0.1:3999`) draait ook de VROOM-test; zonder is er één overgeslagen. Stand: 70 tests.
+De testdatabase wordt leeggemaakt; gebruik nooit een database met echte gegevens. Zonder `DATABASE_URL` worden de meeste tests overgeslagen. Met `VROOM_URL` (bijvoorbeeld `docker run -d -p 3999:3000 ghcr.io/vroom-project/vroom-docker:v1.14.0` en `VROOM_URL=http://127.0.0.1:3999`) draait ook de VROOM-test; zonder is er één overgeslagen. Stand: 83 tests.
 
 Lokaal bekijken: `start-lokaal.command` of `docker compose -f docker-compose.lokaal.yml up --build` (planner op poort 3000, wachtwoord `test`, Mailpit op 8025). Zie `TESTEN.md`.
 
@@ -53,7 +53,7 @@ Lokaal bekijken: `start-lokaal.command` of `docker compose -f docker-compose.lok
 
 ## Waar het project staat
 
-- De code is af tot en met versie 0.14; er draait nog niets in productie.
+- De code is af tot en met versie 0.15; er draait nog niets in productie.
 - Hosting: Mark wil Cloudflare gebruiken. De planner kan niet óp Cloudflare draaien (zie `deploy/CLOUDFLARE.md`); voorbereid is Cloudflare Tunnel vóór een gewone server. Nog te kiezen: de server, en welk domein in Cloudflare komt.
 - Portaalkoppeling: uitgewerkt in `deploy/portaal-koppeling/portaal/` als patch op de portaalcode, met een proef per postcodegebied (`PLANNER_PROEF`). Nog niet in de portaal-repository gezet en niet op Replit getest.
 - Daarna: maildienst, WATI-sjablonen laten goedkeuren, proef volgens `PILOT.md` en `LIVEGANG.md`.

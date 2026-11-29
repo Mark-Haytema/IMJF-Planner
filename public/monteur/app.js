@@ -526,6 +526,8 @@ async function verstuurPositie(lat, lon, nauwkeurigheid) {
     await api('/monteur/positie', { body: { lat, lon, nauwkeurigheid } });
     staat.gpsTekst = `aan${inApp ? ', ook met het scherm uit' : ''} (laatst ${klokTekst()})`;
   } catch { staat.gpsTekst = 'geen verbinding'; }
+  // De regel in het zwarte blok loopt meteen mee, zonder op de volgende keer verversen te wachten.
+  panelen.vandaag.querySelector('.m-gps')?.replaceChildren(`Locatie delen: ${staat.gpsTekst}`);
 }
 // In de iPhone-app (zie de map app/) loopt locatie delen via de app zelf en gaat het door met het scherm uit.
 let appLocatie = null, appVolgId = null, appStart = null;

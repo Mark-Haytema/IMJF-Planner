@@ -1256,7 +1256,7 @@ body.monteur .m-terug { display: inline-flex; align-items: center; gap: .25rem; 
 .m-klaar { margin-bottom: .75rem; padding: 1.4rem 1.2rem 1.2rem; }
 .m-klaar .oogje { margin-bottom: .8rem; }
 .m-klaar h1 { margin: 0 0 .75rem; font-size: clamp(2.6rem, 16.5vw, 4.5rem); line-height: .88; }
-.m-klaar h1:only-of-type:not(:has(em)) { font-size: clamp(2.5rem, 13vw, 3.1rem); }
+.m-klaar h1.m-neutraal { font-size: clamp(2.5rem, 13vw, 3.1rem); }
 .m-klaar .m-klaardatum { margin: 0; font-size: 1.12rem; font-weight: 600; color: var(--op-held); }
 .m-tegels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin-top: 1.15rem; }
 .m-tegel { display: flex; flex-direction: column; gap: .25rem; padding: .85rem .2rem .75rem; border-radius: 16px; background: var(--kaart); color: var(--inkt); text-align: center; }

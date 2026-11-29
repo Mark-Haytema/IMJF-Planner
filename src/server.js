@@ -64,7 +64,9 @@ export async function maakApp() {
   app.get('/monteur', pagina('monteur.html'));
   app.get('/plan/:token', pagina('plan.html'));
   app.get('/volg/:token', pagina('volg.html'));
-  app.use(express.static(PUBLIEK, { maxAge: '5m' }));
+  // Pagina's en scripts altijd eerst navragen bij de server (dat is goedkoop: zonder wijziging komt er alleen "niet gewijzigd" terug).
+  // Zo lopen een pagina en haar losse modules (public/monteur/, public/beheer/) na een uitrol nooit uit de pas. Beeld en letters mogen 5 minuten blijven.
+  app.use(express.static(PUBLIEK, { maxAge: '5m', setHeaders: (res, pad) => { if (/\.(html|js|css|webmanifest)$/.test(pad)) res.setHeader('Cache-Control', 'no-cache'); } }));
 
   app.use('/api', (_req, _res, next) => next(new Fout(404, 'Onbekend adres')));
   // eslint-disable-next-line no-unused-vars
