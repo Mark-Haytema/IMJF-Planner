@@ -82,7 +82,8 @@ export function akkoordVenster(s, verplicht) {
   const jaNee = vraagTekst => {
     let waarde = true;
     const ja = h('button', { type: 'button', 'aria-pressed': 'true' }, 'Ja'), nee = h('button', { type: 'button', 'aria-pressed': 'false' }, 'Nee');
-    const zet = v => { waarde = v; ja.setAttribute('aria-pressed', String(v)); nee.setAttribute('aria-pressed', String(!v)); };
+    // Bij "Nee" hoort uitleg: het veld voor de toelichting komt dan vanzelf in beeld.
+    const zet = v => { waarde = v; ja.setAttribute('aria-pressed', String(v)); nee.setAttribute('aria-pressed', String(!v)); if (!v) erbij.toelichting.toon(false); };
     ja.onclick = () => zet(true); nee.onclick = () => zet(false);
     return { el: h('div', { class: 'm-janee' }, h('div', { class: 'm-vraag' }, vraagTekst), h('div', { class: 'm-keus', role: 'group', 'aria-label': vraagTekst }, ja, nee)), waarde: () => waarde };
   };
@@ -91,6 +92,20 @@ export function akkoordVenster(s, verplicht) {
   const toelichting = h('textarea', { rows: 2 }), naam = h('input', { autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'done' }), akkoord = h('input', { type: 'checkbox' }), notitie = h('textarea', { rows: 2 }), fout = h('div', { role: 'alert' });
   const teken = tekenvlak();
   const dlg = blad(`Klaar bij ${s.klant_naam}`, 'm-akkoord');
+  // De twee velden die meestal leeg blijven (toelichting van de klant, notitie van de monteur) staan achter een knop,
+  // zodat het blad kort blijft: vragen, naam, handtekening, vinkje en Afronden.
+  const erbijRij = h('div', { class: 'm-erbijrij' });
+  const maakErbij = (knopTekst, kop, veld) => {
+    const vak = h('label', { hidden: true }, kop, veld);
+    const knop = h('button', { type: 'button', class: 'm-erbij', onclick: () => toon(true) }, knopTekst);
+    function toon(metFocus) { vak.hidden = false; knop.remove(); erbijRij.hidden = !erbijRij.childElementCount; if (metFocus) veld.focus(); }
+    erbijRij.append(knop);
+    return { vak, toon };
+  };
+  const erbij = {
+    toelichting: maakErbij('+ Toelichting klant', 'Toelichting van de klant (mag leeg blijven)', toelichting),
+    notitie: maakErbij('+ Notitie kantoor', 'Notitie voor kantoor (van de monteur, mag leeg blijven)', notitie),
+  };
   const stuur = metAkkoord => {
     let handtekening = null;
     if (metAkkoord) {
@@ -104,11 +119,11 @@ export function akkoordVenster(s, verplicht) {
   dlg.append(
     h('p', { class: 'zacht m-bladuitleg' }, 'Geef de telefoon even aan de klant.'),
     uitgevoerd.el, werkt.el,
-    h('label', {}, 'Toelichting (mag leeg blijven)', toelichting),
+    erbij.toelichting.vak,
     h('label', {}, 'Naam van de klant', naam),
     teken.el,
     h('label', { class: 'vink' }, akkoord, h('span', {}, afleveren ? 'Ik verklaar dat de fiets is afgeleverd en bij oplevering goed werkt. Zichtbare gebreken of opmerkingen staan hierboven.' : 'Ik verklaar dat de reparatie naar behoren is uitgevoerd en dat de fiets bij oplevering goed werkt. Zichtbare gebreken of opmerkingen staan hierboven.')),
-    h('label', {}, 'Notitie voor kantoor (van de monteur, mag leeg blijven)', notitie), fout,
+    erbij.notitie.vak, erbijRij, fout,
     h('div', { class: 'm-bladknoppen' },
       h('button', { type: 'button', class: 'primair', onclick: () => stuur(true) }, 'Afronden'),
       verplicht ? null : h('button', { type: 'button', onclick: () => stuur(false) }, 'Afronden zonder verklaring')));

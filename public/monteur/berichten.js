@@ -1,13 +1,14 @@
 // Monteur-app (v0.15), het tabblad Berichten: een gesprek met kantoor. Bellen van links (kantoor) en rechts (ik),
 // snelle antwoorden, en een invoerveld dat boven het toetsenbord en de tabbalk blijft staan.
 // Zonder bereik gaat een bericht de wachtrij in (zie kern.js) en staat het als "Wacht op verbinding" in het gesprek.
-import { h, api, staat, acties, icoon, alertje, topmelding, wachtrij, zetInWachtrij, wachtEven, BERICHT_PAD, lees, schrijf, wis } from './kern.js';
+import { h, api, staat, acties, icoon, alertje, topmelding, wachtrij, zetInWachtrij, wachtEven, BERICHT_PAD, lees, schrijf, wis, klokTekst } from './kern.js';
 
 const SNEL = ['Ik loop uit', 'Klant niet thuis', 'Bel me even'];
 const MAX = 2000;
 let paneel = null, gesprekEl = null, veld = null, overEl = null, nieuwKnop = null, foutEl = null;
 let berichten = null;       // null: nog niet geladen
 let laadFout = '';          // waarom het gesprek niet geladen kon worden
+let bewaardVan = '';        // zonder bereik: het tijdstip van het gesprek dat op het toestel is bewaard
 let versturen = [];         // berichten die op dit moment naar de server gaan
 let hoogsteKantoor = null;  // het laatste bericht van kantoor dat al in beeld of gemeld is
 let overUit = null;         // de stop waarbij de monteur de verwijzing heeft weggehaald
@@ -33,9 +34,12 @@ function bezigeStop() {
 }
 const overStop = () => { const s = bezigeStop(); return s && s.id !== overUit ? s : null; };
 
-const bijBodem = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 160;
+// Het gesprek blijft aan het laatste bericht "plakken" zolang de monteur niet zelf omhoog heeft geschoven.
+let plak = true;
+const bijBodem = (speling = 60) => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - speling;
 function naarBodem() {
   if (staat.tab !== 'berichten') return;
+  plak = true;
   window.scrollTo(0, document.documentElement.scrollHeight);
   if (nieuwKnop) nieuwKnop.hidden = true;
 }
@@ -61,14 +65,15 @@ export function bouwBerichten(p) {
       veld, h('button', { class: 'primair m-stuur', 'aria-label': 'Verstuur het bericht' }, icoon('stuur'))));
   paneel.replaceChildren(h('div', { class: 'm-tabkop m-gesprekkop' }, h('h1', {}, 'Berichten'), h('p', { class: 'zacht' }, 'Kantoor')), gesprekEl, schrijfEl);
   // De balk met het invoerveld staat vast onder in beeld; het gesprek houdt er precies zoveel ruimte voor vrij.
-  if (window.ResizeObserver) new ResizeObserver(() => { paneel.style.setProperty('--schrijf', `${schrijfEl.offsetHeight}px`); }).observe(schrijfEl);
-  window.addEventListener('scroll', () => { if (!nieuwKnop.hidden && bijBodem()) nieuwKnop.hidden = true; }, { passive: true });
+  if (window.ResizeObserver) new ResizeObserver(() => { if (!schrijfEl.offsetHeight) return; document.body.style.setProperty('--schrijf', `${schrijfEl.offsetHeight}px`); if (plak) naarBodem(); }).observe(schrijfEl);
+  window.addEventListener('scroll', () => { if (staat.tab !== 'berichten') return; plak = bijBodem(); if (plak) nieuwKnop.hidden = true; }, { passive: true });
 }
 
 /** Alles vergeten (bij uitloggen), zodat een volgende monteur op dit toestel niets van de vorige ziet. */
 export function wisBerichten() {
-  berichten = null; laadFout = ''; versturen = []; hoogsteKantoor = null; overUit = null; getekend = ''; eersteKeerOpen = true;
-  if (veld) { veld.value = ''; pasVeld(); }
+  berichten = null; laadFout = ''; bewaardVan = ''; versturen = []; hoogsteKantoor = null; overUit = null; getekend = ''; eersteKeerOpen = true;
+  // Een concept blijft staan als alleen de login verliep; bij uitloggen is het op het toestel al gewist.
+  if (veld) { veld.value = lees('imjf-concept') || ''; pasVeld(); }
   gesprekEl?.replaceChildren();
 }
 
@@ -76,6 +81,7 @@ export function wisBerichten() {
 export function openBerichten() {
   tekenOver();
   tekenBerichten();
+  plak = true;
   requestAnimationFrame(() => { pasVeld(); naarBodem(); });
   haalBerichten();
 }
@@ -108,10 +114,9 @@ export function tekenBerichten() {
   if (!gesprekEl) return;
   tekenOver();
   const wacht = wachtrij().filter(w => w.pad === BERICHT_PAD);
-  const sleutel = JSON.stringify([berichten?.map(b => [b.id, b.gelezen]), versturen.map(v => v.nr), wacht.map(w => w.body?.tekst), laadFout, dagSleutel(Date.now())]);
+  const sleutel = JSON.stringify([berichten?.map(b => [b.id, b.gelezen]), versturen.map(v => v.nr), wacht.map(w => w.body?.tekst), laadFout, bewaardVan, dagSleutel(Date.now())]);
   if (sleutel === getekend) return;
   getekend = sleutel;
-  const onderaan = bijBodem();
   const rijen = [];
   if (berichten == null) rijen.push(h('p', { class: 'zacht m-gesprekleeg' }, laadFout || 'Het gesprek wordt geladen...'));
   else {
@@ -125,11 +130,12 @@ export function tekenBerichten() {
     }
     if (!berichten.length && !wacht.length && !versturen.length) rijen.push(h('p', { class: 'zacht m-gesprekleeg' }, 'Nog geen berichten. Stel je vraag aan kantoor, of tik op een van de snelle antwoorden.'));
   }
+  if (bewaardVan) rijen.push(h('p', { class: 'zacht klein m-gesprekoud' }, `Geen verbinding. Je ziet het gesprek van ${bewaardVan}.`));
   const naam = id => staat.vandaag?.stops.find(s => s.id === id)?.klant_naam;
   for (const v of versturen) rijen.push(bel({ van: 'monteur', tekst: v.tekst, werkorder: v.werkorder, wacht: 'Versturen...' }));
   for (const w of wacht) rijen.push(bel({ van: 'monteur', tekst: w.body?.tekst || '', werkorder: w.body?.werkorder_id ? { id: w.body.werkorder_id, klant_naam: naam(w.body.werkorder_id) } : null, wacht: 'Wacht op verbinding' }));
   gesprekEl.replaceChildren(...rijen);
-  if (onderaan) naarBodem();
+  if (plak) naarBodem();
 }
 
 /** Haalt het gesprek op. Een nieuw bericht van kantoor geeft een melding bovenin als de monteur ergens anders kijkt. */
@@ -139,24 +145,31 @@ export function haalBerichten() {
     try {
       const r = await api('/monteur/berichten');
       if (!staat.ingelogd) return;
-      berichten = r.berichten || []; laadFout = '';
+      berichten = r.berichten || []; laadFout = ''; bewaardVan = '';
+      // Het gesprek blijft op het toestel staan, zodat het zonder bereik te lezen is.
+      schrijf('imjf-gesprek', { tijd: Date.now(), berichten });
       const kantoor = berichten.filter(b => b.van === 'kantoor');
       const nieuw = hoogsteKantoor == null ? [] : kantoor.filter(b => b.id > hoogsteKantoor);
       hoogsteKantoor = Math.max(hoogsteKantoor ?? 0, kantoor.at(-1)?.id ?? 0);
       zetOngelezen(r.ongelezen || 0);
       const kijkt = staat.tab === 'berichten' && !document.hidden;
-      const onderaan = bijBodem();
       tekenBerichten();
       if (kijkt) {
         if (eersteKeerOpen) { eersteKeerOpen = false; naarBodem(); }
-        else if (nieuw.length && !onderaan) nieuwKnop.hidden = false;
+        else if (nieuw.length && !plak) nieuwKnop.hidden = false;
         if (r.ongelezen) meldGelezen();
       } else if (nieuw.length) {
         topmelding({ kop: nieuw.length === 1 ? 'Bericht van kantoor' : `${nieuw.length} berichten van kantoor`, tekst: kort(nieuw.at(-1).tekst), beeld: 'praat', actie: () => acties.naarTab('berichten') });
       }
     } catch (e) {
       if (e.status === 401) return acties.toonLogin();
-      if (berichten == null) { laadFout = e.status && e.status < 500 ? e.message : 'Geen verbinding. Het gesprek komt zodra je weer bereik hebt.'; tekenBerichten(); }
+      if (berichten != null) return;
+      const oud = lees('imjf-gesprek');
+      if (Array.isArray(oud?.berichten) && (!e.status || e.status >= 500)) {
+        berichten = oud.berichten; bewaardVan = klokTekst(oud.tijd);
+        hoogsteKantoor = Math.max(hoogsteKantoor ?? 0, berichten.filter(b => b.van === 'kantoor').at(-1)?.id ?? 0);
+      } else laadFout = e.status && e.status < 500 ? e.message : 'Geen verbinding. Het gesprek komt zodra je weer bereik hebt.';
+      tekenBerichten();
     }
   })().finally(() => { haalBezig = null; });
   return haalBezig;

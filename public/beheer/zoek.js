@@ -66,7 +66,9 @@ export function maakZoek({ icoon, schermen, vandaag, open }) {
     }
     // Ga naar: zonder zoektekst de meest gebruikte schermen, anders alles wat bij de tekst past (ook een datum: het planbord van die dag).
     const alle = schermen(), past = s => woorden.every(w => `${s.naam} ${s.sub || ''} ${s.extra || ''}`.toLowerCase().includes(w));
-    const ga = (woorden.length ? alle.filter(past) : alle.filter(s => s.vaak)).slice(0, 8).map(s => ({ sleutel: `s${s.id}/${s.deel || ''}`, doe: () => open.scherm(s),
+    // Wat het woord in zijn naam heeft staat boven wat alleen op een trefwoord is gevonden.
+    const opNaam = s => (woorden.every(w => `${s.naam} ${s.sub || ''}`.toLowerCase().includes(w)) ? 0 : 1);
+    const ga = (woorden.length ? alle.filter(past).sort((a, b) => opNaam(a) - opNaam(b)) : alle.filter(s => s.vaak)).slice(0, 8).map(s => ({ sleutel: `s${s.id}/${s.deel || ''}`, doe: () => open.scherm(s),
       inhoud: [icoon(s.icoon), h('span', { class: 'zoek-tekst' }, h('strong', {}, s.naam), s.sub ? h('span', { class: 'zacht' }, s.sub) : null)] }));
     const datum = alsDatum(tekst, vandaag());
     if (datum) ga.unshift({ sleutel: `d${datum}`, doe: () => open.dag(datum),

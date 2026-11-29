@@ -1044,6 +1044,9 @@ body.monteur .m-tabs button:focus-visible { outline-offset: -4px; }
 body.monteur .m-toast { bottom: calc(var(--tabs) + .8rem + env(safe-area-inset-bottom)); }
 body.monteur.m-login .m-toast, body.monteur.m-toetsen .m-toast { bottom: calc(.9rem + env(safe-area-inset-bottom) + var(--toets)); }
 .m-toast .m-toast-let-op .m-icoon { background: #F5937F; }
+/* Op Berichten staat de bevestiging boven de balk met het invoerveld (--schrijf is de hoogte daarvan). */
+body.monteur[data-tab="berichten"]:not(.m-login) .m-toast { bottom: calc(var(--tabs) + var(--schrijf, 9.5rem) + env(safe-area-inset-bottom)); }
+body.monteur.m-toetsen[data-tab="berichten"] .m-toast { bottom: calc(var(--schrijf, 9.5rem) + var(--toets)); }
 /* Met het toetsenbord in beeld maakt de tabbalk plaats voor het invoerveld. */
 body.m-toetsen .m-tabs { display: none; }
 
@@ -1179,6 +1182,7 @@ body.monteur .m-heel { flex: none; min-height: 2.75rem; padding: .4rem 1.1rem; f
 .m-gesprekkop p { margin: .3rem 0 0; font-size: 1.02rem; font-weight: 600; }
 .m-gesprek { display: flex; flex-direction: column; gap: .5rem; }
 .m-gesprekleeg { margin: 1.5rem .3rem; }
+.m-gesprekoud { align-self: center; margin: .6rem 0 0; text-align: center; }
 .m-dagkop { align-self: center; margin: .7rem 0 .2rem; }
 .m-dagkop span { display: inline-block; padding: .2rem .8rem; border-radius: 99px; background: color-mix(in srgb, var(--inkt) 7%, var(--vlak)); color: var(--inkt); font-size: .78rem; font-weight: 700; }
 .m-dagkop span::first-letter { text-transform: uppercase; }
@@ -1293,6 +1297,9 @@ body.monteur dialog.m-blad label.vink { align-items: flex-start; margin: 0 0 .8r
 body.monteur .m-bladknoppen button { width: 100%; min-height: 3rem; font-weight: 700; }
 body.monteur .m-bladknoppen button.primair { min-height: 3.5rem; font-size: 1.14rem; font-weight: 800; }
 body.monteur .m-bladknoppen button.gevaar { border-color: color-mix(in srgb, var(--fout) 60%, var(--kaart)); }
+dialog.m-blad [hidden] { display: none !important; }
+.m-erbijrij { display: flex; flex-wrap: wrap; gap: .4rem; }
+body.monteur .m-erbij { flex: 1 1 auto; min-height: 2.75rem; padding: .3rem .7rem; border-style: dashed; border-color: color-mix(in srgb, var(--inkt) 45%, var(--kaart)); font-size: .88rem; font-weight: 600; white-space: nowrap; }
 /* Het tekenvlak voor de handtekening: altijd wit papier met zwarte inkt, ook in de donkere modus. */
 .m-teken { margin: 0 0 .8rem; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--inkt) 35%, var(--kaart)); background: #fff; color: #141414; overflow: hidden; }
 .m-tekenkop { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .3rem .35rem 0 .85rem; font-size: .9rem; font-weight: 600; color: #45423D; }
@@ -1305,7 +1312,7 @@ body.monteur .m-wis { min-height: 2.75rem; padding: .2rem 1.1rem; background: #f
 
 /* --- Melding bovenin: een bericht van kantoor of een aangepaste route; tikken brengt je erheen --- */
 .m-bovenin { position: fixed; top: max(.6rem, env(safe-area-inset-top)); left: max(.6rem, env(safe-area-inset-left)); right: max(.6rem, env(safe-area-inset-right)); z-index: 70; display: flex; justify-content: center; pointer-events: none; }
-.m-bovenin-kaart { display: flex; align-items: stretch; width: 100%; max-width: 28.5rem; border-radius: 20px; background: var(--inkt); color: var(--vlak); box-shadow: 0 12px 32px rgba(0, 0, 0, .35); overflow: hidden; pointer-events: auto; }
+.m-bovenin-kaart { display: flex; align-items: stretch; width: 100%; max-width: 28.5rem; border-radius: 20px; background: var(--inkt); color: var(--vlak); border: 1px solid color-mix(in srgb, var(--vlak) 35%, var(--inkt)); box-shadow: 0 12px 32px rgba(0, 0, 0, .35); overflow: hidden; pointer-events: auto; }
 body.monteur .m-bovenin button { min-height: 3.6rem; border: 0; border-radius: 0; background: none; color: inherit; }
 body.monteur .m-bovenin button:focus-visible { outline-color: var(--merk); outline-offset: -4px; }
 body.monteur .m-bovenin-tekst { flex: 1 1 auto; justify-content: flex-start; gap: .75rem; min-width: 0; padding: .7rem .3rem .7rem .8rem; font-weight: 500; line-height: 1.35; text-align: left; }
@@ -1335,7 +1342,8 @@ body.monteur .m-bovenin-weg { flex: none; width: 3rem; padding: 0; }
   .m-tegel span { font-size: .78rem; }
   .m-radio span { font-size: .82rem; padding: 0 .35rem; }
   body.monteur .m-vak { padding-left: .8rem; padding-right: .8rem; }
-  .m-dagen li { gap: .6rem; }
+  .m-dagen li { grid-template-columns: 2.4rem minmax(0, 1fr); gap: .2rem .7rem; }
+  .m-daglabels { grid-column: 2; flex-direction: row; flex-wrap: wrap; align-items: center; }
 }
 
 /* == 0.15 kantoor == */
@@ -1352,8 +1360,11 @@ body.beheer .balk button.actief .telbol { background: #fff; color: #141414; }
   body.beheer .balk button.zoekknop > span:nth-child(2) { flex: 1; text-align: left; }
 }
 @media (max-width: 999px) {
+  /* In de strook blijft de zoekknop links staan als het menu opzij schuift: op een telefoon is er geen sneltoets. Alleen het icoon;
+     de tekst blijft er voor schermlezers. */
   .zoekknop kbd { display: none; }
-  body.beheer .balk button.zoekknop { margin-right: .3rem; }
+  body.beheer .balk button.zoekknop { position: sticky; left: 0; z-index: 2; width: 2.5rem; height: 2.5rem; padding: 0; margin-right: .3rem; background: #141414; box-shadow: -.75rem 0 0 #141414, .5rem 0 .6rem #141414; }
+  body.beheer .balk button.zoekknop > span:nth-child(2) { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   body.beheer .balk button .telbol { margin-left: 0; }
 }
 
@@ -1389,6 +1400,7 @@ body.beheer dialog.zoekvenster[open] { display: flex; flex-direction: column; }
   .zoek-invoer > .icoon { left: 1.7rem; top: 2.3rem; }
   .zoek-lijst { padding: 0 .75rem .75rem; }
   .zoek-tekst { flex-direction: column; align-items: stretch; }
+  .zoek-tekst strong { max-width: 100%; }
   .zoek-tekst .zacht::before, .zoek-tekst .zoek-ref, .zoek-voet { display: none; }
 }
 /* Waar iets staat dat via "Zoek overal" is geopend: even een rand in de merkkleur. */
@@ -1438,7 +1450,9 @@ tr.aangewezen { outline-offset: -3px; }
 .gs-meta { margin: .22rem .35rem 0; font-size: .75rem; color: var(--zacht); }
 button.gs-wo { max-width: 100%; padding: .22rem .7rem .22rem .45rem; gap: .35rem; border: 0; background: var(--kaart); color: var(--inkt); font-size: .8rem; font-weight: 700; }
 .gs-bericht.kantoor button.gs-wo { background: #fff; color: #141414; }
-button.gs-wo > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+button.gs-wo > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.gs-wo:hover:not(:disabled) { box-shadow: 0 0 0 2px var(--inkt); }
+.gs-bericht.kantoor button.gs-wo:hover:not(:disabled) { box-shadow: 0 0 0 2px #141414; }
 button.gs-wo .icoon svg { width: 1rem; height: 1rem; }
 button.gesprek-omlaag { position: absolute; left: 50%; bottom: .7rem; transform: translateX(-50%); padding: .42rem .95rem .42rem .6rem; font-size: .84rem; background: var(--inkt); border-color: var(--inkt); color: var(--kaart); box-shadow: 0 6px 18px rgba(0, 0, 0, .25); }
 button.gesprek-omlaag[hidden], .gesprek-fout[hidden], .gesprek-over[hidden] { display: none; }
@@ -1480,6 +1494,8 @@ button.gesprek-omlaag[hidden], .gesprek-fout[hidden], .gesprek-over[hidden] { di
 @media (max-width: 700px) { .chat-paneel { width: 100vw; border-left: 0; } }
 /* Op een heel breed scherm schuift het werkvlak op, zodat er niets onder het paneel verdwijnt. */
 @media (min-width: 1700px) { body.beheer.met-paneel:not(.uitgelogd) { padding-right: 25rem; } }
+/* Daaronder ligt het paneel over het werkvlak: de balk met Opslaan van Instellingen wijkt uit, zodat de knoppen bereikbaar blijven. */
+@media (min-width: 1000px) and (max-width: 1699px) { body.met-paneel .inst-balk { margin-right: 23.25rem; } }
 
 /* De knop "Bericht aan <monteur>": op het planbord een rond icoon in de kop van de rit, op Vandaag een knop onder de rit.
    Heeft die monteur iets geschreven dat kantoor nog niet zag, dan staat de teller erbij. */
@@ -1548,8 +1564,9 @@ body.beheer dialog .akkoord-kaart h3 { margin: 0 0 .6rem; }
   .ritkaart td:nth-child(2) { grid-column: 2; grid-row: 2; }
   .ritkaart td:nth-child(3) { grid-column: 3 / 5; grid-row: 2; }
   .ritkaart td:nth-child(5) { grid-column: 2 / 5; grid-row: 3; }
-  .ritkaart td:nth-child(6) { grid-column: 2; grid-row: 4; }
-  .ritkaart td:nth-child(7) { grid-column: 3 / 5; grid-row: 4; }
+  .ritkaart td:nth-child(6) { grid-column: 2 / 5; grid-row: 4; }
+  .ritkaart td:nth-child(6) > div { display: inline; margin-left: .45rem; }
+  .ritkaart td:nth-child(7) { grid-column: 2 / 5; grid-row: 5; }
   .ritkaart td[data-kop]::before { content: attr(data-kop); display: block; font-size: .74rem; font-weight: 700; color: var(--zacht); }
   .ritkaart td .gekozen::before { content: "gekozen "; }
   body.beheer .ritkaart td.rit-acties button.mini.rond { width: 2.5rem; height: 2.5rem; margin: 0; }

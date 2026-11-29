@@ -52,6 +52,10 @@ export const aantalStops = n => `${n} ${n === 1 ? 'stop' : 'stops'}`;
 export const klokTekst = (tijd = Date.now()) => new Date(tijd).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
 export const rustig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const OPEN = ['ingepland', 'onderweg', 'aangekomen'];
+// Afgemeld is afgerond of niet gelukt. Een stop op een rit die kantoor nog niet heeft vastgezet is geen van beide.
+export const isAf = s => s.status === 'afgerond' || s.status === 'niet_gelukt';
+/** De stop die aan de beurt is: waar de monteur is of naartoe rijdt, anders de eerste die nog niet is afgemeld. */
+export const aanDeBeurt = stops => stops.find(s => s.status === 'aangekomen') || stops.find(s => s.status === 'onderweg') || stops.find(s => !isAf(s)) || null;
 export const adresVan = s => `${s.straat || ''} ${s.huisnummer || ''}, ${s.postcode || ''} ${s.plaats || ''}`.trim();
 export function nuMin() {
   const d = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(p => [p.type, p.value]));

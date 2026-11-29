@@ -2,7 +2,7 @@
 // Leaflet wordt pas geladen als het nodig is (en na het eerste laden alvast op de achtergrond), zodat de pagina
 // er zonder bereik niet op wacht. Lukt het laden niet, dan zegt het tabblad dat; de lijst blijft gewoon werken.
 import { maakKaart, speld, statusLabel } from '/gedeeld.js';
-import { h, staat, acties, svg, OPEN } from './kern.js';
+import { h, staat, acties, svg, aanDeBeurt } from './kern.js';
 
 const LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet';
 let leafletLaadt = null;
@@ -70,14 +70,14 @@ export async function toonKaart() {
     if (!kaart) { kaart = maakKaart(vlak, punten[0], 13); laag = L.layerGroup().addTo(kaart); }
     kaart.invalidateSize();
     laag.clearLayers(); ikSpeld = null;
-    const aanDeBeurt = d.stops.find(s => s.status === 'aangekomen') || d.stops.find(s => s.status === 'onderweg') || d.stops.find(s => OPEN.includes(s.status));
+    const nu = aanDeBeurt(d.stops);
     const depot = bekend(d.depot) ? [d.depot.lat, d.depot.lon] : null;
     lijn = [depot, ...punten.map(s => [s.lat, s.lon]), depot].filter(Boolean);
     // De volgorde als stippellijn in vogelvlucht; de echte weg wijst de navigatie.
     L.polyline(lijn, { color: getComputedStyle(document.body).getPropertyValue('--inkt').trim() || '#141414', weight: 2, opacity: .6, dashArray: '3 7', interactive: false }).addTo(laag);
     if (depot) L.marker(depot, { icon: speld(svg('huis'), 'depot'), title: 'Start en einde', alt: 'Start en einde', keyboard: false, zIndexOffset: -200 }).addTo(laag);
     for (const s of punten) {
-      const soort = s.status === 'afgerond' ? 'm-gedaan' : s.status === 'niet_gelukt' ? 'm-mislukt' : s === aanDeBeurt || s.status !== 'ingepland' ? 'm-nu' : 'm-open';
+      const soort = s.status === 'afgerond' ? 'm-gedaan' : s.status === 'niet_gelukt' ? 'm-mislukt' : s === nu || ['onderweg', 'aangekomen'].includes(s.status) ? 'm-nu' : 'm-open';
       const titel = `Stop ${s.volgorde ?? ''}: ${s.klant_naam || ''}, ${statusLabel(s.status).textContent.toLowerCase()}`;
       L.marker([s.lat, s.lon], { icon: speld(s.volgorde ?? '', soort), title: titel, alt: titel, zIndexOffset: soort === 'm-nu' ? 400 : soort === 'm-open' ? 200 : 0 })
         .on('click', () => acties.naarStop(s.id)).addTo(laag);

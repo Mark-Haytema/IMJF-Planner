@@ -698,7 +698,7 @@ async function instellingen() {
           V(null, akkoord, 'Bij een reparatie en bij afleveren vult de monteur samen met de klant de akkoordverklaring in voordat de klus klaar is.', 'Akkoordverklaring verplicht bij afronden'),
           V(null, dank, 'Met de vraag om een beoordeling. De uitkomsten staan bij Rapportage.', 'Bedankmail na afronden')),
         K('Review op Google', 'Na een goede beoordeling vraagt de volgpagina de klant om ook een review op Google te schrijven.', velden(
-          V('Adres voor Google-reviews', reviewUrl, 'Het https-adres waar de klant een review schrijft; je vindt het in je Google-bedrijfsprofiel onder "Om reviews vragen". Leeg = geen uitnodiging.'),
+          V('Adres voor Google-reviews', reviewUrl, 'Het https-adres waar de klant een review schrijft: de link om reviews te vragen uit je Google-bedrijfsprofiel. Leeg = geen uitnodiging.'),
           V('Vanaf hoeveel sterren', reviewSterren, 'De uitnodiging verschijnt alleen bij dit aantal sterren of meer. Bij 1 of 2 sterren krijgt kantoor een melding om de klant te bellen.'))),
       ] },
     { id: 'whatsapp', naam: 'WhatsApp', icoon: 'whatsapp',

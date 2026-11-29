@@ -3,7 +3,7 @@
 // De andere onderdelen staan in kaart.js, berichten.js, meer.js en vensters.js; gedeelde bouwstenen in kern.js.
 import { merk, merkKop, statusLabel } from '/gedeeld.js';
 import { h, api, staat, acties, icoon, aantalStops, klokTekst, rustig, OPEN, adresVan, nuMin, lees, schrijf, wis, cap, inApp,
-  wachtrij, bewaarWachtrij, isAfmelding, wachtEven, zetInWachtrij, alertje, topmelding, sluitTopmelding, navAdres, BERICHT_PAD } from './kern.js';
+  wachtrij, bewaarWachtrij, isAfmelding, wachtEven, zetInWachtrij, alertje, topmelding, sluitTopmelding, navAdres, BERICHT_PAD, isAf, aanDeBeurt } from './kern.js';
 import { akkoordVenster, vraag, kiesFoto } from './vensters.js';
 import { bouwKaart, toonKaart, laadLeaflet, maakStrook, pasStrook, zetPlek } from './kaart.js';
 import { bouwBerichten, openBerichten, haalBerichten, tekenBerichten, wisBerichten } from './berichten.js';
@@ -188,6 +188,8 @@ async function laad() {
   if (eersteBeeld) {
     eersteBeeld = false;
     toonTab();
+    // Het gesprek met kantoor alvast ophalen (en op het toestel bewaren), ook als er niets ongelezen is.
+    haalBerichten();
     // De kaart alvast op de achtergrond laden; komt hij binnen, dan krijgt de stop die aan de beurt is zijn strook kaart.
     if (navigator.onLine !== false) setTimeout(() => laadLeaflet().then(vulStrook).catch(() => {}), 600);
   }
@@ -202,7 +204,7 @@ function vergelijkRoute(d) {
   const vast = ['vastgezet', 'onderweg'].includes(d.rit?.status);
   // Zolang kantoor de rit open heeft staan (heropend om te schuiven) blijft de laatste vaste stand de maat.
   if (!vast) return;
-  const nu = { dag: d.datum_tekst, stops: d.stops.map(s => ({ id: s.id, naam: s.klant_naam, open: OPEN.includes(s.status) })) };
+  const nu = { dag: d.datum_tekst, stops: d.stops.map(s => ({ id: s.id, naam: s.klant_naam, open: !isAf(s) })) };
   const oud = lees('imjf-route');
   schrijf('imjf-route', nu);
   if (!oud?.stops || oud.dag !== nu.dag) return;
@@ -292,7 +294,8 @@ const knopErheen = (s, hoofd) => h('button', { type: 'button', class: hoofd ? 'p
 
 /** De stop die aan de beurt is (of waar de monteur mee bezig is): de grote kaart bovenaan. */
 function grootKaart(s, d, bezig) {
-  const k = klus(s), kop = s.status === 'ingepland' ? 'Volgende stop' : 'Nu bezig';
+  const gestart = ['onderweg', 'aangekomen'].includes(s.status);
+  const k = klus(s), kop = gestart ? 'Nu bezig' : 'Volgende stop';
   const labels = etiketten(s);
   const strookvak = h('div', { class: 'm-strookvak' }, maakStrook(s));
   const knoppenEl = h('div', { class: 'm-knoppen' });
@@ -303,13 +306,13 @@ function grootKaart(s, d, bezig) {
     else knoppenEl.append(knopKlaar(s, d), knopFoto(s));
     knoppenEl.append(knopNietGelukt(s));
   }
-  return h('section', { class: `kaart m-groot ${s.status !== 'ingepland' ? 'm-bezig' : ''}`, id: `stop-${s.id}`, tabindex: '-1', 'aria-labelledby': `naam-${s.id}` },
+  return h('section', { class: `kaart m-groot ${gestart ? 'm-bezig' : ''}`, id: `stop-${s.id}`, tabindex: '-1', 'aria-labelledby': `naam-${s.id}` },
     h('div', { class: 'm-grootkop' }, h('p', { class: 'm-oog' }, `${kop} · ${s.volgorde ?? '-'} van ${d.stops.length}`), s.status !== 'ingepland' ? statusLabel(s.status) : null),
     h('h2', { class: 'm-klant', id: `naam-${s.id}` }, s.klant_naam),
     h('p', { class: 'm-adres' }, adresVan(s)),
     labels.length ? h('div', { class: 'm-etiketten' }, labels) : null,
     h('div', { class: 'm-feiten' }, feit('klok', `Verwacht ${s.verwacht || '-'}`), feit('fiets', `${k.naam} · ${s.duur_min} min`)),
-    h('p', { class: 'zacht m-koos' }, `Klant koos ${s.tijdvak || '-'}`),
+    s.tijdvak ? h('p', { class: 'zacht m-koos' }, `Klant koos ${s.tijdvak}`) : null,
     k.uitleg ? h('p', { class: 'm-klusuitleg' }, k.uitleg) : null,
     opmerking(s),
     s.monteur_notitie ? h('p', { class: 'zacht klein' }, `Notitie: ${s.monteur_notitie}`) : null,
@@ -321,12 +324,12 @@ function grootKaart(s, d, bezig) {
 
 /** Een stop in de lijst: één regel die je open tikt; daar staan dezelfde gegevens en knoppen als voorheen. */
 function rijKaart(s, d, bezig) {
-  const klaar = !OPEN.includes(s.status), mislukt = s.status === 'niet_gelukt', k = klus(s);
+  const klaar = isAf(s), mislukt = s.status === 'niet_gelukt', k = klus(s);
   const open = openStops.has(s.id);
   const eerder = historieVak(s, open);
   const meer = h('div', { class: 'm-meer', id: `meer-${s.id}`, hidden: !open },
     h('div', { class: 'm-feiten' }, feit('klok', `Verwacht ${s.verwacht || '-'}`), feit('fiets', `${k.naam} · ${s.duur_min} min`)),
-    h('p', { class: 'zacht m-koos' }, `Klant koos ${s.tijdvak || '-'}`),
+    s.tijdvak ? h('p', { class: 'zacht m-koos' }, `Klant koos ${s.tijdvak}`) : null,
     k.uitleg ? h('p', { class: 'm-klusuitleg' }, k.uitleg) : null,
     s.afmeld_reden ? h('p', { class: 'm-reden' }, `Reden: ${s.afmeld_reden}`) : null,
     opmerking(s),
@@ -366,7 +369,7 @@ function tekenVandaag() {
   const wachtAf = wacht.filter(isAfmelding).length, wachtBer = wacht.length - wachtAf;
   const bezig = d.rit?.status === 'onderweg';
   const open = d.stops.filter(s => OPEN.includes(s.status));
-  const gedaan = d.stops.length - open.length;
+  const teDoen = d.stops.filter(s => !isAf(s)), gedaan = d.stops.length - teDoen.length;
   const geladen = offline || klokTekst();
   const meldingen = [
     offline ? h('div', { class: 'melding let-op' }, `Geen verbinding. Je ziet de route van ${offline}. Afmelden kan gewoon; het wordt verstuurd zodra je bereik hebt.`) : null,
@@ -409,7 +412,7 @@ function tekenVandaag() {
       // De kop schaalt mee met de lengte van de voornaam (--tekens), zodat een lange naam niet afbreekt.
       h('div', {}, h('p', { class: 'oogje' }, d.datum_tekst), h('h1', { style: `--tekens:${groet.length}` }, groet)),
       d.rit && d.stops.length ? ring(gedaan, d.stops.length) : null));
-  const eersteTijd = open[0]?.verwacht;
+  const eersteTijd = teDoen[0]?.verwacht;
   let regel = 'Geen rit vandaag';
   if (d.rit) regel = bezig ? `Locatie delen: ${staat.gpsTekst || 'bezig met starten...'}` : `${aantalStops(d.stops.length)}${eersteTijd ? ` · eerste om ${eersteTijd}` : ''}`;
   held.append(h('div', { class: 'm-heldvoet' }, h('p', { class: bezig ? 'm-gps' : 'm-regel' }, regel), ververs));
@@ -420,14 +423,14 @@ function tekenVandaag() {
   const delen = [held, routeMelding(d), ...meldingen];
   if (d.rit) {
     // Aan de beurt: waar de monteur is of naartoe rijdt, anders de eerste stop die nog open staat.
-    const nu = d.stops.find(s => s.status === 'aangekomen') || d.stops.find(s => s.status === 'onderweg') || open[0] || null;
+    const nu = aanDeBeurt(d.stops);
     if (nu) {
       if (pauzeVoor === nu) delen.push(h('div', { class: 'm-pauze' }, icoon('klok'), `Pauze ${d.rit.pauze.tekst}`));
       delen.push(grootKaart(nu, d, bezig));
     }
-    delen.push(...lijsten(open.filter(s => s !== nu)));
+    delen.push(...lijsten(teDoen.filter(s => s !== nu)));
     if (bezig && !open.length) delen.push(h('button', { type: 'button', class: 'primair groot m-einde', disabled: wachtAf > 0, onclick: () => doe('/monteur/rit/einde') }, 'Dienst beëindigen'));
-    delen.push(...lijsten(d.stops.filter(s => !OPEN.includes(s.status)), `Gedaan · ${gedaan}`));
+    delen.push(...lijsten(d.stops.filter(isAf), `Gedaan · ${gedaan}`));
     if (d.depot?.adres) delen.push(h('p', { class: 'zacht klein m-depot' }, `Start en einde: ${d.depot.adres}`));
   }
   panelen.vandaag.replaceChildren(...delen.filter(Boolean));
@@ -504,7 +507,7 @@ async function toonLogin() {
 }
 async function uitloggen() {
   try { await api('/monteur/uitloggen', { method: 'POST' }); } catch { /* ook zonder bereik uitloggen */ }
-  for (const sleutel of ['imjf-vandaag', 'imjf-route', 'imjf-routewijziging', 'imjf-historie', 'imjf-vooruit', 'imjf-concept']) wis(sleutel);
+  for (const sleutel of ['imjf-vandaag', 'imjf-route', 'imjf-routewijziging', 'imjf-historie', 'imjf-vooruit', 'imjf-concept', 'imjf-gesprek']) wis(sleutel);
   schuif = {};
   try { sessionStorage.removeItem('imjf-schuif'); } catch { /* opslag niet beschikbaar */ }
   staat.vandaag = null;
