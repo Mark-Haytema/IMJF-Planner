@@ -1,0 +1,159 @@
+# IMJF Routeplanner – besluiten en uitgangspunten
+
+Bijgewerkt: 2026-11-28
+
+Volledig plan: [IMJF Routeplanner – plan en architectuur](https://claude.ai/artifact/UprZVLQqSjxc8p8AryLaJw)
+
+Code: besloten GitHub-repository `Mark-Haytema/IMJF-Planner`, tak `main`.
+
+## Besloten door Mark
+
+- Doel: de externe routesoftware Bumbal vervangen door eigen software in eigen beheer. (15-11-2026)
+- Vorm: losse applicatie met eigen API, niet ingebouwd in het bestaande portaal.
+- Schaal: 1-3 monteurs, tot circa 30 werkorders per dag.
+- Scope v1: planportaal klant, automatische route-optimalisatie, monteur-app, track & trace klant.
+- Rekenmotor: VROOM. Het portaal draait op Replit, maar heeft met de planner alleen te maken via het aanmaken van activiteiten over de API; de planner hoeft dus niet op Replit te draaien.
+- Vormgeving: modern, meegenomen in versie 0.5.
+- Daarna vrij uitbreiden en bijschaven (versie 0.7).
+- Na lokaal testen (16-11-2026): toewerken naar een pilot/bèta met het team; kritisch werken in meerdere sprints tot het werkbaar is (versie 0.8).
+- Bumbal nabouwen en waar mogelijk verbeteren (16/17-11-2026, versie 0.9). Ophalen en brengen zijn aparte activiteiten die het portaal aanmaakt. Geen sms: IkMaakJeFiets gebruikt WhatsApp, en dat moet erin.
+- Op korte termijn in gebruik nemen (28-11-2026). WhatsApp Business-dienst is WATI.
+- Grote stappen (28-11-2026, versie 0.11): een mooi en duidelijk dashboard, moderne kaart, opgeruimde instellingen, regio's gemakkelijk aanmaken (grens tekenen op de kaart), en naadloos samenwerken met portal.ikmaakjefiets.nl, waar werkbonnen binnenkomen en de validatie gebeurt.
+- De planner komt in de cloud, met GitHub eraan gekoppeld (28-11-2026, versie 0.12). Mark heeft de repository aangemaakt.
+- Mark wil Cloudflare gebruiken (29-11-2026) en heeft zijn Cloudflare-account aan Claude gekoppeld. Nog niet gekozen: Cloudflare vóór een server elders, of een ombouw om alles op Cloudflare te draaien.
+
+## Huidige situatie
+
+Antwoorden van Mark (15-11-2026):
+
+- Bumbal kost ruim 300 euro per maand.
+- Werkorders (activiteiten) gaan vanuit het portaal via de Bumbal-API naar Bumbal.
+- Klant kiest tijdvak 09:00-14:00 of 12:00-18:00; track & trace geeft een tijdvak van een uur dat kan verschuiven.
+- Monteurs: iPhone, rijden met een bus, starten vanaf Lemelerbergweg 48.
+- Het portaal is door Mark zelf gebouwd in Replit; database is SQL.
+
+Gezien in de Bumbal-omgeving (ikmaakjefiets.bumbal.eu, 16-11-2026, alleen de kantoorkant):
+
+- Twee soorten werk met eigen routes: "Maintenance & Repair" (stop, 45 min) en "Drop-off & Pickup" (ophalen/afleveren, 15-20 min).
+- Zeven zones op postcode: Zone A (Amsterdam e.o.), B1, B2, B3, Zuid-Holland, Zeeland, Overig. Routes rijden tot ruim 80 km en hebben vaak meerdere zones.
+- Reparatie: ma 10:00-14:00 en 12:00-18:00, di-vr 09:00-14:00 en 12:00-18:00; boeken tot 19:00 de dag ervoor (donderdag na 19:00 wordt maandag); 1 tot 14 dagen vooruit.
+- Ophalen/afleveren: eigen regels, sluit om 22:00 (dinsdag 18:00); activiteiten hadden voorkeur 10:00-18:00.
+- Herhalende routes (o.a. Zuid-Holland om de week), geblokkeerde dagen, voertuig per route, 10 min start/einde op het depot, geen pauzes ingesteld.
+- Berichten in de je-vorm: uitnodiging, herinnering na 1 dag, bevestiging, ETA (dag ervoor 15:00), afgerond, geannuleerd.
+- Akkoordverklaring van 5 vragen bij afronden (stop en afleveren), verplicht.
+
+Gezien in het portaal (portal.ikmaakjefiets.nl, 28-11-2026, alleen gekeken):
+
+- Admin Dashboard met donker menu en oranje accent. Home toont "Nieuwe tickets" met Goedkeuren / Afwijzen / Verwijderen; tickets hebben een type "Op locatie" of "Werkplaats".
+- "Goedgekeurd" toont lopende werkorders met fase/status zoals "Goedgekeurd · inplanbaar" en "Goedgekeurd · voorwaarden".
+- Het webadres blijft op elke pagina `/`; een ticket heeft dus geen eigen adres.
+- Instellingen bevat "Servicegebied Zones": postcodegebieden (viercijferig) met voorrijkosten: primair (€ 39,50), secundair (€ 79,00) en "Fast Lane Pilot – Amsterdam & Gooi".
+- Integraties in het menu: CycleSoftware, Moneybird, Aircall, Wilmar; Bumbal staat er niet tussen, die aanroep zit in de code.
+
+Gezien in de portaalcode (GitHub `Mark-Haytema/IkMaakJeFiets-Portal`, commit 7b1b976 van 1-5-2026, alleen gelezen; de versie op Replit kan nieuwer zijn):
+
+- TypeScript, Express, Drizzle, React; `server/routes.ts` is ruim 9000 regels.
+- Bumbal heet in de code FreightLive (`ikmaakjefiets.freightlive.eu/api/v2`). Alles loopt via `server/freightliveService.ts`:
+  - `createFreightLiveActivity()` wordt aangeroepen bij goedkeuren (`PATCH /api/service-requests/:id/approve`, alleen bij fase "inplanbaar", niet bij "voorwaarden") en bij ophalen/brengen vanaf de klantkaart (`POST /api/customers/:id/freightlive`).
+  - `updateFreightLiveActivityNotes()` als fietsgegevens wijzigen.
+- Soorten: `stop`, `pickup`, `dropoff`; duur komt mee uit het portaal (standaard 45). Referentie: "Ticket {nummer} - {merk} {model}". Adres: de fietslocatie als die is ingevuld, anders het factuuradres.
+- Het portaal slaat de referentie op (`bumbalActivityId`), maar krijgt geen status of datum terug van Bumbal.
+
+GitHub (28-11-2026):
+
+- Claude heeft toegang tot vier repositories van `Mark-Haytema`: IMJF-Planner (schrijven), IkMaakJeFiets-Portal, IMJF-APP en afspraakportaal.
+- De planner staat op `main` van IMJF-Planner. De workflow "Uitrollen" draait bij elke wijziging op `main`: tests met de ingebouwde rekenmotor (69 geslaagd, 1 overgeslagen) en met VROOM (70 geslaagd), daarna uitrollen. Uitrollen wordt overgeslagen zolang de servergegevens ontbreken.
+- Claude kan geen repository aanmaken en geen secrets instellen; dat doet Mark in GitHub.
+
+Cloudflare (29-11-2026):
+
+- Het account van Mark is leeg: geen domein, geen Workers, R2 staat niet aan. `ikmaakjefiets.nl` staat dus niet bij Cloudflare.
+- De koppeling "Cloudflare Developer Platform" kan Workers bekijken en KV, R2, D1 en Hyperdrive beheren, en de documentatie doorzoeken. DNS, tunnels en Zero Trust zitten er niet in; dat gaat via het dashboard. Cloudflare meldt dat deze koppeling is verouderd.
+- Volgens de documentatie van Cloudflare (29-11-2026) is de schijf van een Container tijdelijk en stopt een Container bij inactiviteit; Containers vragen het betaalde Workers-abonnement (5 dollar per maand). De database van de planner kan daar niet draaien, en Cloudflare heeft zelf geen PostgreSQL.
+
+## Stand: versie 0.12.2 (29-11-2026, op GitHub)
+
+- Cloudflare vóór de planner: `docker-compose.cloudflare.yml` (Cloudflare Tunnel erbij, Caddy uit, geen open poorten), aan te zetten met `COMPOSE_FILE` en `TUNNEL_TOKEN` in `.env`; `deploy/installeer.sh` neemt `TUNNEL_TOKEN` aan; uitleg in `deploy/CLOUDFLARE.md`. Alleen het samenvoegen van de instellingen is gecontroleerd; een echte tunnel is nog niet opgezet.
+- Voor een tunnel moet er een domein in het Cloudflare-account staan: `ikmaakjefiets.nl` verhuizen (nameservers; mail, website en portaal hangen eraan) of een apart domein.
+
+### Uit 0.12.1 (28-11-2026)
+
+- Portaalkoppeling uitgewerkt op de echte portaalcode, in `deploy/portaal-koppeling/portaal/`: `plannerService.ts` (nieuw bestand voor `server/` van het portaal), `planner-koppeling.patch` (dertien regels in `freightliveService.ts`) en `PATCH.md`.
+  - `naarPlanner(postcode)` beslist per werkbon: `PLANNER_PROEF` = uit (standaard, alles naar Bumbal) | postcodes (`PLANNER_PROEF_POSTCODES`, bv. `1101-1109`) | alles. Verder `PLANNER_URL` en `PLANNER_API_KEY`.
+  - stop → werksoort reparatie, pickup → ophalen, dropoff → afleveren. De referentie blijft gelijk aan die in Bumbal; afleveren krijgt de toevoeging " (afleveren)".
+  - Getest: typecontrole van het portaal (zelfde zeven bestaande meldingen voor en na) en de eigen functie van het portaal tegen een lopende planner. Niet getest op Replit.
+  - Op de werkkopie van Claude staat dit als lokale branch `planner-koppeling`; er is niets naar de portaal-repository gestuurd.
+- Nieuw in de API: `PATCH /api/v1/werkorders/:referentie` (`omschrijving`, `aanvulling`, `duur_min`, `prioriteit`); een aanvulling komt onder de omschrijving en vervangt een eerdere aanvulling.
+- 70 geautomatiseerde tests.
+
+### Uit 0.12 (28-11-2026): cloud en GitHub
+
+- `.github/workflows/test.yml` draait de tests met en zonder VROOM; `deploy.yml` rolt bij een wijziging op `main` uit over SSH (secrets `SERVER_HOST`, `SERVER_USER`, `SERVER_SSH_KEY`, `SERVER_HOST_KEY`, variabele `SERVER_MAP`; zonder die secrets wordt uitrollen overgeslagen).
+- `deploy/werkbij.sh` op de server: back-up, nieuwe versie ophalen, bouwen, gezondheidscontrole, anders terug naar de vorige versie. `deploy/CLOUD.md` beschrijft de stappen.
+
+### Uit 0.11 (28-11-2026)
+
+- Startscherm "Vandaag": aandachtspunten, tegels (afgerond, nu bezig, loopt uit, wacht op een dag, morgen), ritten met voortgang en volgende stop, de week in staafjes, alle routes op één kaart.
+- Kaart: OpenStreetMap-tegels, met CSS gedempt (`.kaart-modern`), genummerde stops per rit in een eigen kleur. Geen betaalde kaartdienst.
+- Regio's tekenen: `regios.grens` (lijst van vlakken met [lat, lon]) en `kleur`; een adres hoort bij een regio als de postcode in de lijst staat of binnen de grens ligt (`inGrens` in `src/planning.js`). Klantadressen van het laatste halfjaar als stippen op de tekenkaart. `GET /api/beheer/regios/zoek?lat=&lon=&postcode=`.
+- Instellingen in tabbladen: Boeken, Klant en berichten, WhatsApp, Rijden, Portaal en kantoor, Bedrijf; één knop Opslaan.
+- Portaal: menu in de donkere stijl van het portaal met knop ernaartoe (`portaal_url`), "Open in portaal" per werkorder zodra `portaal_ticket_url` (met `{referentie}`) is ingevuld, `statusVoorPortaal()` in het koppelpakket.
+- `start-lokaal.command` start alles lokaal; `docker-compose.lokaal.yml` heeft de vaste projectnaam `imjf-planner-lokaal`, zodat testgegevens tussen versies bewaard blijven.
+
+### Uit 0.10 (28-11-2026)
+
+- WhatsApp via WATI (`src/wati.js`): sjabloon per soort bericht in `instellingen.whatsapp_sjablonen`; env `WATI_API_URL`, `WATI_TOKEN`, `WATI_CHANNEL_NUMBER` (met kanaalnummer de v3-aanroep, zonder de v2-aanroep). Teksten voor tien sjablonen in `deploy/whatsapp-sjablonen.md`. De klant krijgt e-mail en WhatsApp allebei. Alleen tegen een nagebootste WATI getest.
+- `deploy/installeer.sh <domein>` voor een verse Ubuntu-server; alleen het aanmaken van `.env` is proefgedraaid.
+- `LIVEGANG.md`: dag 1 neerzetten, dag 2-4 schaduwdraaien, omschakelen via `PLANNER_PROEF`.
+
+### Uit 0.9 (17-11-2026)
+
+- `npm run inrichting` (`src/inrichting.js`) zet de Bumbal-inrichting klaar: 7 zones, werksoorten reparatie/ophalen/afleveren, tijdvakregister, boekregels, max 14 dagen, herinnering na 1 dag, laden/lossen 10 min, akkoord verplicht. Aannames: ophalen/afleveren ma-vr in één blok 10:00-18:00; Zone B3 bevatte in Bumbal "1780 - 1756", overgenomen als 1756-1780.
+- Soorten werk (`werksoorten.soort`, eigen `regels`), ritten per soort werk met extra regio's, voertuig en naam, geblokkeerde dagen, vaste week om de week, akkoordverklaring, bedankmail, je-vorm, prioriteit, wa.me-knoppen.
+- Sluitregel: eerste boekbare dag = vandaag + `voor` (voor de sluittijd) of + `na` (daarna).
+- Niet gebouwd uit Bumbal: tijdvak-mail op een vast tijdstip de dag ervoor (nu: bij vastzetten), sms, capaciteiten/ladingregels, bijrijder, trailers.
+
+### Uit 0.8 en 0.7
+
+- 0.8: draaiboek `PILOT.md`, aandachtslijst, "Andere monteur" (overdragen of uitval), herinneringen, e-mail aan kantoor, meldingen uit het team, Systeem-pagina, `deploy/herstel.sh`, `hoortBijProef()` (`PLANNER_PROEF` = uit | postcodes | alles). Belastingproef: planpagina circa 0,6 s met VROOM bij 3 monteurs en 30 afspraken per dag.
+- 0.7: eigen accounts (planner/beheerder), geschiedenis per werkorder, vaste weekindeling, afwezigheid, wachtlijst, Engels voor de klant, spoed invoegen, opnieuw plannen.
+
+### Basis (t/m 0.6)
+
+- Node.js + Express + PostgreSQL; schermen in gewone HTML/JavaScript: `/beheer`, `/plan/<token>`, `/volg/<token>`, `/monteur`.
+- Portaal-API: `POST /api/v1/werkorders` (Bearer-sleutel) geeft planlink terug; webhook voor statusmeldingen.
+- Rekenmotor: VROOM via vroom-express (`VROOM_URL`); reistijdmatrix van de planner (OSRM via `OSRM_URL`, anders schatting). Ingebouwde rekenmotor als vangnet.
+- Hosting: `docker-compose.yml` met planner, PostgreSQL, VROOM (`ghcr.io/vroom-project/vroom-docker:v1.14.0`), optioneel OSRM, Caddy. Lokaal: `docker-compose.lokaal.yml`, `TESTEN.md`.
+- iPhone-app-schil in `app/` (Capacitor 7); niet gebouwd of getest.
+- Depot Lemelerbergweg 48 volgens PDOK: 52.30398, 4.94085.
+
+## Nog nooit getest (komt aan bod bij de livegang)
+
+- Het installatiescript op een echte server; `npm ci` binnen de Docker-build; de uitrolstap van de GitHub-workflow (de tests op GitHub draaien wel).
+- De monteur-pagina op een echte iPhone; de iPhone-app.
+- Een echte maildienst, een echt domein met certificaat, het echte WATI-account.
+- De portaalkoppeling in het draaiende portaal op Replit.
+- OSRM met de kaart van Nederland.
+
+## Bekende beperkingen
+
+- Locatie delen stopt als de iPhone op slot gaat (alleen de app lost dat op).
+- Beschikbaarheid rekent met de reistijdschatting, ook als OSRM draait.
+- Eén organisatie; één rit per monteur per dag.
+- Kantoorscherm, monteur-pagina en WhatsApp-sjablonen alleen Nederlands.
+- Geen "wachtwoord vergeten".
+- Ophalen en afleveren van dezelfde fiets zijn losse werkorders zonder koppeling.
+- Een getekende regio is één vlak per keer in het scherm (de opslag kan er meer aan); regio's op postcode hebben geen vorm op de kaart.
+- Geen import van lopende Bumbal-activiteiten.
+- Portaalkant nog niet gemaakt: status terug naar het portaal (vraagt een kolom en een ontvanger in het portaal), annuleren bij afwijzen of verwijderen, en bij goedkeuren logt `routes.ts` nog in bij Bumbal voordat de werkbon wordt aangemaakt.
+
+## Open vragen
+
+- Cloudflare: ervoor (server elders, kan snel) of alles erop (ombouw)? Bij "ervoor": waar komt de server, en verhuist `ikmaakjefiets.nl` naar Cloudflare of komt er een apart domein?
+- Welke maildienst? Daarna: server inrichten en de vier secrets in GitHub zetten (`deploy/CLOUD.md`, stap 2 en 3).
+- Is de portaalcode in GitHub (1-5-2026) gelijk aan wat op Replit draait? Mag de koppeling als branch of pull request naar de portaal-repository?
+- Kan een ticket in het portaal een eigen webadres krijgen?
+- Kloppen de tijdvakken voor ophalen/afleveren (10:00-18:00, ma-vr)?
+- Moet de klant e-mail en WhatsApp allebei krijgen, of alleen WhatsApp als hij een nummer heeft?
+- Wel of niet automatisch vastzetten. Opzegtermijn van Bumbal.
+- iPhones van de zaak of privé; is er een Apple Developer-account?
