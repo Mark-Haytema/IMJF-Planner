@@ -15,7 +15,8 @@
     "testdag": "node scripts/testdag.js",
     "simuleer": "node scripts/simuleer.js",
     "inrichting": "node scripts/inrichting-imjf.js",
-    "belastingproef": "node scripts/belastingproef.js"
+    "belastingproef": "node scripts/belastingproef.js",
+    "proeftickets": "node scripts/proeftickets.js"
   },
   "dependencies": {
     "express": "^4.21.2",
