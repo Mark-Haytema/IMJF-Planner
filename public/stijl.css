@@ -1003,3 +1003,14 @@ body.klant .vakken button { scroll-margin: 1rem 0 7.5rem; }
   body.klant .vakken { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .35rem; }
   body.klant .vakken button { padding: .5rem .1rem; font-size: .8rem; letter-spacing: -.01em; }
 }
+
+/* ---- v0.15: per onderdeel een eigen deel ---- */
+/* == 0.15 klant == */
+body.klant .kaart.review { border-color: var(--merk); box-shadow: 0 0 0 1px var(--merk); }
+body.klant .kaart.review p { color: var(--zacht); }
+.tekstknop { display: block; width: 100%; margin-top: .6rem; border: 0; background: none; color: var(--zacht); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; min-height: 2.75rem; }
+.tekstknop:hover:not(:disabled) { color: var(--inkt); border: 0; }
+
+/* == 0.15 monteur-app == */
+
+/* == 0.15 kantoor == */

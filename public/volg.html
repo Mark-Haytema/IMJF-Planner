@@ -24,7 +24,7 @@ import { t, kopDelen } from '/teksten.js';
 const token = tokenUitPad();
 const inhoud = document.getElementById('inhoud'), kaartEl = document.getElementById('kaart'), onder = document.getElementById('onder');
 const huisstijl = await merk();
-let kaart, busje, huis, gekozenScore = 0, beoordeeld = false, typt = false;
+let kaart, busje, huis, gekozenScore = 0, beoordeeld = false, typt = false, reviewUrl = null, reviewWeg = false;
 
 let T = t('nl');
 const STAP = { planbaar: 0, adres_onbekend: 0, dag_gekozen: 1, ingepland: 2, onderweg: 3, aangekomen: 4, afgerond: 5 };
@@ -146,7 +146,14 @@ function wie(d) {
 function beoordeling(d) {
   if (beoordeeld || d.beoordeling) {
     const score = gekozenScore || d.beoordeling;
-    return h('div', { class: 'kaart' }, h('div', { class: 'oogje' }, T('sterren_n', score)), h('h2', {}, T('bedankt')), h('div', { class: 'sterren', 'aria-hidden': 'true', style: 'margin-bottom:0' }, [1, 2, 3, 4, 5].map(i => h('button', { class: i <= score ? 'aan' : '', disabled: true, tabindex: '-1' }, '★'))));
+    const dank = h('div', { class: 'kaart' }, h('div', { class: 'oogje' }, T('sterren_n', score)), h('h2', {}, T('bedankt')), h('div', { class: 'sterren', 'aria-hidden': 'true', style: 'margin-bottom:0' }, [1, 2, 3, 4, 5].map(i => h('button', { class: i <= score ? 'aan' : '', disabled: true, tabindex: '-1' }, '★'))));
+    // Na een goede beoordeling: de vraag om die ook op Google te zetten. Het adres komt van de server, alleen als kantoor het heeft ingesteld.
+    const adres = reviewUrl || d.review_url;
+    if (!adres || reviewWeg) return dank;
+    const kaartje = h('div', { class: 'kaart review' }, h('h2', {}, T('review_titel')), h('p', {}, T('review_tekst')),
+      h('a', { class: 'knop primair', href: adres, target: '_blank', rel: 'noopener', style: 'width:100%;min-height:3rem' }, T('review_knop')),
+      h('button', { class: 'tekstknop', onclick: () => { reviewWeg = true; kaartje.remove(); } }, T('review_nee')));
+    return h('div', {}, dank, kaartje);
   }
   const tekst = h('textarea', { rows: 3, placeholder: T('opmerking_vraag'), onfocus: () => { typt = true; }, onblur: () => { typt = false; } });
   const fout = h('div', { role: 'alert' });
@@ -158,7 +165,7 @@ function beoordeling(d) {
   return h('div', { class: 'kaart' }, h('h2', {}, T('hoe_ging')), sterren, h('label', {}, T('opmerking'), tekst), fout,
     h('button', { class: 'primair', style: 'width:100%;min-height:3rem', onclick: async () => {
       if (!gekozenScore) { fout.replaceChildren(h('div', { class: 'melding let-op' }, T('kies_sterren'))); return; }
-      try { await api(`/volg/${token}/beoordeling`, { body: { score: gekozenScore, tekst: tekst.value } }); beoordeeld = true; typt = false; ververs(); }
+      try { const uit = await api(`/volg/${token}/beoordeling`, { body: { score: gekozenScore, tekst: tekst.value } }); reviewUrl = uit?.review_url || null; beoordeeld = true; typt = false; ververs(); }
       catch (e) { fout.replaceChildren(h('div', { class: 'melding fout' }, e.message)); }
     } }, T('versturen')));
 }

@@ -38,6 +38,7 @@ const NL = {
   hoe_ging: 'Hoe ging het?', sterren: 'Aantal sterren', ster: '{0} ster', sterren_n: '{0} sterren',
   opmerking: 'Opmerking', opmerking_vraag: 'Wil je er iets bij vertellen? (mag leeg blijven)',
   kies_sterren: 'Kies eerst een aantal sterren.', versturen: 'Beoordeling versturen', bedankt: 'Bedankt voor je beoordeling',
+  review_titel: 'Help je ons verder?', review_tekst: 'Met een review op Google help je andere fietsers ons te vinden. Het kost één minuut.', review_knop: 'Schrijf een Google-review', review_nee: 'Nee, bedankt',
   kaart_titel: 'Kaart: waar de monteur nu is', kaart_monteur: 'De monteur', kaart_jij: 'Jouw adres',
 };
 const EN = {
@@ -76,6 +77,7 @@ const EN = {
   hoe_ging: 'How did it go?', sterren: 'Number of stars', ster: '{0} star', sterren_n: '{0} stars',
   opmerking: 'Comment', opmerking_vraag: 'Anything you would like to add? (optional)',
   kies_sterren: 'Please pick a number of stars first.', versturen: 'Send rating', bedankt: 'Thank you for your rating',
+  review_titel: 'Will you help us out?', review_tekst: 'A Google review helps other cyclists find us. It takes one minute.', review_knop: 'Write a Google review', review_nee: 'No, thanks',
   kaart_titel: 'Map: where the mechanic is now', kaart_monteur: 'The mechanic', kaart_jij: 'Your address',
 };
 
