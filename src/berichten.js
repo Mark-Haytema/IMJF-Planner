@@ -29,26 +29,35 @@ export function tekstOp(kleur) {
 const KNOP_EN = { afgerond: 'Leave a rating', herinnering: 'Schedule appointment', gewijzigd: 'Follow the mechanic', vertraging: 'Follow the mechanic', afgezegd: 'Pick a new moment', planlink: 'Schedule appointment', plek: 'Pick a day', bevestiging: 'View or reschedule', tijdvak: 'Follow the mechanic', onderweg: 'Follow the mechanic' };
 const KNOP = { afgerond: 'Beoordeling geven', herinnering: 'Afspraak plannen', gewijzigd: 'Monteur volgen', plek: 'Dag kiezen', vertraging: 'Monteur volgen', afgezegd: 'Nieuw moment kiezen', planlink: 'Afspraak plannen', bevestiging: 'Afspraak bekijken of verzetten', tijdvak: 'Monteur volgen', onderweg: 'Monteur volgen' };
 
-/** Dezelfde tekst als opgemaakte e-mail in de huisstijl; de link wordt een knop. */
+/** Dezelfde tekst als opgemaakte e-mail in de huisstijl van de schermen: een zwart blok met het logo en het
+ *  onderwerp in kapitalen, de tekst in een witte kaart, en de link als oranje pilknop.
+ *  Alles met inline-stijlen en een tabel, omdat mailprogramma's weinig anders begrijpen. Webletters laden daar
+ *  meestal niet; de kop valt dan terug op een smalle, vette systeemletter. */
 export function alsHtml(soort, onderwerp, tekst, o, taal = 'nl') {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const kleur = o.instellingen.merkkleur, op = tekstOp(kleur);
+  const letter = "'Plus Jakarta Sans',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  const kopletter = "'Archivo','Arial Narrow','Helvetica Neue',Helvetica,Arial,sans-serif";
   const link = tekst.match(/https?:\/\/\S+/)?.[0];
   const alineas = tekst.split(/\n{2,}/).map(a => a.trim()).filter(Boolean).map(a => {
     const zonder = link ? a.replace(link, '').trim() : a;
     const p = zonder ? `<p style="margin:0 0 16px">${esc(zonder).replace(/\n/g, '<br>')}</p>` : '';
-    const knop = link && a.includes(link) ? `<p style="margin:0 0 20px"><a href="${esc(link)}" style="display:inline-block;background:${kleur};color:${op};font-weight:700;text-decoration:none;padding:12px 22px;border-radius:8px">${(taal === 'en' ? KNOP_EN : KNOP)[soort] || (taal === 'en' ? 'Open' : 'Openen')}</a></p>` : '';
+    const knop = link && a.includes(link) ? `<p style="margin:4px 0 22px"><a href="${esc(link)}" style="display:inline-block;background:${kleur};color:${op};font-weight:700;font-size:16px;text-decoration:none;padding:14px 28px;border-radius:999px">${(taal === 'en' ? KNOP_EN : KNOP)[soort] || (taal === 'en' ? 'Open' : 'Openen')}</a></p>` : '';
     return p + knop;
   }).join('');
-  const kop = o.instellingen.logo_url ? `<img src="${esc(o.instellingen.logo_url)}" alt="${esc(o.naam)}" height="32" style="display:block;border:0">` : `<span style="font-size:18px;font-weight:800;color:#1F1F1F">${esc(o.naam)}</span>`;
-  return `<!doctype html><html lang="${taal === 'en' ? 'en' : 'nl'}"><body style="margin:0;background:#F3F4F5;font-family:'Plus Jakarta Sans',-apple-system,'Segoe UI',Roboto,sans-serif;color:#1F1F1F;font-size:16px;line-height:1.5">
-<div style="max-width:560px;margin:0 auto;padding:24px 16px">
-<div style="background:#FFFFFF;border-radius:12px;overflow:hidden;border:1px solid #E4E6E9">
-<div style="height:6px;background:${kleur}"></div>
-<div style="padding:24px 28px 8px">${kop}<h1 style="font-size:22px;line-height:1.25;margin:20px 0 16px;font-weight:800">${esc(onderwerp)}</h1>${alineas}</div>
-</div>
-<p style="font-size:13px;color:#6B7076;margin:16px 4px 0">${taal === 'en' ? `You are receiving this message because you have an appointment with ${esc(o.naam)}.` : `Je krijgt dit bericht omdat je een afspraak hebt bij ${esc(o.naam)}.`}</p>
-</div></body></html>`;
+  // Het logo staat op zwart: het eigen logo uit Instellingen als dat er is, anders het meegeleverde lichte logo (PNG, want SVG werkt in veel mailprogramma's niet).
+  const logo = o.instellingen.logo_url || `${basisUrl()}/logo-donker.png`;
+  const kop = `<img src="${esc(logo)}" alt="${esc(o.naam)}" height="40" style="display:block;border:0;height:40px;width:auto;color:#FFFFFF;font-family:${letter};font-size:18px;font-weight:800">`;
+  return `<!doctype html><html lang="${taal === 'en' ? 'en' : 'nl'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"></head>
+<body style="margin:0;padding:0;background:#F6F5F3;font-family:${letter};color:#141414;font-size:16px;line-height:1.55">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F5F3"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+<tr><td style="background:#141414;border-radius:24px 24px 0 0;padding:28px 28px 26px">${kop}
+<div style="height:3px;width:44px;background:${kleur};border-radius:2px;margin:22px 0 14px;font-size:0;line-height:0">&nbsp;</div>
+<h1 style="margin:0;color:#FFFFFF;font-family:${kopletter};font-stretch:78%;font-size:30px;line-height:1.05;font-weight:900;text-transform:uppercase">${esc(onderwerp)}</h1></td></tr>
+<tr><td style="background:#FFFFFF;border:1px solid #E6E3DE;border-top:0;border-radius:0 0 24px 24px;padding:26px 28px 10px">${alineas}</td></tr>
+<tr><td style="padding:16px 8px 0;font-size:13px;line-height:1.5;color:#66635E">${taal === 'en' ? `You are receiving this message because you have an appointment with ${esc(o.naam)}.` : `Je krijgt dit bericht omdat je een afspraak hebt bij ${esc(o.naam)}.`}</td></tr>
+</table></td></tr></table></body></html>`;
 }
 
 let transport;

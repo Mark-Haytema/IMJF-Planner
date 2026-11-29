@@ -690,3 +690,10 @@ body.monteur dialog label.vink { display: flex; gap: .75rem; padding: .85rem .9r
 body.monteur dialog .rij { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
 body.monteur dialog .rij button { width: 100%; min-height: 3rem; }
 body.monteur dialog .rij button.primair { min-height: 3.4rem; font-size: 1.1rem; }
+
+/* ---- v0.14: per onderdeel een eigen deel ---- */
+/* == 0.14 instellingen == */
+
+/* == 0.14 planbord en kantoor == */
+
+/* == 0.14 monteur en klant == */
