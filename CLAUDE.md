@@ -55,5 +55,6 @@ Lokaal bekijken: `start-lokaal.command` of `docker compose -f docker-compose.lok
 
 - De code is af tot en met versie 0.15; er draait nog niets in productie.
 - Hosting: Mark wil Cloudflare gebruiken. De planner kan niet óp Cloudflare draaien (zie `deploy/CLOUDFLARE.md`); voorbereid is Cloudflare Tunnel vóór een gewone server. Nog te kiezen: de server, en welk domein in Cloudflare komt.
-- Portaalkoppeling: uitgewerkt in `deploy/portaal-koppeling/portaal/` als patch op de portaalcode, met een proef per postcodegebied (`PLANNER_PROEF`). Nog niet in de portaal-repository gezet en niet op Replit getest.
+- Eén pakket (besloten 29-11-2026): portaal en planner worden één geheel achter één login, één menu en één stijl, op een eigen server; het blijven twee programma's. Het plan in stappen staat in `docs/plan-een-pakket.md` en wacht op keuzes van Mark. De portaalcode staat in `Mark-Haytema/IkMaakJeFiets-Portal` (TypeScript, React, Drizzle; draait op Replit met echte klanten en geldstromen: daar niets wijzigen zonder afspraak).
+- Portaalkoppeling: de patch in `deploy/portaal-koppeling/portaal/` is verouderd (het portaal leunt inmiddels op een numeriek Bumbal-id en een plantoken); de koppeling wordt opnieuw opgezet volgens stap 3 van het plan.
 - Daarna: maildienst, WATI-sjablonen laten goedkeuren, proef volgens `PILOT.md` en `LIVEGANG.md`.

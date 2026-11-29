@@ -22,6 +22,7 @@ Code: besloten GitHub-repository `Mark-Haytema/IMJF-Planner`, tak `main`.
 - De planner komt in de cloud, met GitHub eraan gekoppeld (28-11-2026, versie 0.12). Mark heeft de repository aangemaakt.
 - Een nieuwe versie in de huisstijl van IkMaakJeFiets, met de schermen eerst ontworpen met de beeldgenerator van ElevenLabs (29-11-2026, versie 0.13).
 - Versie 0.14 (29-11-2026): Instellingen in duidelijke tabbladen, planbord verder uitwerken, monteur-pagina sterker, e-mails in de huisstijl, 0.13 nalopen, en een echte iPhone-app voor de monteurs. Mark heeft een Mac en een Apple Developer-account; het adres van de planner is in de app instelbaar.
+- **Eén pakket (29-11-2026).** Portaal en planner worden één geheel voor kantoor, monteur, partner en klant: "de planner moet onder het hele portaal lopen". Werkorders komen bij de planner binnen, zodat kantoor daar kan beoordelen en direct inplannen. Het portaal verhuist van Replit naar de eigen server, en wat niet meer wordt gebruikt (CycleSoftware, Stripe) wordt opgeruimd. Het blijven twee programma's achter één login, één menu en één stijl; het portaal in de planner herbouwen is afgewezen (125.000 regels tegen 12.000, met de geldstromen erin). Uitwerking: `docs/plan-een-pakket.md`. Nog te kiezen door Mark: de vijf keuzes in hoofdstuk 6 daarvan.
 - Mark wil Cloudflare gebruiken (29-11-2026) en heeft zijn Cloudflare-account aan Claude gekoppeld. Nog niet gekozen: Cloudflare vóór een server elders, of een ombouw om alles op Cloudflare te draaien.
 
 ## Huidige situatie
@@ -51,6 +52,13 @@ Gezien in het portaal (portal.ikmaakjefiets.nl, 28-11-2026, alleen gekeken):
 - Het webadres blijft op elke pagina `/`; een ticket heeft dus geen eigen adres.
 - Instellingen bevat "Servicegebied Zones": postcodegebieden (viercijferig) met voorrijkosten: primair (€ 39,50), secundair (€ 79,00) en "Fast Lane Pilot – Amsterdam & Gooi".
 - Integraties in het menu: CycleSoftware, Moneybird, Aircall, Wilmar; Bumbal staat er niet tussen, die aanroep zit in de code.
+
+Gezien in de portaalcode op 29-11-2026 (stand 28-11-2026, commit 8ccdc4a, alleen gelezen; samenvatting, de rest staat in `docs/plan-een-pakket.md`):
+
+- Ongeveer 125.000 regels, 77 tabellen. Kantoor en monteur loggen uitsluitend in via Replit; klant en partner hebben een eigen login. Bestanden staan op drie plekken. De database is Neon.
+- De koppeling uit 0.12.1 (`deploy/portaal-koppeling/`) is verouderd: het portaal leunt nu op een numeriek activiteit-id en een plantoken van Bumbal, en er zijn drie nieuwe plekken die een activiteit aanmaken, plus een eigen goedkeurpad voor partners.
+- CycleSoftware staat sinds 21-09-2026 uit op een vaste datum in de code. Bumbal zit in 36 bestanden.
+- Er zijn zes punten gevonden die los van het plan gedicht moeten worden, waaronder een uitvoer van klantgegevens die zonder inlog bereikbaar was. Aan Mark gemeld op 29-11-2026; de vindplaatsen staan bewust niet in de repository. Dichten kan alleen in het portaal zelf.
 
 Gezien in de portaalcode (GitHub `Mark-Haytema/IkMaakJeFiets-Portal`, commit 7b1b976 van 1-5-2026, alleen gelezen; de versie op Replit kan nieuwer zijn):
 
@@ -186,6 +194,8 @@ Cloudflare (29-11-2026):
 
 ## Open vragen
 
+- Eén pakket: de vijf keuzes en de lijst "is dit nog in gebruik" in `docs/plan-een-pakket.md`, hoofdstuk 6.
+- Zijn de zes punten uit "Eerst dichten" van het plan gedicht?
 - iPhone-app: welke naam krijgt hij op het beginscherm (nu "IMJF Route")? Krijgt elke monteur een App Store Connect-account (nodig voor interne testers in TestFlight)?
 - Huisstijl: heeft IkMaakJeFiets een licentie voor PP Neue Corp die ook voor de planner geldt? Dan kan de echte letter erin. En: wit op oranje houden (huisstijl) of donkere tekst op oranje (beter leesbaar buiten, op de monteur-pagina)?
 - Cloudflare: ervoor (server elders, kan snel) of alles erop (ombouw)? Bij "ervoor": waar komt de server, en verhuist `ikmaakjefiets.nl` naar Cloudflare of komt er een apart domein?
