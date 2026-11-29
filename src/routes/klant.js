@@ -158,7 +158,7 @@ klant.post('/plan/:token/opmerking', veilig(async (req, res) => {
 klant.post('/plan/:token/wachtlijst', veilig(async (req, res) => {
   const wo = await vind(req.params.token);
   if (wo.status !== 'planbaar') throw new Fout(409, 'Er staat al een afspraak gepland.');
-  if (!wo.email) throw new Fout(409, 'We hebben geen e-mailadres van u om een seintje naar te sturen.');
+  if (!wo.email) throw new Fout(409, 'We hebben geen e-mailadres van je om een seintje naar te sturen.');
   const aan = req.body.aan !== false;
   await q('UPDATE werkorders SET wachtlijst_sinds=$2, wachtlijst_gemeld_op=NULL WHERE id=$1', [wo.id, aan ? new Date() : null]);
   await log(wo.id, aan ? 'Klant wil een seintje als er plek komt' : 'Klant hoeft geen seintje meer', 'klant');

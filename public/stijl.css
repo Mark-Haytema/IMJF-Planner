@@ -873,7 +873,7 @@ button.ritchip[aria-pressed="true"] .zacht { color: inherit; opacity: .75; }
 .tl-legenda i.pauze { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--inkt) 20%, var(--kaart)) 0 3px, var(--kaart) 3px 6px); box-shadow: inset 0 0 0 1px var(--lijn); }
 .tl-legenda i.venster { background: color-mix(in srgb, var(--zacht) 10%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--zacht) 45%, transparent); }
 .tl-legenda i.uur { background: color-mix(in srgb, var(--zacht) 30%, transparent); }
-@media (max-width: 700px) { .tijdlijn { --naam: 6.4rem; } .tijdlijn .tl-rooster { min-width: calc(var(--naam) + var(--uren, 10) * 2.3rem); } .tijdlijn .tl-naam { font-size: .82rem; } }
+@media (max-width: 700px) { .tijdlijn { --naam: 6.4rem; } .tijdlijn .tl-rooster { min-width: calc(var(--naam) + var(--uren, 10) * 3.4rem); } .tijdlijn .tl-naam { font-size: .82rem; } }
 
 /* Nog in te plannen: zoeken en filteren, per rit een knop in de ritkleur, en slepen naar een rit */
 .wacht-kop { margin-bottom: .5rem; gap: .6rem 1rem; }
@@ -899,6 +899,15 @@ button.ritknop:hover:not(:disabled) { border-color: var(--rit, var(--inkt)); box
   .wachtrij td:nth-child(4) { grid-column: 2; grid-row: 1; justify-self: end; }
   .wachtrij td:nth-child(2), .wachtrij td:nth-child(3), .wachtrij td.wacht-acties { grid-column: 1 / -1; }
   .wachtrij td.wacht-acties { margin-top: .45rem; }
+}
+/* Nagelopen op telefoonbreedte (0.14): lange woorden in een tegel (Systeem: "Ingebouwd") bleven niet binnen de tegel, de knoppen
+   achter een werkorder braken in vier regels, en de naam van een regio werd afgekapt naast het label. */
+@media (max-width: 700px) {
+  body.beheer .tegel { min-width: 0; }
+  body.beheer .tegel .groot-tijd { font-size: clamp(1.45rem, 7vw, 2.3rem); overflow: hidden; text-overflow: ellipsis; }
+  body.beheer td.acties { white-space: nowrap; min-width: 0; }
+  body.beheer .regiolijst li > .rij:first-child { flex-wrap: nowrap; }
+  body.beheer .regiolijst li > .rij:first-child input { flex: 1 1 0; min-width: 0; width: auto; }
 }
 /* De strook die bovenaan verschijnt zolang je sleept: per rit een vak om op los te laten */
 .sleepbalk { display: none; position: fixed; top: .75rem; left: 50%; transform: translateX(-50%); z-index: 1500; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem;

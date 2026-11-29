@@ -198,7 +198,7 @@ async function laad() {
       }
       if (!klaar) {
         const knoppen = h('div', { class: 'knoppen' },
-          h('a', { class: 'knop pil', href: `https://maps.apple.com/?daddr=${s.lat},${s.lon}&dirflg=d` }, icoon('navigeer'), 'Navigeer'),
+          h('a', { class: 'knop pil', href: `https://maps.apple.com/?daddr=${s.lat},${s.lon}&dirflg=d`, target: '_blank', rel: 'noopener' }, icoon('navigeer'), 'Navigeer'),
           s.telefoon ? h('a', { class: 'knop pil', href: `tel:${s.telefoon}` }, icoon('bel'), 'Bel klant') : null,
           s.whatsapp_url ? h('a', { class: 'knop pil wa', href: s.whatsapp_url, target: '_blank', rel: 'noopener' }, icoon('whatsapp'), 'WhatsApp') : null);
         if (bezig) {
