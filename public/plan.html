@@ -55,7 +55,8 @@ async function laad() {
   const loopt = ['dag_gekozen', 'ingepland'].includes(d.status);
   const adres = h('p', { class: 'adres' }, h('span', { class: 'zacht' }, T(d.soort === 'stop' ? 'komt_naar' : `komt_naar_${d.soort}`).trim()), d.adres || T('uw_adres'));
 
-  // Het zwarte blok: de vraag, of de afspraak die al staat.
+  // Het zwarte blok: de vraag, of de afspraak die al staat. Valt er niets meer te kiezen, dan zegt de kop waarom.
+  const dicht = !d.afspraak && !d.mag_kiezen ? { geannuleerd: 'kop_geannuleerd', niet_gelukt: 'kop_mislukt' }[d.status] : null;
   const held = d.afspraak
     ? h('div', { class: 'held' },
       h('div', { class: 'oogje' }, T('afspraak_titel')),
@@ -65,10 +66,15 @@ async function laad() {
       h('div', { class: 'knoppen' },
         h('a', { class: 'knop primair', href: `/volg/${token}` }, T('volgen')),
         loopt ? h('a', { class: 'knop', href: `/api/plan/${token}/afspraak.ics` }, T('agenda')) : null))
-    : h('div', { class: 'held' },
-      h('div', { class: 'oogje' }, T(`soort_${d.soort}`)),
-      accentKop(d.soort === 'stop' ? 'plan_titel' : `plan_titel_${d.soort}`),
-      adres);
+    : dicht
+      ? h('div', { class: 'held' },
+        h('div', { class: 'oogje stil' }, T(`soort_${d.soort}`)),
+        accentKop(dicht),
+        d.status === 'niet_gelukt' ? h('p', { class: 'toelichting' }, T('contact_nieuw')) : null)
+      : h('div', { class: 'held' },
+        h('div', { class: 'oogje' }, T(`soort_${d.soort}`)),
+        accentKop(d.soort === 'stop' ? 'plan_titel' : `plan_titel_${d.soort}`),
+        adres);
 
   let kaart = null;
   if (d.status !== 'adres_onbekend' && d.mag_kiezen) {

@@ -539,8 +539,8 @@ body.klant .held { padding: 1.4rem 1.5rem 1.5rem; }
 /* De kop iets smaller gezet dan elders (Archivo heeft een breedte-as), zodat 'Wanneer mogen we' op een telefoon op één regel past */
 body.klant .held h1 { font-size: clamp(1.9rem, 9.6vw, 2.6rem); font-stretch: 66%; overflow-wrap: break-word; text-wrap: wrap; }
 body.klant .held h1.datum-kop { font-size: clamp(1.8rem, 9vw, 2.4rem); }
-body.klant .held .groot-tijd { font-size: clamp(2.4rem, 13.4vw, 3.5rem); white-space: nowrap; margin: 0 0 .6rem; }
-body.klant .held .groot-tijd.dag-tekst { white-space: normal; font-size: clamp(2rem, 10.5vw, 2.7rem); }
+body.klant .held .groot-tijd { font-size: clamp(2.4rem, 13.4vw, 3.5rem); margin: 0 0 .6rem; }
+body.klant .held .groot-tijd.dag-tekst { font-size: clamp(2rem, 10.5vw, 2.7rem); }
 .held .adres { color: var(--op-held); font-weight: 600; margin: 0; }
 .held .adres .zacht { font-weight: 400; display: block; }
 .held .toelichting { font-size: .98rem; margin: 0; }

@@ -75,7 +75,7 @@ async function ververs() {
     held = [
       h('h1', { class: 'alleen-lezer' }, T(kopSleutel)),
       h('div', { class: 'oogje' }, `${T('verwacht')}${d.afspraak?.datum_tekst ? ` · ${d.afspraak.datum_tekst}` : ''}`),
-      h('div', { class: 'groot-tijd' }, d.verwacht ? T('rond', d.verwacht) : `${d.venster.van} – ${d.venster.tot}`),
+      h('div', { class: 'groot-tijd' }, d.verwacht ? T('rond', d.verwacht) : `${d.venster.van}\u00a0–\u00a0${d.venster.tot}`),
       h('p', { class: 'toelichting' }, d.status === 'onderweg' ? T('volgende') : d.stops_voor_u === 1 ? T('nog_een') : d.stops_voor_u > 1 ? T('nog_meer', d.stops_voor_u) : T('kan_schuiven')),
       route(stap, d.status)];
   } else if (d.afspraak && d.status === 'dag_gekozen') {
