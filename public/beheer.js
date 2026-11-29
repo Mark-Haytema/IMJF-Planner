@@ -1,9 +1,11 @@
 import { api, h, statusLabel, statusTekst, maakKaart, speld, merk, logoVan } from '/gedeeld.js';
+import { maakZoek } from '/beheer/zoek.js';
+import { maakChat } from '/beheer/gesprek.js';
 let huis = null; // huisstijl uit Instellingen (naam, kleur, logo); komt binnen terwijl het scherm al wordt opgebouwd
 const huisKlaar = merk().then(m => { huis = m; });
 
 const app = document.getElementById('app'), balk = document.getElementById('balk');
-const TABS = [['vandaag', 'Vandaag'], ['planning', 'Planning'], ['ritten', 'Ritten'], ['werkorders', 'Werkorders'], ['regios', "Regio's"], ['monteurs', 'Monteurs'], ['werksoorten', 'Werksoorten'], ['rapport', 'Rapportage'], ['berichten', 'Berichten'], ['meldingen', 'Meldingen'], ['gebruikers', 'Gebruikers'], ['instellingen', 'Instellingen'], ['systeem', 'Systeem']];
+const TABS = [['vandaag', 'Vandaag'], ['planning', 'Planning'], ['ritten', 'Ritten'], ['werkorders', 'Werkorders'], ['regios', "Regio's"], ['monteurs', 'Monteurs'], ['werksoorten', 'Werksoorten'], ['rapport', 'Rapportage'], ['gesprekken', 'Gesprekken'], ['berichten', 'Klantberichten'], ['meldingen', 'Meldingen'], ['gebruikers', 'Gebruikers'], ['instellingen', 'Instellingen'], ['systeem', 'Systeem']];
 let ik = null, portaalUrl, ticketUrl = ''; // wie is er ingelogd: { naam, rol }
 let tab = 'vandaag', datum = vandaag(), timer = null, kaart = null, laag = null, melding = null;
 // Het kaartvlak blijft bestaan tussen verversingen; alleen de spelden worden opnieuw getekend.
@@ -26,7 +28,8 @@ const ICOON = {
   monteurs: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/>',
   werksoorten: '<path d="M14.6 6.4a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.1-3.1a5.6 5.6 0 0 1-7.4 7.4l-6.6 6.6a2 2 0 0 1-2.9-2.9l6.6-6.6a5.6 5.6 0 0 1 7.4-7.4z"/>',
   rapport: '<path d="M4 20h16M7 20v-6M12 20V6M17 20v-9"/>',
-  berichten: '<path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.6A7.5 7.5 0 1 1 20 11.5z"/>',
+  gesprekken: '<path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.6A7.5 7.5 0 1 1 20 11.5z"/>',
+  berichten: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 8l7.5 5.5L19.5 8"/>',
   meldingen: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/>',
   gebruikers: '<circle cx="9" cy="8.5" r="3"/><path d="M3 19.5c0-3 2.6-5 6-5s6 2 6 5M16 5.8a3 3 0 0 1 0 5.4M17.5 14.8c2 .6 3.5 2.2 3.5 4.7"/>',
   instellingen: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
@@ -35,6 +38,8 @@ const ICOON = {
   telefoon: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/>',
   uit: '<path d="M10 4H6a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 20h4M15 8l4 4-4 4M19 12H9"/>',
   vorige: '<path d="M14.5 6l-6 6 6 6"/>', volgende: '<path d="M9.5 6l6 6-6 6"/>', omhoog: '<path d="M6 14.5l6-6 6 6"/>', omlaag: '<path d="M6 9.5l6 6 6-6"/>', kruis: '<path d="M7 7l10 10M17 7L7 17"/>',
+  zoek: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', vink: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  verstuur: '<path d="M20.5 3.5L10 14M20.5 3.5l-6.3 17-4.2-6.5-6.5-4.2z"/>',
 };
 function icoon(naam) {
   const el = h('span', { class: 'icoon', 'aria-hidden': 'true' });
@@ -47,20 +52,33 @@ function zeg(tekst, soort = '') { melding = h('div', { class: 'melding ' + soort
 async function doe(fn, klaar) {
   try { const uit = await fn(); if (klaar) zeg(typeof klaar === 'function' ? klaar(uit) : klaar); }
   catch (e) { if (e.status === 401) return toonLogin(); zeg(e.message, 'fout'); }
+  haalTellers(); // een melding afhandelen of vastleggen verandert de teller in het menu
+  // Een werkorder die via "Zoek overal" is geopend terwijl Instellingen nog niet-opgeslagen wijzigingen heeft: het scherm
+  // niet opnieuw opbouwen (dan zouden die wijzigingen weg zijn), alleen de melding tonen.
+  if (tab === 'instellingen' && instVuil) { if (melding) { app.querySelector(':scope > .melding')?.remove(); app.prepend(melding); melding = null; } return; }
   toon();
 }
+
+// Een planner ziet de schermen voor de beheerder niet: niet in het menu en niet in "Zoek overal".
+const mag = id => ik?.rol === 'beheerder' || !['gebruikers', 'instellingen', 'systeem'].includes(id);
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
 
 function tekenBalk() {
   balk.classList.remove('verborgen');
   document.body.classList.remove('uitgelogd');
   const schuif = balk.scrollLeft;
+  // Stond de focus op een knop in het menu, dan staat hij daar na het opnieuw tekenen weer.
+  const metFocus = balk.contains(document.activeElement) ? document.activeElement.dataset : null;
   balk.replaceChildren(merkBlok(),
+    h('button', { class: 'zoekknop', 'data-fk': 'zoek', 'aria-haspopup': 'dialog', 'aria-keyshortcuts': MAC ? 'Meta+K' : 'Control+K', title: 'Zoek een klant, werkorder, rit, monteur of scherm (ook met de toets /)', onclick: () => zoek.open() }, icoon('zoek'), h('span', {}, 'Zoek overal'), h('kbd', { 'aria-hidden': 'true' }, MAC ? '⌘K' : 'Ctrl K')),
     portaalUrl ? h('a', { class: 'knop portaal', href: portaalUrl, target: '_blank', rel: 'noopener', title: 'Werkbonnen beoordelen in het portaal' }, icoon('portaal'), 'Naar het portaal') : null,
-    ...TABS.filter(([id]) => ik?.rol === 'beheerder' || !['gebruikers', 'instellingen', 'systeem'].includes(id)).map(([id, naam]) => h('button', { class: id === tab ? 'actief' : '', 'aria-current': id === tab ? 'page' : null, onclick: () => { tab = id; melding = null; toon(); } }, icoon(id), naam)),
+    ...TABS.filter(([id]) => mag(id)).map(([id, naam]) => h('button', { class: id === tab ? 'actief' : '', 'data-tab': id, 'aria-current': id === tab ? 'page' : null, onclick: () => { tab = id; melding = null; toon(); } }, icoon(id), h('span', {}, naam))),
     h('span', { class: 'balk-rek' }),
     ik ? h('div', { class: 'zacht klein balk-wie' }, ik.naam, ik.rol === 'planner' ? ' (planner)' : '') : null,
     h('a', { class: 'knop', href: '/monteur', target: '_blank' }, icoon('telefoon'), 'Monteur-pagina'),
     h('button', { onclick: async () => { await api('/beheer/uitloggen', { method: 'POST' }); ik = null; toonLogin(); } }, icoon('uit'), 'Uitloggen'));
+  toonTellers();
+  if (metFocus?.tab || metFocus?.fk) balk.querySelector(metFocus.tab ? `[data-tab="${metFocus.tab}"]` : `[data-fk="${metFocus.fk}"]`)?.focus({ preventScroll: true });
   // Op een smal scherm is het menu een strook die opzij schuift: houd de plek vast en zorg dat de actieve keuze in beeld staat.
   balk.scrollLeft = schuif;
   const actief = balk.querySelector('.actief');
@@ -73,17 +91,20 @@ function tekenBalk() {
 async function toon() {
   clearInterval(timer); timer = null;
   try {
-    ik ??= await api('/beheer/ik');
+    if (!ik) { ik = await api('/beheer/ik'); haalTellers(); }
     await huisKlaar;
     if (portaalUrl === undefined) { const o = await api('/beheer/instellingen'); portaalUrl = o.instellingen.portaal_url || ''; ticketUrl = o.instellingen.portaal_ticket_url || ''; }
     tekenBalk();
-    const inhoud = await ({ planning, ritten, werkorders, berichten, vandaag: vandaagScherm, instellingen, rapport, gebruikers, meldingen, systeem, regios: regioScherm, monteurs: async () => [...await stam('monteurs'), ...await stam('voertuigen')], werksoorten: () => stam('werksoorten') })[tab]();
+    const inhoud = await ({ planning, ritten, werkorders, berichten, gesprekken: chat.scherm, vandaag: vandaagScherm, instellingen, rapport, gebruikers, meldingen, systeem, regios: regioScherm, monteurs: async () => [...await stam('monteurs'), ...await stam('voertuigen')], werksoorten: () => stam('werksoorten') })[tab]();
     // Knoppen met een vaste sleutel (data-fk) houden de focus als het scherm opnieuw wordt opgebouwd, zodat je met het toetsenbord kunt doorwerken.
-    const fk = document.activeElement?.dataset?.fk;
+    // Alleen als de focus in het werkvlak stond: wie in het gespreks-paneel of in het menu bezig is, blijft daar.
+    const fk = app.contains(document.activeElement) ? document.activeElement.dataset?.fk : null;
     app.replaceChildren(...[melding, ...inhoud].filter(Boolean));
     // Is de knop zelf nu uitgeschakeld (de onderste regel kan niet verder omlaag), dan gaat de focus naar zijn tegenhanger.
     if (fk) (app.querySelector(`[data-fk="${fk}"]:not(:disabled)`) || app.querySelector(`[data-fk="${fk.replace(/^(op|neer)-/, m => (m === 'op-' ? 'neer-' : 'op-'))}"]:not(:disabled)`))?.focus({ preventScroll: true });
     melding = null;
+    toonTellers(); // ook de knoppen "Bericht aan ..." in het werkvlak krijgen hun teller terug
+    if (naToon) { const fn = naToon; naToon = null; fn(); }
     if (tab === 'planning') { tekenKaart(); legTijdlijn(); licht(); timer = setInterval(() => { if (!document.hidden && !sleep && !document.querySelector('select:focus, input:focus, textarea:focus, dialog[open]')) toon(); }, 30000); }
   } catch (e) {
     if (e.status === 401) return toonLogin();
@@ -93,6 +114,9 @@ async function toon() {
 
 function toonLogin() {
   clearInterval(timer);
+  ik = null;
+  zoek.dicht(); chat.sluitPaneel(false);
+  document.title = 'Inloggen - IMJF planner';
   balk.classList.add('verborgen');
   document.body.classList.add('uitgelogd');
   const ww = h('input', { type: 'password', autocomplete: 'current-password' }), mail = h('input', { type: 'email', autocomplete: 'username', placeholder: 'leeg bij het algemene wachtwoord' });
@@ -173,18 +197,19 @@ async function planning() {
           bewerkbaar ? h('button', { disabled: !r.stops.length, onclick: () => doe(() => api(`/beheer/ritten/${r.id}/optimaliseer`, { method: 'POST' }), u => u.nietToegewezen.length ? `Route berekend, maar ${u.nietToegewezen.length} werkorder(s) passen niet binnen tijdvak of werktijd.` : `Route berekend met ${u.motor}: ${u.reis_min} min rijden, terug om ${naarTijd(u.terug_min)}.`) }, 'Optimaliseer') : null,
           bewerkbaar ? h('button', { class: 'primair', disabled: !r.stops.length || zonderPlek > 0, title: zonderPlek ? 'Optimaliseer eerst' : '', onclick: () => { if (confirm(`Rit vastzetten? ${r.stops.length} klanten krijgen hun tijdvak van een uur per e-mail.`)) doe(() => api(`/beheer/ritten/${r.id}/vastzetten`, { method: 'POST' }), u => (u.gemeld === u.stops ? 'Rit vastgezet; klanten zijn geïnformeerd.' : `Rit vastgezet. ${u.gemeld} van ${u.stops} klanten kregen een nieuw uur; de rest hield het uur dat al gemeld was.`)); } }, 'Zet vast') : null,
           r.status === 'vastgezet' ? h('button', { onclick: () => doe(() => api(`/beheer/ritten/${r.id}/heropen`, { method: 'POST' }), 'Rit heropend.') }, 'Heropen') : null,
-          r.stops.some(s => s.volgorde != null) ? h('a', { class: 'knop', href: `/beheer/afdruk?datum=${d.datum}&rit=${r.id}`, target: '_blank', title: 'Routelijst om af te drukken of als pdf te bewaren' }, 'Afdrukken') : null, klap)),
+          r.stops.some(s => s.volgorde != null) ? h('a', { class: 'knop', href: `/beheer/afdruk?datum=${d.datum}&rit=${r.id}`, target: '_blank', title: 'Routelijst om af te drukken of als pdf te bewaren' }, 'Afdrukken') : null,
+          chatKnop(r, true), klap)),
       h('div', { class: 'ritinhoud', id: `rit-${r.id}` }, !r.stops.length ? h('p', { class: 'zacht' }, bewerkbaar ? 'Nog geen werkorders op deze rit. Sleep er een werkorder uit "Nog in te plannen" naartoe, of gebruik daar de knop van deze rit.' : 'Nog geen werkorders op deze rit.') : h('div', { class: 'tabel-wrap' }, h('table', {},
         h('thead', {}, h('tr', {}, ['#', 'Gepland', ['Klant ziet', h('div', { class: 'gekozen' }, 'Gekozen')], 'Klant', 'Adres', 'Klus', 'Status', ''].map(k => h('th', {}, k)))),
         h('tbody', {}, r.stops.map((s, i) => h('tr', { ...sleepRij(r, s, bewerkbaar), 'data-stop': s.id, onmouseenter: () => zweef(s.id), onmouseleave: () => zweef(null) },
           h('td', {}, s.volgorde != null ? h('button', { class: 'speld rk stopknop', 'data-pin': s.id, 'data-fk': `pin-${s.id}`, 'aria-pressed': String(bord.vast === s.id), 'aria-label': `Stop ${s.volgorde}, ${s.klant_naam}: aanwijzen op de kaart en in het dagverloop`, title: 'Aanwijzen op de kaart en in het dagverloop', onclick: () => pin(s.id) }, s.volgorde) : h('span', { class: 'label let-op' }, 'geen plek')),
-          h('td', {}, r.pauze_start_min != null && s.gepland_aankomst_min > r.pauze_start_min && !(r.stops[i - 1]?.gepland_aankomst_min > r.pauze_start_min) ? h('div', { class: 'zacht klein' }, 'na pauze') : null, s.gepland, s.te_laat ? h('span', { class: 'label fout', style: 'margin-left:.3rem' }, 'te laat') : null, s.verwacht && s.verwacht !== s.gepland ? h('div', { class: 'zacht klein' }, `nu ${s.verwacht}`) : null),
-          h('td', { class: 'vast' }, s.klant_venster, h('div', { class: 'zacht klein gekozen' }, s.tijdvak)),
+          h('td', { 'data-kop': 'Gepland' }, r.pauze_start_min != null && s.gepland_aankomst_min > r.pauze_start_min && !(r.stops[i - 1]?.gepland_aankomst_min > r.pauze_start_min) ? h('div', { class: 'zacht klein' }, 'na pauze') : null, s.gepland, s.te_laat ? h('span', { class: 'label fout', style: 'margin-left:.3rem' }, 'te laat') : null, s.verwacht && s.verwacht !== s.gepland ? h('div', { class: 'zacht klein' }, `nu ${s.verwacht}`) : null),
+          h('td', { class: 'vast', 'data-kop': 'Klant ziet' }, s.klant_venster, h('div', { class: 'zacht klein gekozen' }, s.tijdvak)),
           h('td', {}, h('a', { href: '#', onclick: e => { e.preventDefault(); details(s.id); } }, s.klant_naam), s.spoed ? h('span', { class: 'label let-op', style: 'margin-left:.3rem' }, 'spoed') : null, h('div', { class: 'zacht klein' }, s.extern_ref), s.klant_opmerking ? h('div', { class: 'klein', style: 'max-width:16rem' }, `Klant: ${s.klant_opmerking}`) : null),
           h('td', {}, `${s.straat || ''} ${s.huisnummer || ''}`, h('div', { class: 'zacht klein' }, `${s.postcode || ''} ${s.plaats || ''}`)),
           h('td', {}, s.soort !== 'stop' ? h('span', { class: 'label ' + s.soort }, SOORT[s.soort]) : (s.werksoort || ''), h('div', { class: 'zacht klein' }, `${s.duur_min} min`)),
           h('td', {}, statusLabel(s.status), s.afmeld_reden ? h('div', { class: 'zacht klein' }, s.afmeld_reden) : null, s.monteur_notitie ? h('div', { class: 'zacht klein' }, `Notitie: ${s.monteur_notitie}`) : null, s.fotos ? h('button', { class: 'mini', style: 'margin-top:.3rem', onclick: () => toonFotos(s) }, `${s.fotos} ${s.fotos === 1 ? 'foto' : "foto's"}`) : null),
-          h('td', { style: 'white-space:nowrap' },
+          h('td', { class: 'rit-acties', style: 'white-space:nowrap' },
             bewerkbaar && s.volgorde != null ? [h('button', { class: 'mini rond', 'data-fk': `op-${s.id}`, 'aria-label': `${s.klant_naam} eerder in de rit`, title: 'Eerder in de rit', disabled: i === 0, onclick: () => schuif(i, -1) }, icoon('omhoog')), ' ', h('button', { class: 'mini rond', 'data-fk': `neer-${s.id}`, 'aria-label': `${s.klant_naam} later in de rit`, title: 'Later in de rit', disabled: i === r.stops.length - 1 || r.stops[i + 1].volgorde == null, onclick: () => schuif(i, 1) }, icoon('omlaag')), ' '] : null,
             ['dag_gekozen', 'ingepland'].includes(s.status) && r.status !== 'onderweg' ? h('button', { class: 'mini gevaar rond', title: 'Van de rit halen', 'aria-label': `${s.klant_naam} van de rit halen`, onclick: () => { if (confirm(`${s.klant_naam} van deze rit halen?`)) doe(() => api(`/beheer/werkorders/${s.id}/loskoppelen`, { method: 'POST' })); } }, icoon('kruis')) : null)))))))));
   });
@@ -467,7 +492,7 @@ function tekenKaart() {
       if (s.volgorde != null) lijn.push([s.lat, s.lon]);
     }
     if (lijn.length > 1) L.polyline([...lijn, lijn[0]], { color: kleur, weight: dof ? 3 : 4, opacity: dof ? .22 : .8, interactive: false }).addTo(laag);
-    if (r.positie) L.marker([r.positie.lat, r.positie.lon], { icon: speld('M', 'bus'), title: `${r.monteur_naam} (live)`, zIndexOffset: 1000, opacity: dof ? .4 : 1 }).addTo(laag);
+    if (r.positie) L.marker([r.positie.lat, r.positie.lon], { icon: busSpeld(kleur), title: `${r.monteur_naam} (live)`, alt: `Bus van ${r.monteur_naam}`, zIndexOffset: 1000, opacity: dof ? .4 : 1 }).addTo(laag);
   });
   const sleutel = `${d.datum}|${punten.length}|${bord.focusRit}`;
   if (sleutel !== kaart._imjfSleutel) { kaart._imjfSleutel = sleutel; kaart.fitBounds(L.latLngBounds(punten).pad(0.15), { animate: false, maxZoom: 14 }); }
@@ -563,7 +588,7 @@ async function stam(naam) {
 // ---- Berichten --------------------------------------------------------------------------------
 async function berichten() {
   const lijst = await api('/beheer/berichten');
-  return [h('div', { class: 'kaart' }, h('h2', {}, 'Berichten'), h('p', { class: 'zacht klein' }, 'E-mails aan klanten en statusmeldingen aan het portaal. Zonder SMTP-instelling worden e-mails bewaard maar niet verstuurd.'),
+  return [h('div', { class: 'kaart' }, h('h2', {}, 'Klantberichten'), h('p', { class: 'zacht klein' }, 'E-mails aan klanten en statusmeldingen aan het portaal. Zonder SMTP-instelling worden e-mails bewaard maar niet verstuurd. Berichten van en aan monteurs staan bij ', instNaar('gesprekken'), '.'),
     !lijst.length ? h('p', { class: 'zacht' }, 'Nog geen berichten.') : h('div', { class: 'tabel-wrap' }, h('table', {},
       h('thead', {}, h('tr', {}, ['Wanneer', 'Klant', 'Onderwerp', 'Status'].map(k => h('th', {}, k)))),
       h('tbody', {}, lijst.map(b => h('tr', {},
@@ -592,6 +617,10 @@ async function instellingen() {
   const kantoorMail = h('input', { type: 'email', value: i.kantoor_email || '', placeholder: 'planning@voorbeeld.nl' });
   const pauzeVan = h('input', { type: 'time', value: naarTijd(i.pauze_van) }), pauzeTot = h('input', { type: 'time', value: naarTijd(i.pauze_tot) });
   const autoOpt = h('input', { type: 'checkbox', checked: !!i.auto_optimaliseer }), autoVast = h('input', { type: 'checkbox', checked: !!i.auto_vastzetten });
+  // Review op Google (0.15): het adres en vanaf hoeveel sterren de volgpagina erom vraagt. Een waarde buiten 3-5 die al is opgeslagen blijft kiesbaar.
+  const reviewUrl = h('input', { type: 'url', inputmode: 'url', value: i.review_url || '', placeholder: 'https://g.page/r/.../review' });
+  const reviewNu = Number(i.review_min_sterren) || 4;
+  const reviewSterren = h('select', {}, [...new Set([3, 4, 5, reviewNu])].sort().map(n => h('option', { value: n, selected: n === reviewNu }, `${n} ${n === 1 ? 'ster' : 'sterren'}${n === 4 ? ' (standaard)' : n === 5 ? ' (alleen de hoogste score)' : ''}`)));
   const tvKop = ['Code', 'Tekst voor de klant', 'Van', 'Tot', 'Standaard'];
   const tvRij = t => ({ code: h('input', { value: t?.code || '', placeholder: 'bv. avond', disabled: !!t, 'aria-label': t ? `Code van tijdvak ${t.label}` : 'Code van het nieuwe tijdvak' }), label: h('input', { value: t?.label || '', placeholder: '18:00 - 21:00', 'aria-label': t ? `Tekst voor de klant bij ${t.code}` : 'Tekst voor de klant bij het nieuwe tijdvak' }), van: h('input', { type: 'time', value: t ? naarTijd(t.van) : '', 'aria-label': t ? `${t.code} begint om` : 'Het nieuwe tijdvak begint om' }), tot: h('input', { type: 'time', value: t ? naarTijd(t.tot) : '', 'aria-label': t ? `${t.code} eindigt om` : 'Het nieuwe tijdvak eindigt om' }), standaard: h('input', { type: 'checkbox', checked: t ? t.standaard !== false : true, 'aria-label': t ? `${t.code} is een standaardtijdvak` : 'Het nieuwe tijdvak is een standaardtijdvak' }) });
   const tv = [...i.tijdvakken.map(tvRij), tvRij(null)];
@@ -601,7 +630,7 @@ async function instellingen() {
   const motorTekst = !motor.ingesteld ? 'de ingebouwde rekenmotor (VROOM_URL is niet ingesteld).' : motor.bereikbaar ? `VROOM op ${motor.adres} is bereikbaar.` : `VROOM op ${motor.adres} reageert niet; de ingebouwde rekenmotor neemt het over tot hij terug is.`;
 
   // Precies dezelfde inhoud als altijd: de server en de tests kennen deze vorm.
-  const inhoud = () => ({ naam: naam.value, depot_adres: adres.value, instellingen: { ...Object.fromEntries(Object.entries(g).map(([k, el]) => [k, Number(el.value)])), kantoor_email: kantoorMail.value, pauze_van: naarMin(pauzeVan.value), pauze_tot: naarMin(pauzeTot.value), auto_optimaliseer: autoOpt.checked ? 1 : 0, auto_vastzetten: autoVast.checked ? 1 : 0, merkkleur: kleur.value, logo_url: logo.value.trim(), tijdvakken: tv.filter(t => t.code.value.trim() && t.van.value && t.tot.value).map(t => ({ code: t.code.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_'), label: t.label.value || `${t.van.value} - ${t.tot.value}`, van: naarMin(t.van.value), tot: naarMin(t.tot.value), standaard: t.standaard.checked })), regels: regelsEl.waarde(), akkoord_verplicht: akkoord.checked ? 1 : 0, bedankmail: dank.checked ? 1 : 0, whatsapp_nummer: wa.value, portaal_url: pUrl.value, portaal_ticket_url: pTicket.value, whatsapp_sjablonen: Object.fromEntries(Object.entries(sj).map(([k, el]) => [k, el.value.trim()])) } });
+  const inhoud = () => ({ naam: naam.value, depot_adres: adres.value, instellingen: { ...Object.fromEntries(Object.entries(g).map(([k, el]) => [k, Number(el.value)])), kantoor_email: kantoorMail.value, pauze_van: naarMin(pauzeVan.value), pauze_tot: naarMin(pauzeTot.value), auto_optimaliseer: autoOpt.checked ? 1 : 0, auto_vastzetten: autoVast.checked ? 1 : 0, merkkleur: kleur.value, logo_url: logo.value.trim(), tijdvakken: tv.filter(t => t.code.value.trim() && t.van.value && t.tot.value).map(t => ({ code: t.code.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_'), label: t.label.value || `${t.van.value} - ${t.tot.value}`, van: naarMin(t.van.value), tot: naarMin(t.tot.value), standaard: t.standaard.checked })), regels: regelsEl.waarde(), akkoord_verplicht: akkoord.checked ? 1 : 0, bedankmail: dank.checked ? 1 : 0, review_url: reviewUrl.value.trim(), review_min_sterren: Number(reviewSterren.value), whatsapp_nummer: wa.value, portaal_url: pUrl.value, portaal_ticket_url: pTicket.value, whatsapp_sjablonen: Object.fromEntries(Object.entries(sj).map(([k, el]) => [k, el.value.trim()])) } });
   // Geeft een waarschuwing terug als er wel is opgeslagen maar iets niet lukte; gooit een fout als er niets is opgeslagen.
   const bewaar = async () => {
     const u = await api('/beheer/instellingen', { method: 'PUT', body: inhoud() });
@@ -668,6 +697,9 @@ async function instellingen() {
         K('Afronden bij de klant', null,
           V(null, akkoord, 'Bij een reparatie en bij afleveren vult de monteur samen met de klant de akkoordverklaring in voordat de klus klaar is.', 'Akkoordverklaring verplicht bij afronden'),
           V(null, dank, 'Met de vraag om een beoordeling. De uitkomsten staan bij Rapportage.', 'Bedankmail na afronden')),
+        K('Review op Google', 'Na een goede beoordeling vraagt de volgpagina de klant om ook een review op Google te schrijven.', velden(
+          V('Adres voor Google-reviews', reviewUrl, 'Het https-adres waar de klant een review schrijft; je vindt het in je Google-bedrijfsprofiel onder "Om reviews vragen". Leeg = geen uitnodiging.'),
+          V('Vanaf hoeveel sterren', reviewSterren, 'De uitnodiging verschijnt alleen bij dit aantal sterren of meer. Bij 1 of 2 sterren krijgt kantoor een melding om de klant te bellen.'))),
       ] },
     { id: 'whatsapp', naam: 'WhatsApp', icoon: 'whatsapp',
       intro: ['Het nummer waarop klanten jullie bereiken en welke berichten automatisch via WhatsApp (WATI) gaan. Of de koppeling werkt, test je bij ', instNaar('systeem'), '.'],
@@ -744,11 +776,13 @@ async function details(id) {
       regel('Omschrijving', w.omschrijving), regel('Taal van de klant', w.taal === 'en' ? 'Engels' : ''),
       regel('Opmerking van de klant', w.klant_opmerking), regel('Notitie van de monteur', w.monteur_notitie), regel('Reden niet gelukt', w.afmeld_reden),
       regel('Beoordeling', w.beoordeling ? `${'★'.repeat(w.beoordeling)} ${w.beoordeling_tekst || ''}` : '')),
-    w.akkoord ? h('div', {}, h('h3', {}, 'Akkoordverklaring van de klant'), h('p', { style: 'margin:.2rem 0' }, `${w.akkoord.naam}, ${moment(w.akkoord.op)}. Werk volledig uitgevoerd: ${w.akkoord.uitgevoerd ? 'ja' : 'nee'}. Werkt naar behoren: ${w.akkoord.werkt ? 'ja' : 'nee'}.${w.akkoord.toelichting ? ` Toelichting: ${w.akkoord.toelichting}` : ''}`)) : null,
+    w.akkoord ? akkoordKaart(w.akkoord) : null,
     notitieBlok(w),
     h('h3', {}, 'Geschiedenis'),
     !w.geschiedenis.length ? h('p', { class: 'zacht' }, 'Nog niets vastgelegd.') : h('ol', { class: 'logboek' }, w.geschiedenis.map(g => h('li', {}, h('div', {}, g.tekst), h('div', { class: 'zacht klein' }, `${moment(g.op)}, ${g.door}`)))),
     w.berichten.length ? [h('h3', {}, 'Berichten aan de klant'), h('ul', { class: 'zacht', style: 'padding-left:1.1rem;margin-top:.3rem' }, w.berichten.map(b => h('li', {}, `${moment(b.aangemaakt_op)}: ${b.onderwerp}${b.status === 'verzonden' ? '' : ` (${b.status})`}`)))] : null,
+    // Alleen als de werkorder op een rit staat is er een monteur om te schrijven; het bericht krijgt de werkorder mee.
+    w.rit_id && w.monteur_naam ? h('div', { class: 'details-chat' }, h('button', { onclick: e => berichtOverWerkorder(w, dlg, e.currentTarget) }, icoon('gesprekken'), 'Bericht aan de monteur over deze werkorder'), h('span', { class: 'zacht klein' }, `Opent het gesprek met ${w.monteur_naam}.`)) : null,
     h('div', { class: 'rij', style: 'margin-top:1rem' },
       ['niet_gelukt', 'geannuleerd'].includes(w.status) && w.lat != null ? h('button', { class: 'primair', onclick: () => { dlg.close(); doe(() => api(`/beheer/werkorders/${w.id}/opnieuw`, { method: 'POST', body: {} }), 'Er staat een nieuwe poging klaar; de klant heeft een planlink gekregen.'); } }, 'Opnieuw plannen') : null,
       w.fotos.length ? h('button', { onclick: () => { dlg.close(); toonFotos(w); } }, `${w.fotos.length} ${w.fotos.length === 1 ? 'foto' : "foto's"}`) : null,
@@ -760,6 +794,34 @@ async function details(id) {
   dlg.addEventListener('close', () => dlg.remove());
   document.body.append(dlg);
   dlg.showModal();
+}
+
+/** De akkoordverklaring die de monteur bij afronden samen met de klant invult, met de handtekening als die er is (sinds 0.15). */
+function akkoordKaart(a) {
+  const feit = (ja, tekst) => h('li', { class: ja ? 'ja' : 'nee' }, icoon(ja ? 'vink' : 'kruis'), h('span', {}, `${tekst}: `, h('strong', {}, ja ? 'ja' : 'nee')));
+  // Alleen een PNG als data-adres komt in beeld; in lijsten is handtekening alleen true (dan staat hier niets).
+  const png = typeof a.handtekening === 'string' && a.handtekening.startsWith('data:image/png;base64,') ? a.handtekening : null;
+  return h('section', { class: 'akkoord-kaart', 'aria-label': 'Akkoordverklaring van de klant' },
+    h('div', { class: 'akkoord-feiten' }, h('h3', {}, 'Akkoordverklaring van de klant'),
+      h('ul', {}, feit(a.uitgevoerd, 'Werk volledig uitgevoerd'), feit(a.werkt, 'Werkt naar behoren')),
+      a.toelichting ? h('p', { class: 'akkoord-toelichting' }, h('span', { class: 'zacht klein' }, 'Toelichting'), a.toelichting) : null,
+      h('p', { class: 'zacht klein akkoord-wie' }, `${a.naam ? `Verklaard door ${a.naam}` : 'Verklaard'}${a.op ? `, ${moment(a.op)}` : ''}`)),
+    png ? h('figure', { class: 'handtekening' }, h('img', { src: png, alt: `Handtekening van ${a.naam || 'de klant'}` }), h('figcaption', {}, 'Handtekening')) : h('p', { class: 'zacht klein handtekening-geen' }, 'Zonder handtekening'));
+}
+
+/** Vanuit de werkorder een bericht aan de monteur: zoekt de rit erbij, sluit het venster en opent het gesprek in het paneel. */
+async function berichtOverWerkorder(w, dlg, knop) {
+  knop.disabled = true;
+  try {
+    const rit = (await api(`/beheer/dag/${w.datum}`)).ritten.find(r => r.id === w.rit_id);
+    if (!rit) throw new Error('de rit van deze werkorder is niet gevonden');
+    dlg.close();
+    chat.openPaneel({ monteurId: rit.monteur_id, naam: rit.monteur_naam, over: { id: w.id, klant_naam: w.klant_naam, extern_ref: w.extern_ref } }); // de focus staat na het sluiten weer op de plek van voor het venster
+  } catch (e) {
+    if (e.status === 401) { dlg.close(); return toonLogin(); }
+    knop.disabled = false;
+    knop.parentElement.querySelector('span.zacht').textContent = `Het gesprek kon niet worden geopend: ${e.message}.`;
+  }
 }
 
 // ---- Weekoverzicht en vaste weekindeling ------------------------------------------------------
@@ -993,11 +1055,13 @@ async function vandaagScherm() {
   // Per rit: voortgang, volgende stop en verwachte tijd.
   const ritKaart = (r, ri) => {
     const gedaan = r.stops.filter(s => ['afgerond', 'niet_gelukt'].includes(s.status)).length, volgende = r.stops.find(s => !['afgerond', 'niet_gelukt', 'geannuleerd'].includes(s.status));
-    return h('a', { href: '#', class: 'ritregel', onclick: e => { e.preventDefault(); tab = 'planning'; datum = dag; toon(); } },
+    // De regel zelf is een link naar het planbord; de knop eronder opent het gesprek met de monteur in het paneel rechts.
+    return h('div', { class: 'ritblok' }, h('a', { href: '#', class: 'ritregel', onclick: e => { e.preventDefault(); tab = 'planning'; datum = dag; toon(); } },
       h('span', { class: 'stip', style: `background:${RITKLEUR[ri % RITKLEUR.length]}` }),
       h('div', { style: 'flex:1;min-width:0' }, h('div', { class: 'rij tussen' }, h('strong', {}, r.monteur_naam, r.naam ? h('span', { class: 'zacht', style: 'font-weight:500' }, ` ${r.naam}`) : null), statusLabel(r.status)),
         h('div', { class: 'vulling', role: 'img', 'aria-label': `${gedaan} van ${r.stops.length} stops gedaan` }, h('span', { style: `width:${r.stops.length ? gedaan / r.stops.length * 100 : 0}%;background:${RITKLEUR[ri % RITKLEUR.length]}` })),
-        h('div', { class: 'zacht klein' }, `${gedaan} van ${r.stops.length} gedaan`, volgende ? `, volgende: ${volgende.klant_naam}${volgende.verwacht || volgende.gepland ? ` rond ${volgende.verwacht || volgende.gepland}` : ''}` : r.stops.length ? ', rit klaar' : '')));
+        h('div', { class: 'zacht klein' }, `${gedaan} van ${r.stops.length} gedaan`, volgende ? `, volgende: ${volgende.klant_naam}${volgende.verwacht || volgende.gepland ? ` rond ${volgende.verwacht || volgende.gepland}` : ''}` : r.stops.length ? ', rit klaar' : ''))),
+      chatKnop(r, false));
   };
   // De komende zeven dagen in een oogopslag.
   const dagen = w.dagen.map(x => ({ datum: x, stops: w.monteurs.reduce((n, m) => n + (m.dagen.find(y => y.datum === x)?.rit?.stops || 0), 0), ritten: w.monteurs.filter(m => m.dagen.find(y => y.datum === x)?.rit).length }));
@@ -1020,7 +1084,7 @@ async function vandaagScherm() {
         L.marker([s.lat, s.lon], { icon: L.divIcon({ className: '', html: `<div class="punt ${af ? 'af' : ''} ${s.status}" style="--k:${kleur}">${s.volgorde ?? '?'}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] }), title: `${s.klant_naam}, ${s.verwacht || s.gepland || 'nog geen tijd'} (${statusTekst(s.status)})` }).addTo(dashLaag);
       }
       if (lijn.length > 1) L.polyline([...lijn, lijn[0]], { color: kleur, weight: 4, opacity: .85, lineJoin: 'round' }).addTo(dashLaag);
-      if (r.positie) L.marker([r.positie.lat, r.positie.lon], { icon: L.divIcon({ className: '', html: `<div class="bus" style="--k:${kleur}"></div>`, iconSize: [22, 22], iconAnchor: [11, 11] }), title: `${r.monteur_naam} (live)`, zIndexOffset: 1000 }).addTo(dashLaag);
+      if (r.positie) L.marker([r.positie.lat, r.positie.lon], { icon: busSpeld(kleur), title: `${r.monteur_naam} (live)`, alt: `Bus van ${r.monteur_naam}`, zIndexOffset: 1000 }).addTo(dashLaag);
     });
     if (alle.length > 1) dashKaart.fitBounds(alle, { padding: [40, 40], maxZoom: 14 });
   });
@@ -1095,6 +1159,104 @@ async function regioScherm() {
     h('p', { class: 'zacht klein' }, 'Een adres hoort bij een regio als de postcode in de lijst staat of als het binnen de getekende grens ligt. Een rit rijdt alleen naar adressen in zijn regio\'s.')];
 }
 
+// ================= 0.15: tellers in het menu, zoek overal, gesprekken met monteurs ==============
+// De onderdelen zelf staan in public/beheer/zoek.js en public/beheer/gesprek.js; hier worden ze aan de rest van het scherm geknoopt.
+let tellers = { meldingen: 0, berichten: 0 }, ongelezenPer = new Map(), naToon = null; // naToon: nog één keer uitvoeren zodra het volgende scherm er staat
+const TITEL = { planning: 'Planbord' }; // de naam van het scherm in de titel van het browsertabblad, waar die afwijkt van het menu
+
+/** Zet een teller achter een knop (of haalt hem weg) en het getal in het aria-label, voor wie de teller niet ziet. */
+function zetTeller(knop, n, label) {
+  let bol = knop.querySelector(':scope > .telbol');
+  if (n && !bol) knop.append(bol = h('span', { class: 'telbol', 'aria-hidden': 'true' }));
+  if (bol) { bol.hidden = !n; bol.textContent = n > 99 ? '99+' : String(n); }
+  if (label) knop.setAttribute('aria-label', label); else knop.removeAttribute('aria-label');
+}
+/** Tekent de tellers uit wat er het laatst is opgehaald: in het menu, op de knoppen "Bericht aan ..." en in de titel van het tabblad. */
+function toonTellers() {
+  if (!ik) return;
+  const m = tellers.meldingen || 0, b = tellers.berichten || 0;
+  const knopM = balk.querySelector('[data-tab="meldingen"]'), knopG = balk.querySelector('[data-tab="gesprekken"]');
+  if (knopM) zetTeller(knopM, m, m ? `Meldingen, ${m} niet afgehandeld` : null);
+  if (knopG) zetTeller(knopG, b, b ? `Gesprekken, ${b} ${b === 1 ? 'ongelezen bericht' : 'ongelezen berichten'}` : null);
+  for (const knop of app.querySelectorAll('[data-chat]')) { const n = ongelezenPer.get(Number(knop.dataset.chat)) || 0; zetTeller(knop, n, `Bericht aan ${knop.dataset.naam}${n ? `, ${n} ongelezen` : ''}`); }
+  document.title = `${m + b ? `(${m + b}) ` : ''}${TITEL[tab] || TABS.find(t => t[0] === tab)?.[1] || 'Planbord'} - IMJF planner`;
+}
+// Ophalen: bij het laden, elke 30 seconden (niet als de pagina verborgen is) en direct na een handeling die het getal verandert.
+// Een fout wordt stil genegeerd; de volgende ronde probeert het opnieuw.
+let tellerBezig = false, tellerNogEens = false;
+async function haalTellers() {
+  if (!ik) return;
+  if (tellerBezig) { tellerNogEens = true; return; }
+  tellerBezig = true;
+  try {
+    const t = await api('/beheer/tellers');
+    // Per monteur alleen als er iets ongelezen is of net was: daarmee krijgen de knoppen "Bericht aan ..." hun eigen teller.
+    if (t.berichten || ongelezenPer.size) ongelezenPer = new Map((await api('/beheer/monteurberichten')).gesprekken.filter(g => g.ongelezen).map(g => [g.monteur_id, g.ongelezen]));
+    tellers = t;
+    toonTellers();
+  } catch { /* stil */ } finally {
+    tellerBezig = false;
+    if (tellerNogEens) { tellerNogEens = false; haalTellers(); }
+  }
+}
+setInterval(() => { if (!document.hidden) haalTellers(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) haalTellers(); });
+
+/** Naar een ander scherm via de knop in het menu: zo komt ook de vraag over niet-opgeslagen instellingen langs. */
+function gaNaar(id) { balk.querySelector(`[data-tab="${id}"]`)?.click(); }
+/** Laat even zien waar iets staat dat via "Zoek overal" is geopend. */
+function wijsAan(el, focus) {
+  if (!el) return;
+  el.scrollIntoView({ block: 'center' });
+  el.classList.add('aangewezen'); setTimeout(() => el.classList.remove('aangewezen'), 2600);
+  focus?.focus({ preventScroll: true });
+}
+
+/** De knop die het gesprek met de monteur van een rit opent in het paneel rechts: op het planbord een rond icoon, op Vandaag met tekst. */
+function chatKnop(r, alleenIcoon) {
+  return h('button', { class: alleenIcoon ? 'rond chatknop' : 'mini chatknop', 'data-fk': `chat-${r.id}`, 'data-chat': r.monteur_id, 'data-naam': r.monteur_naam, 'aria-label': `Bericht aan ${r.monteur_naam}`, title: alleenIcoon ? `Bericht aan ${r.monteur_naam}` : null,
+    onclick: e => chat.openPaneel({ monteurId: r.monteur_id, naam: r.monteur_naam, opener: e.currentTarget }) }, icoon('gesprekken'), alleenIcoon ? null : h('span', {}, `Bericht aan ${r.monteur_naam}`));
+}
+/** De live plek van een bus op de kaart: een ronde speld in de kleur van de rit met een busje erin, leesbaar op de lichte en de donkere kaart. */
+const busSpeld = kleur => L.divIcon({ className: '', html: `<div class="busspeld" style="--k:${kleur}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICOON.ritten}</svg></div>`, iconSize: [36, 36], iconAnchor: [18, 18] });
+
+const chat = maakChat({ icoon, details, vandaag, bijGewijzigd: haalTellers, uitgelogd: toonLogin });
+
+// Zoek overal. De namen van de zes tabbladen van Instellingen staan hier nog een keer (zie instellingen()); de woorden erachter helpen bij het vinden.
+const VAAK = ['vandaag', 'planning', 'werkorders', 'gesprekken', 'meldingen', 'ritten'];
+const TREFWOORD = { vandaag: 'dashboard overzicht start', planning: 'planbord dag kaart route', ritten: 'vaste week afwezigheid openzetten', regios: 'postcodes werkgebied', monteurs: 'voertuigen bussen pincode', werksoorten: 'klussen duur boekregels',
+  rapport: 'cijfers beoordelingen csv', gesprekken: 'chat berichten monteurs team', berichten: 'e-mail mail logboek portaal', meldingen: 'team feedback', gebruikers: 'accounts wachtwoord', systeem: 'fouten versie rekenmotor testbericht' };
+const INST_DELEN = [['bedrijf', 'Bedrijf en huisstijl', 'naam depot kleur logo'], ['boeken', 'Tijdvakken en boekregels', 'sluittijd dagen vooruit'], ['ritten', 'Ritten en route', 'pauze reistijd laden optimaliseren vastzetten'],
+  ['klant', 'Klant en berichten', 'herinnering akkoord bedankmail review google sterren vertraging'], ['whatsapp', 'WhatsApp', 'wati sjablonen nummer'], ['portaal', 'Portaal en kantoor', 'koppeling ticket e-mailadres']];
+const zoek = maakZoek({ icoon, vandaag,
+  schermen: () => [...TABS.filter(([id]) => mag(id)).map(([id, naam]) => ({ id, naam, icoon: id, vaak: VAAK.includes(id), extra: TREFWOORD[id] })),
+    ...(mag('instellingen') ? INST_DELEN.map(([deel, sub, extra]) => ({ id: 'instellingen', deel, naam: 'Instellingen', sub, extra, icoon: 'instellingen' })) : [])],
+  open: {
+    werkorder: w => details(w.id),
+    // Een rit: het planbord van die dag, met de rit uitgeklapt en in beeld.
+    rit: r => { datum = r.datum; bord.klap.set(r.id, true); naToon = () => { if (tab === 'planning') wijsAan(app.querySelector(`.ritkaart[data-rit="${r.id}"]`), app.querySelector(`[data-fk="klap-${r.id}"]`)); }; gaNaar('planning'); },
+    dag: d => { datum = d; gaNaar('planning'); },
+    monteur: m => { naToon = () => { const veld_ = tab === 'monteurs' ? [...app.querySelectorAll('input')].find(el => el.getAttribute('aria-label') === `Naam van ${m.naam}`) : null; wijsAan(veld_?.closest('tr'), veld_); }; gaNaar('monteurs'); },
+    // Een tabblad van Instellingen gaat via het adres (#instellingen/<tabblad>); staat dat adres er al, dan is het tabblad alleen nog te kiezen.
+    scherm: s => {
+      if (!s.deel) return gaNaar(s.id);
+      if (location.hash !== `#instellingen/${s.deel}`) location.hash = `#instellingen/${s.deel}`;
+      else if (tab === 'instellingen') instKies?.(s.deel, true);
+      else { instDeel = s.deel; gaNaar('instellingen'); }
+    },
+    uitgelogd: toonLogin,
+  } });
+// Ctrl+K of Cmd+K opent het zoekvenster overal; de toets / alleen als je niet in een invoerveld staat.
+const inInvoer = el => !!el?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
+addEventListener('keydown', e => {
+  if (!ik || e.defaultPrevented || e.isComposing) return;
+  const sneltoets = e.key?.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;
+  const schuin = e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !inInvoer(e.target);
+  if (!sneltoets && !schuin) return;
+  e.preventDefault();
+  zoek.open();
+});
+
 // ================= Instellingen in tabbladen ====================================================
 // Alles tot aan toon() onderaan hoort bij het scherm Instellingen: de bouwstenen voor velden en kaarten, de tabbladen
 // (links een lijst, op een smal scherm pillen), het zoekveld, de balk met Opslaan en de vraag bij weggaan.
@@ -1133,7 +1295,7 @@ function instKaart(kop, uitleg, ...inhoud) {
 /** Een verwijzing naar een ander onderdeel van het menu (Monteurs, Werksoorten, ...). Loopt via de menuknop, dus ook langs de vraag bij weggaan. */
 function instNaar(id) {
   const naam = TABS.find(t => t[0] === id)[1];
-  return h('a', { href: '#', onclick: e => { e.preventDefault(); [...balk.querySelectorAll('button')].find(b => b.textContent === naam)?.click(); } }, naam);
+  return h('a', { href: '#', onclick: e => { e.preventDefault(); gaNaar(id); } }, naam);
 }
 /** Een verwijzing naar een ander tabblad binnen Instellingen. */
 function instNaarDeel(id, tekst) {
@@ -1276,7 +1438,7 @@ function instVraag(knop) {
 // Een klik in het menu terwijl Instellingen open staat: bij niet-opgeslagen wijzigingen eerst vragen, anders het adres opruimen.
 balk.addEventListener('click', e => {
   const knop = e.target.closest('button');
-  if (!knop || tab !== 'instellingen') return;
+  if (!knop || knop.dataset.fk === 'zoek' || tab !== 'instellingen') return; // "Zoek overal" verlaat het scherm niet
   if (instVuil) { e.stopPropagation(); e.preventDefault(); return instVraag(knop); }
   setTimeout(() => { if (tab !== 'instellingen' && instUitAdres()) history.replaceState(null, '', location.pathname + location.search); });
 }, true);
