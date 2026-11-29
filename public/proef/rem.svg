@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Proeffoto: achterrem">
+<rect width="800" height="600" fill="#E9E2D6"/>
+<rect y="470" width="800" height="130" fill="#000" opacity=".12"/>
+<g fill="none" stroke="#1F1F1F" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="400" cy="300" r="210"/><circle cx="400" cy="300" r="186" stroke-width="4"/><path d="M400 300 L586 300" stroke-width="3"/><path d="M400 300 L572 371" stroke-width="3"/><path d="M400 300 L532 432" stroke-width="3"/><path d="M400 300 L471 472" stroke-width="3"/><path d="M400 300 L400 486" stroke-width="3"/><path d="M400 300 L329 472" stroke-width="3"/><path d="M400 300 L268 432" stroke-width="3"/><path d="M400 300 L228 371" stroke-width="3"/><path d="M400 300 L214 300" stroke-width="3"/><path d="M400 300 L228 229" stroke-width="3"/><path d="M400 300 L268 168" stroke-width="3"/><path d="M400 300 L329 128" stroke-width="3"/><path d="M400 300 L400 114" stroke-width="3"/><path d="M400 300 L471 128" stroke-width="3"/><path d="M400 300 L532 168" stroke-width="3"/><path d="M400 300 L572 229" stroke-width="3"/><circle cx="400" cy="300" r="78" fill="#C9C2B4"/><circle cx="400" cy="300" r="22" fill="#1F1F1F"/><path d="M300 150 L250 60 M250 60 L330 40" /><rect x="222" y="120" width="96" height="70" rx="12" fill="#F18C25"/>
+</g>
+<text x="32" y="560" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700" fill="#1F1F1F" opacity=".7">Proeffoto · achterrem</text>
+</svg>

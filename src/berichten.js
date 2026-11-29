@@ -243,7 +243,7 @@ export function waLink(nummer, tekst = '') {
 /** Het bericht dat bij de huidige stand van de werkorder hoort, als WhatsApp-link naar de klant. */
 export async function waLinkVoorStand(wo, datum) {
   const soort = { planbaar: 'planlink', dag_gekozen: 'bevestiging', ingepland: 'tijdvak', onderweg: 'onderweg', afgerond: 'afgerond' }[wo.status];
-  if (!soort || !waNummer(wo.telefoon)) return null;
+  if (!soort || !waNummer(wo.telefoon) || !(await magWhatsapp(wo))) return null;
   const o = await organisatie(wo.organisatie_id);
   try { return waLink(wo.telefoon, tekstVoor(soort, await metSoort(wo), o, { datum })[1]); } catch { return null; }
 }
@@ -265,10 +265,30 @@ export function sjabloonVariabelen(soort, wo, o, extra = {}) {
   };
 }
 
+/**
+ * Mag de planner deze klant voor deze werkorder via WhatsApp benaderen? Het portaal geeft de toestemming van de klant mee
+ * (kolom whatsapp_toestemming, sinds 0.16); zonder die informatie geldt wat altijd gold: ja.
+ * Er wordt op de referentie gekeken en niet alleen op deze rij: wordt een bezoek opnieuw gepland, dan krijgt de oude
+ * werkorder een volgnummer achter de referentie ("4821~1") en komt er een nieuwe rij; ook die mag dan niet.
+ */
+export async function magWhatsapp(wo) {
+  if (wo?.whatsapp_toestemming === false) return false;
+  if (!wo?.extern_ref) return true;
+  const [r] = await q(`SELECT 1 AS nee FROM werkorders WHERE organisatie_id=$1 AND split_part(extern_ref, '~', 1) = $2 AND NOT whatsapp_toestemming LIMIT 1`,
+    [wo.organisatie_id ?? 1, String(wo.extern_ref).split('~')[0]]);
+  return !r;
+}
+
 async function stuurWhatsapp(wo, soort, onderwerp, tekst, o, extra) {
   // Rechtstreeks via WATI, als dat is ingesteld en er voor dit soort bericht een sjabloon is gekozen.
   const sjabloon = o?.instellingen.whatsapp_sjablonen?.[wo.taal === 'en' ? `${soort}_en` : soort] || o?.instellingen.whatsapp_sjablonen?.[soort];
-  if (!process.env.WHATSAPP_WEBHOOK_URL && watiAan() && sjabloon && waNummer(wo.telefoon)) {
+  const viaWati = !process.env.WHATSAPP_WEBHOOK_URL && watiAan() && sjabloon && waNummer(wo.telefoon);
+  // Zou er een bericht uitgaan, maar gaf de klant in het portaal geen toestemming voor WhatsApp? Dan niet; wel terug te zien onder Klantberichten.
+  if ((viaWati || (process.env.WHATSAPP_WEBHOOK_URL && waNummer(wo.telefoon))) && !(await magWhatsapp(wo))) {
+    await q('INSERT INTO berichten (werkorder_id, soort, aan, onderwerp, tekst, status) VALUES ($1,$2,$3,$4,$5,$6)', [wo.id, 'whatsapp', waNummer(wo.telefoon), `${soort}: ${onderwerp}`, tekst, 'niet verzonden (geen toestemming voor WhatsApp)']);
+    return;
+  }
+  if (viaWati) {
     const uit = await stuurWati(waNummer(wo.telefoon), sjabloon, sjabloonVariabelen(soort, wo, o, extra), `planner_${soort}`);
     await q('INSERT INTO berichten (werkorder_id, soort, aan, onderwerp, tekst, status) VALUES ($1,$2,$3,$4,$5,$6)', [wo.id, 'whatsapp', waNummer(wo.telefoon), `${soort}: sjabloon ${sjabloon}`, tekst, uit.status]);
     return;

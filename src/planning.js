@@ -132,9 +132,56 @@ export async function magKiezen(wo) {
   return !!rit && rit.status === 'open' && rit.datum >= regels.eersteDag(nu());
 }
 
-/** Legt de keuze van de klant vast. Boekingen worden na elkaar verwerkt, zodat een plek niet dubbel vergeven wordt. */
-export async function kiesOptie(woId, datum, tijdvakCode) {
-  const wo = await tx(async vraag => {
+/**
+ * Voor kantoor (Nieuw binnen, 0.16): dezelfde momenten als de klant zou zien, ook voor een werkorder die nog niet in de
+ * planner bestaat (zonder id: een denkbeeldige werkorder met alleen adres, soort klus en duur). Per moment komen de
+ * monteur, het aantal stops dat al op die rit staat en de extra rijtijd voor die rit erbij.
+ * Hele dagen, samen hooguit `max` momenten; `vanaf` slaat eerdere dagen over. `meer_vanaf` is de eerstvolgende dag
+ * die niet meer in de lijst paste, of null.
+ */
+export async function optiesVoorKantoor(wo, { vanaf = null, max = 6 } = {}) {
+  wo = { id: 0, organisatie_id: 1, klanttype: 'particulier', vaardigheden: [], ...wo };
+  const alle = (await beschikbareOpties(wo)).filter(x => !vanaf || x.datum >= vanaf);
+  const opties = [];
+  let meerVanaf = null;
+  for (const datum of [...new Set(alle.map(x => x.datum))]) {
+    const dag = alle.filter(x => x.datum === datum);
+    if (opties.length && opties.length + dag.length > max) { meerVanaf = datum; break; }
+    opties.push(...dag.slice(0, max));
+  }
+  if (!opties.length) return { opties, meer_vanaf: null };
+  const o = await organisatie(wo.organisatie_id), inst = o.instellingen;
+  const ids = [...new Set(opties.map(x => x.rit_id))];
+  const ritten = await q('SELECT r.*, m.naam AS monteur_naam FROM ritten r JOIN monteurs m ON m.id = r.monteur_id WHERE r.id = ANY($1)', [ids]);
+  const bezet = await q('SELECT id, rit_id, lat, lon, duur_min, venster_van, venster_tot FROM werkorders WHERE rit_id = ANY($1) AND status = ANY($2) AND id <> $3', [ids, ACTIEF, wo.id]);
+  // Rijtijd van de rit met en zonder dit adres, met dezelfde schatting als de beschikbaarheid. Lukt dat niet, dan null.
+  const rijtijd = async (rit, wos) => {
+    if (!wos.length) return 0;
+    const uit = await losOp({ jobs: wos.map(w => job(w, rit, inst)), M: matrixSnel([depot(o), ...wos], inst), ritten: [alsRit(rit, inst)] });
+    return uit.nietToegewezen.length ? null : uit.routes[0].reis;
+  };
+  for (const x of opties) {
+    const rit = ritten.find(r => r.id === x.rit_id), bestaande = bezet.filter(b => b.rit_id === x.rit_id);
+    const tv = inst.tijdvakken.find(t => t.code === x.tijdvak);
+    x.monteur = rit?.monteur_naam ?? null;
+    x.stops = bestaande.length;
+    x.extra_min = null;
+    if (!rit || !tv) continue;
+    try {
+      const [met, zonder] = await Promise.all([rijtijd(rit, [...bestaande, { lat: wo.lat, lon: wo.lon, duur_min: wo.duur_min, venster_van: tv.van, venster_tot: tv.tot }]), rijtijd(rit, bestaande)]);
+      if (met != null && zonder != null) x.extra_min = Math.max(0, Math.round(met - zonder));
+    } catch { /* de extra rijtijd is een hulpmiddel: zonder blijft het moment gewoon kiesbaar */ }
+  }
+  return { opties, meer_vanaf: meerVanaf };
+}
+
+/**
+ * Boekt een moment voor een werkorder, zonder bericht en zonder regel in het logboek. Boekingen worden na elkaar
+ * verwerkt, zodat een plek niet dubbel vergeven wordt. Wie het moment koos (de klant, of kantoor bij het goedkeuren)
+ * regelt de aanroeper: kiesOptie hieronder voor de klant.
+ */
+export async function boekOptie(woId, datum, tijdvakCode) {
+  return tx(async vraag => {
     await vraag('SELECT pg_advisory_xact_lock(4711)');
     const [w] = await vraag('SELECT * FROM werkorders WHERE id = $1', [woId]);
     if (!w) throw new Fout(404, 'Werkorder niet gevonden');
@@ -150,6 +197,11 @@ export async function kiesOptie(woId, datum, tijdvakCode) {
     );
     return nieuw;
   });
+}
+
+/** Legt de keuze van de klant vast. */
+export async function kiesOptie(woId, datum, tijdvakCode) {
+  const wo = await boekOptie(woId, datum, tijdvakCode);
   await log(wo.id, `Klant koos ${datum}, ${wo.tijdvak_code}`, 'klant');
   await stuurKlantbericht(wo, 'bevestiging', { datum });
   meldPortaal(wo.id);

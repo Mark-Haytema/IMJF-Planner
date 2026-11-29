@@ -5,6 +5,7 @@ import { veilig, Fout, eisBeheer } from '../auth.js';
 import { aandacht } from '../operatie.js';
 import { nu, datumTekst, momentTekst } from '../tijd.js';
 import { gesprek, plaatsBericht, markeerGelezen, schoonBericht, alsId } from '../monteurberichten.js';
+import { aantalNieuw } from '../portaalbron.js';
 
 export const beheer4 = Router();
 beheer4.use(eisBeheer);
@@ -58,7 +59,8 @@ beheer4.get('/tellers', veilig(async (_req, res) => {
   const [t] = await q(
     `SELECT (SELECT count(*)::int FROM meldingen WHERE organisatie_id=$1 AND afgehandeld_op IS NULL) AS meldingen,
             (SELECT count(*)::int FROM monteurberichten WHERE organisatie_id=$1 AND van = 'monteur' AND gelezen_op IS NULL) AS berichten`, [ORG]);
-  res.json({ meldingen: t.meldingen, berichten: t.berichten, aandacht: (await aandacht(ORG)).length });
+  // nieuw (0.16): tickets uit het portaal die op beoordeling wachten; 0 zolang PORTAAL_BRON uit staat.
+  res.json({ meldingen: t.meldingen, berichten: t.berichten, aandacht: (await aandacht(ORG)).length, nieuw: await aantalNieuw() });
 }));
 
 // ---- Zoeken overal -------------------------------------------------------------------------------

@@ -250,3 +250,18 @@ CREATE TABLE IF NOT EXISTS monteurberichten (
   gelezen_op timestamptz
 );
 CREATE INDEX IF NOT EXISTS monteurberichten_monteur ON monteurberichten(monteur_id, id);
+
+-- v0.16: Nieuw binnen (proef). De toestemming voor WhatsApp komt uit het portaal mee; standaard zoals het altijd was
+-- (wel sturen), zodat bestaande werkorders en de bestaande portaal-API niets merken.
+ALTER TABLE werkorders ADD COLUMN IF NOT EXISTS whatsapp_toestemming boolean NOT NULL DEFAULT true;
+-- Het nagebootste portaal (PORTAAL_BRON=nagebootst): tickets die kantoor nog moet beoordelen. `gegevens` heeft de vorm
+-- uit src/portaalbron.js. Gevuld door `npm run proeftickets`; leeg en ongebruikt zolang de proef uit staat.
+CREATE TABLE IF NOT EXISTS proeftickets (
+  id serial PRIMARY KEY,
+  gegevens jsonb NOT NULL,
+  status text NOT NULL DEFAULT 'nieuw',     -- nieuw | goedgekeurd | afwachting | afgewezen
+  besluit jsonb,
+  beslist_op timestamptz,
+  beslist_door text,
+  werkorder_id int
+);
