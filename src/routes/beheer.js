@@ -85,7 +85,7 @@ beheer.put('/instellingen', veilig(async (req, res) => {
       inst.tijdvakken = tv;
     } else if (k === 'merkkleur') {
       const kleur = String(req.body.instellingen.merkkleur).trim();
-      if (!/^#[0-9a-f]{6}$/i.test(kleur)) throw new Fout(400, 'Huiskleur moet een kleurcode zijn zoals #EF8A25');
+      if (!/^#[0-9a-f]{6}$/i.test(kleur)) throw new Fout(400, 'Huiskleur moet een kleurcode zijn zoals #F18C25');
       inst.merkkleur = kleur.toUpperCase();
     } else if (k === 'logo_url') {
       const url = String(req.body.instellingen.logo_url).trim();

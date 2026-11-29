@@ -23,7 +23,7 @@ export function klantVenster(wo, inst) {
 /** Zwart of wit, wat het best leesbaar is op de gegeven achtergrondkleur. */
 export function tekstOp(kleur) {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(kleur.slice(i, i + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? '#1F1F1F' : '#FFFFFF';
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? '#1F1F1F' : '#FFFFFF';
 }
 
 const KNOP_EN = { afgerond: 'Leave a rating', herinnering: 'Schedule appointment', gewijzigd: 'Follow the mechanic', vertraging: 'Follow the mechanic', afgezegd: 'Pick a new moment', planlink: 'Schedule appointment', plek: 'Pick a day', bevestiging: 'View or reschedule', tijdvak: 'Follow the mechanic', onderweg: 'Follow the mechanic' };

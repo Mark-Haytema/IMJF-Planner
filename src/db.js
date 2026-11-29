@@ -67,7 +67,7 @@ export const STANDAARD_INSTELLINGEN = {
   weken_vooruit: 4,       // zo ver vooruit zet de vaste weekindeling ritten open (0 = uit)
   vertraging_min: 15,     // klant krijgt een bericht als de monteur zoveel minuten later komt dan het gemelde uur (0 = nooit)
   bewaar_maanden: 24,     // klantgegevens van afgehandelde werkorders worden daarna gewist (0 = nooit)
-  merkkleur: '#EF8A25',   // huiskleur op de klantpagina's, de monteur-pagina en in e-mails
+  merkkleur: '#F18C25',   // huiskleur op de klantpagina's, de monteur-pagina en in e-mails
   logo_url: '',           // https-adres van het logo; leeg = bedrijfsnaam als tekst
 };
 

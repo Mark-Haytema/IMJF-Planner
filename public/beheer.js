@@ -265,7 +265,7 @@ function tekenKaart() {
       L.marker([s.lat, s.lon], { icon: speld(s.volgorde ?? '?', `r${ri % 3}`), title: `${s.klant_naam} - ${s.gepland || 'nog geen tijd'}` }).addTo(laag);
       if (s.volgorde != null) lijn.push([s.lat, s.lon]);
     }
-    if (lijn.length > 1) L.polyline([...lijn, lijn[0]], { color: [getComputedStyle(document.documentElement).getPropertyValue('--merk').trim() || '#EF8A25', '#1269CF', '#7A3FF2'][ri % 3], weight: 4, opacity: .75 }).addTo(laag);
+    if (lijn.length > 1) L.polyline([...lijn, lijn[0]], { color: [getComputedStyle(document.documentElement).getPropertyValue('--merk').trim() || '#F18C25', '#1269CF', '#7A3FF2'][ri % 3], weight: 4, opacity: .75 }).addTo(laag);
     if (r.positie) L.marker([r.positie.lat, r.positie.lon], { icon: speld('M', 'bus'), title: `${r.monteur_naam} (live)`, zIndexOffset: 1000 }).addTo(laag);
   });
   const sleutel = `${d.datum}|${punten.length}`;
@@ -705,7 +705,7 @@ function waTest() {
 
 
 // ================= Vandaag: het dashboard =======================================================
-const RITKLEUR = ['#EF8A25', '#2F6FDE', '#1E9E6A', '#B4479A', '#7A5AE0', '#0E9AA7'];
+const RITKLEUR = ['#F18C25', '#2F6FDE', '#1E9E6A', '#B4479A', '#7A5AE0', '#0E9AA7'];
 let dashKaart = null, dashLaag = null;
 const dashKaartEl = h('div', { class: 'kaartvlak groot' });
 async function vandaagScherm() {
@@ -776,7 +776,7 @@ async function regioScherm() {
     L.marker([depot.lat, depot.lon], { icon: speld('D', 'depot'), interactive: false }).addTo(regioLaag);
     for (const r of regios) {
       if (!r.grens || teken?.id === r.id) continue;
-      L.polygon(r.grens, { color: r.kleur || '#EF8A25', weight: 2, fillOpacity: .14 }).addTo(regioLaag).bindTooltip(r.naam, { sticky: true }).on('click', () => { if (!teken) begin(r); });
+      L.polygon(r.grens, { color: r.kleur || '#F18C25', weight: 2, fillOpacity: .14 }).addTo(regioLaag).bindTooltip(r.naam, { sticky: true }).on('click', () => { if (!teken) begin(r); });
     }
     if (teken) {
       if (teken.punten.length > 1) L.polygon(teken.punten, { color: teken.kleur, weight: 3, dashArray: '6 6', fillOpacity: .2, interactive: false }).addTo(regioLaag);

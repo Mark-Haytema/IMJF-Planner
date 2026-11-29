@@ -30,7 +30,7 @@ Node.js 20+ (ESM, gewoon JavaScript), Express 4, PostgreSQL (`pg`), nodemailer. 
 | `deploy/` | server, cloud, Cloudflare, back-up en herstel, WhatsApp-sjablonen, portaalkoppeling |
 | `app/` | schil voor een iPhone-app (Capacitor); niet gebouwd of getest |
 
-Vaste keuzes: tijd in Europe/Amsterdam, datums als tekst `JJJJ-MM-DD`, tijden als minuten na middernacht. `zetKlok()` zet in tests een nepklok; `now()` in de database blijft de echte tijd, dus gebruik in logica die getest wordt de klok uit `src/tijd.js` en niet `now()`. Schermen gebruiken de hulpfunctie `h()` uit `public/gedeeld.js`; kaarten zijn Leaflet met OpenStreetMap. Huisstijl: oranje `#EF8A25`, Plus Jakarta Sans.
+Vaste keuzes: tijd in Europe/Amsterdam, datums als tekst `JJJJ-MM-DD`, tijden als minuten na middernacht. `zetKlok()` zet in tests een nepklok; `now()` in de database blijft de echte tijd, dus gebruik in logica die getest wordt de klok uit `src/tijd.js` en niet `now()`. Schermen gebruiken de hulpfunctie `h()` uit `public/gedeeld.js`; kaarten zijn Leaflet met OpenStreetMap. Huisstijl (van ikmaakjefiets.nl, sinds 0.13): oranje `#F18C25` met witte tekst, zwarte `.held`-blokken met koppen in kapitalen (Archivo), pilknoppen, lopende tekst in Plus Jakarta Sans; alles in `public/stijl.css`, de ontwerpen in `docs/ontwerp-0.13/`.
 
 ## Draaien en testen
 
@@ -52,7 +52,7 @@ Lokaal bekijken: `start-lokaal.command` of `docker compose -f docker-compose.lok
 
 ## Waar het project staat
 
-- De code is af tot en met versie 0.12.2; er draait nog niets in productie.
+- De code is af tot en met versie 0.13; er draait nog niets in productie.
 - Hosting: Mark wil Cloudflare gebruiken. De planner kan niet óp Cloudflare draaien (zie `deploy/CLOUDFLARE.md`); voorbereid is Cloudflare Tunnel vóór een gewone server. Nog te kiezen: de server, en welk domein in Cloudflare komt.
 - Portaalkoppeling: uitgewerkt in `deploy/portaal-koppeling/portaal/` als patch op de portaalcode, met een proef per postcodegebied (`PLANNER_PROEF`). Nog niet in de portaal-repository gezet en niet op Replit getest.
 - Daarna: maildienst, WATI-sjablonen laten goedkeuren, proef volgens `PILOT.md` en `LIVEGANG.md`.

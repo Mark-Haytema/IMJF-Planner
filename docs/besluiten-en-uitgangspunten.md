@@ -1,6 +1,6 @@
 # IMJF Routeplanner – besluiten en uitgangspunten
 
-Bijgewerkt: 2026-11-28
+Bijgewerkt: 2026-11-29
 
 Volledig plan: [IMJF Routeplanner – plan en architectuur](https://claude.ai/artifact/UprZVLQqSjxc8p8AryLaJw)
 
@@ -20,6 +20,7 @@ Code: besloten GitHub-repository `Mark-Haytema/IMJF-Planner`, tak `main`.
 - Op korte termijn in gebruik nemen (28-11-2026). WhatsApp Business-dienst is WATI.
 - Grote stappen (28-11-2026, versie 0.11): een mooi en duidelijk dashboard, moderne kaart, opgeruimde instellingen, regio's gemakkelijk aanmaken (grens tekenen op de kaart), en naadloos samenwerken met portal.ikmaakjefiets.nl, waar werkbonnen binnenkomen en de validatie gebeurt.
 - De planner komt in de cloud, met GitHub eraan gekoppeld (28-11-2026, versie 0.12). Mark heeft de repository aangemaakt.
+- Een nieuwe versie in de huisstijl van IkMaakJeFiets, met de schermen eerst ontworpen met de beeldgenerator van ElevenLabs (29-11-2026, versie 0.13).
 - Mark wil Cloudflare gebruiken (29-11-2026) en heeft zijn Cloudflare-account aan Claude gekoppeld. Nog niet gekozen: Cloudflare vóór een server elders, of een ombouw om alles op Cloudflare te draaien.
 
 ## Huidige situatie
@@ -71,7 +72,16 @@ Cloudflare (29-11-2026):
 - De koppeling "Cloudflare Developer Platform" kan Workers bekijken en KV, R2, D1 en Hyperdrive beheren, en de documentatie doorzoeken. DNS, tunnels en Zero Trust zitten er niet in; dat gaat via het dashboard. Cloudflare meldt dat deze koppeling is verouderd.
 - Volgens de documentatie van Cloudflare (29-11-2026) is de schijf van een Container tijdelijk en stopt een Container bij inactiviteit; Containers vragen het betaalde Workers-abonnement (5 dollar per maand). De database van de planner kan daar niet draaien, en Cloudflare heeft zelf geen PostgreSQL.
 
-## Stand: versie 0.12.2 (29-11-2026, op GitHub)
+## Stand: versie 0.13 (29-11-2026, op de tak `claude/laughing-ride-60lgyh`, nog niet op `main`)
+
+- Alle schermen in de huisstijl van ikmaakjefiets.nl. Uitgelezen van de website (29-11-2026): oranje `#F18C25` met witte tekst op knoppen, hover `#E67A1A`, zwarte vlakken (`#141414`-achtig) met koppen in vette kapitalen, pilknoppen, kaarten met ruime ronding, kleine groene opschriften met een stip. De letter van de website is PP Neue Corp (Pangram Pangram, licentie nodig); de planner gebruikt Archivo voor koppen en Plus Jakarta Sans voor tekst.
+- De ontwerpen (ElevenLabs, model gpt-image-2, zestien beelden, ongeveer 0,50 dollar aan tegoed) staan in `docs/ontwerp-0.13/`: dashboard, planbord, klant, monteur. In de opdrachten stonden alleen verzonnen namen en adressen.
+- Het logo van de website staat in `public/logo.svg` en `public/logo-donker.svg` en is de standaard zolang `logo_url` leeg is. In e-mails staat nog steeds alleen een logo als `logo_url` is ingevuld (SVG werkt in veel mailprogramma's niet).
+- Wit op oranje is de keuze van de huisstijl, maar het contrast is laag (ongeveer 2,4 op 1; de richtlijn voor gewone tekst is 4,5 op 1). Daarom is tekst op oranje altijd vet en niet klein. De functie `tekstOp()` (schermen en e-mails) kiest nu wit tot een helderheid van 0,45.
+- Planportaal: kiezen gaat in twee stappen (tijdvak aantikken, dan "Bevestig afspraak" onderaan); het bevestigingsvenster van de browser is weg. Verder is er geen gedrag gewijzigd.
+- Tests: 70 (69 geslaagd, 1 overgeslagen zonder VROOM). De schermen zelf hebben geen automatische tests; ze zijn in een browser (Chromium, 1440 en 390 breed, licht en donker) bekeken.
+
+### Uit 0.12.2 (29-11-2026, op GitHub)
 
 - Cloudflare vóór de planner: `docker-compose.cloudflare.yml` (Cloudflare Tunnel erbij, Caddy uit, geen open poorten), aan te zetten met `COMPOSE_FILE` en `TUNNEL_TOKEN` in `.env`; `deploy/installeer.sh` neemt `TUNNEL_TOKEN` aan; uitleg in `deploy/CLOUDFLARE.md`. Alleen het samenvoegen van de instellingen is gecontroleerd; een echte tunnel is nog niet opgezet.
 - Voor een tunnel moet er een domein in het Cloudflare-account staan: `ikmaakjefiets.nl` verhuizen (nameservers; mail, website en portaal hangen eraan) of een apart domein.
@@ -131,6 +141,7 @@ Cloudflare (29-11-2026):
 
 - Het installatiescript op een echte server; `npm ci` binnen de Docker-build; de uitrolstap van de GitHub-workflow (de tests op GitHub draaien wel).
 - De monteur-pagina op een echte iPhone; de iPhone-app.
+- De schermen van 0.13 in Safari (iPhone en Mac) en Firefox: alleen in Chromium bekeken. De letters komen van Google Fonts; zonder internet valt de kop terug op een systeemletter.
 - Een echte maildienst, een echt domein met certificaat, het echte WATI-account.
 - De portaalkoppeling in het draaiende portaal op Replit.
 - OSRM met de kaart van Nederland.
@@ -149,6 +160,7 @@ Cloudflare (29-11-2026):
 
 ## Open vragen
 
+- Huisstijl: heeft IkMaakJeFiets een licentie voor PP Neue Corp die ook voor de planner geldt? Dan kan de echte letter erin. En: wit op oranje houden (huisstijl) of donkere tekst op oranje (beter leesbaar buiten, op de monteur-pagina)?
 - Cloudflare: ervoor (server elders, kan snel) of alles erop (ombouw)? Bij "ervoor": waar komt de server, en verhuist `ikmaakjefiets.nl` naar Cloudflare of komt er een apart domein?
 - Welke maildienst? Daarna: server inrichten en de vier secrets in GitHub zetten (`deploy/CLOUD.md`, stap 2 en 3).
 - Is de portaalcode in GitHub (1-5-2026) gelijk aan wat op Replit draait? Mag de koppeling als branch of pull request naar de portaal-repository?

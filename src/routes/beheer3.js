@@ -121,7 +121,7 @@ beheer3.post('/systeem/testwhatsapp', eisBeheerder, veilig(async (req, res) => {
 }));
 
 /** De grens van een regio op de kaart (een of meer vlakken) en de kleur. Een lege grens haalt hem weg. */
-const KLEUREN = ['#EF8A25', '#2F6FDE', '#1E9E6A', '#B4479A', '#D0483C', '#7A5AE0', '#0E9AA7', '#8A6D1F'];
+const KLEUREN = ['#F18C25', '#2F6FDE', '#1E9E6A', '#B4479A', '#D0483C', '#7A5AE0', '#0E9AA7', '#8A6D1F'];
 function schoonGrens(grens) {
   if (!Array.isArray(grens)) return null;
   const vlakken = grens.map(v => (Array.isArray(v) ? v.map(p => [Number(p?.[0]), Number(p?.[1])]) : [])).filter(v => v.length >= 3);

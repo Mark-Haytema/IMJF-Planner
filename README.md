@@ -1,4 +1,4 @@
-# IMJF planner (versie 0.12.2)
+# IMJF planner (versie 0.13)
 
 Eigen routeplanner voor IkMaakJeFiets, als vervanging van Bumbal. Eén losse applicatie met vier schermen en VROOM als rekenmotor:
 
@@ -22,6 +22,19 @@ Het bestaande portaal (op Replit) blijft waar het is. Het enige wat daar verande
 3. Op het sluitmoment wordt elke rit automatisch geoptimaliseerd. Kantoor kan op het planbord bijsturen (slepen, verdelen over monteurs) en klikt **Zet vast**. Elke klant krijgt dan een tijdvak van een uur.
 4. De monteur start zijn dienst op `/monteur`, meldt per stop "ik ga erheen", "aangekomen" en "klaar" of "niet gelukt".
 5. De klant ziet op `/volg/...` het tijdvak van een uur, dat meeschuift met de werkelijke voortgang. Zodra de monteur naar hém onderweg is, verschijnt de kaart met de live positie.
+
+## Nieuw in versie 0.13: de huisstijl van IkMaakJeFiets
+
+Alle schermen zijn opnieuw vormgegeven in de stijl van ikmaakjefiets.nl. Er is niets veranderd aan wat de planner doet, op één ding na (zie het planportaal).
+
+- **Ontwerp eerst.** Voor het dashboard, het planbord, de klantschermen en de monteur-pagina zijn schermontwerpen gemaakt met de beeldgenerator van ElevenLabs (model gpt-image-2). De gekozen ontwerpen staan in `docs/ontwerp-0.13/`; de naam "Fietsfix" daarin is door de generator verzonnen, in de planner staat het echte logo.
+- **Huisstijl.** Het oranje van de website (`#F18C25`) met witte, vette tekst op knoppen; zwarte blokken met een grote kop in kapitalen bovenaan elk scherm; ronde pilknoppen; witte kaarten op warm lichtgrijs. Het logo van IkMaakJeFiets staat in de planner (`public/logo.svg`, en `public/logo-donker.svg` voor op zwart) en verschijnt vanzelf zolang er bij Instellingen geen eigen logo-adres is ingevuld.
+- **Letters.** De website gebruikt PP Neue Corp, een letter waar een licentie voor nodig is. De planner gebruikt voor koppen Archivo (smal en vet, vrij te gebruiken) en voor lopende tekst Plus Jakarta Sans. Met de licentie is het één regel in `public/stijl.css` (`--kop-letter`).
+- **Kantoor** (`/beheer`): zwart menu met logo en iconen, dashboard en planbord volgens het ontwerp, inlogscherm in de huisstijl.
+- **Planportaal** (`/plan/...`): de klant tikt een tijdvak aan en bevestigt met een knop onderaan het scherm, in plaats van het meldingsvenster van de browser.
+- **Track & trace** (`/volg/...`): tijdvak en voortgang in één zwart blok, daaronder de kaart en wie er komt.
+- **Monteur-pagina** (`/monteur`): inlogscherm en route in de huisstijl, grotere knoppen met iconen.
+- De standaard huiskleur voor een nieuwe installatie is `#F18C25` (was `#EF8A25`); een bestaande installatie houdt de kleur die bij Instellingen staat.
 
 ## Nieuw in versie 0.12.2: Cloudflare ervoor
 

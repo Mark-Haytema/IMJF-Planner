@@ -57,10 +57,10 @@ export function maakKaart(el, midden, zoom = 12) {
   return kaart;
 }
 
-/** Zwart of wit, wat het best leesbaar is op de gegeven achtergrondkleur. */
+/** Wit of zwart op de gegeven achtergrondkleur; op het oranje van de huisstijl is dat wit. */
 function tekstOp(kleur) {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(kleur.slice(i, i + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? '#1F1F1F' : '#FFFFFF';
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? '#1F1F1F' : '#FFFFFF';
 }
 
 /** Haalt de huisstijl op (naam, kleur, logo) en zet de merkkleur op de pagina. */
@@ -75,7 +75,10 @@ export async function merk() {
   } catch { return { naam: '', kleur: null, logo: null }; }
 }
 
-/** De kop bovenaan klant- en monteurpagina's: logo als dat is ingesteld, anders de bedrijfsnaam. */
-export function merkKop(m) {
-  return m.logo ? h('header', { class: 'kop met-logo' }, h('img', { src: m.logo, alt: m.naam })) : h('header', { class: 'kop' }, m.naam);
+/** Het logo: het adres uit Instellingen, anders het meegeleverde logo van IkMaakJeFiets (donker = voor op een zwart vlak). */
+export const logoVan = (m, donker = false) => m?.logo || (donker ? '/logo-donker.svg' : '/logo.svg');
+
+/** De kop bovenaan klant- en monteurpagina's: het logo. */
+export function merkKop(m, donker = false) {
+  return h('header', { class: 'kop met-logo' + (donker ? ' op-donker' : '') }, h('img', { src: logoVan(m, donker), alt: m?.naam || 'IkMaakJeFiets' }));
 }
