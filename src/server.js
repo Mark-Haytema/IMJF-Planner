@@ -9,6 +9,7 @@ import { monteur } from './routes/monteur.js';
 import { beheer } from './routes/beheer.js';
 import { beheer2 } from './routes/beheer2.js';
 import { beheer3 } from './routes/beheer3.js';
+import { beheer4 } from './routes/beheer4.js';
 import { stuurHerinneringen, dagoverzicht, legFoutVast } from './operatie.js';
 import { motorStatus } from './rekenmotor.js';
 import { werkPlanningBij } from './automaat.js';
@@ -52,6 +53,7 @@ export async function maakApp() {
   app.use('/api/beheer', beheer);       // planbord en beheer (wachtwoord)
   app.use('/api/beheer', beheer2);
   app.use('/api/beheer', beheer3);      // uitval, aandachtslijst, meldingen, systeem      // gebruikers, weekindeling, afwezigheid, details
+  app.use('/api/beheer', beheer4);      // 0.15: berichten met monteurs, tellers voor het menu, zoeken overal
   app.use('/api/monteur', monteur);     // monteur-pagina (pincode)
   app.use('/api', klant);               // planportaal en track & trace (token in de link)
 

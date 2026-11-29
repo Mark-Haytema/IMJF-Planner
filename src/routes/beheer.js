@@ -12,6 +12,7 @@ import { zoekAdres } from '../geocode.js';
 import { planUrl, volgUrl, klantVenster, meldPortaal, stuurKlantbericht } from '../berichten.js';
 import { nu, datumPlus, weekdag, minTekst, feestdag } from '../tijd.js';
 import { motorStatus } from '../rekenmotor.js';
+import { zonderHandtekening } from '../akkoord.js';
 
 export const beheer = Router();
 const ORG = 1;
@@ -91,6 +92,14 @@ beheer.put('/instellingen', veilig(async (req, res) => {
       const url = String(req.body.instellingen.logo_url).trim();
       if (url && !/^https:\/\/[^\s"'<>]+$/i.test(url)) throw new Fout(400, 'Het logo moet een https-adres zijn');
       inst.logo_url = url;
+    } else if (k === 'review_url') {
+      const url = String(req.body.instellingen.review_url ?? '').trim();
+      if (url && !/^https:\/\/[^\s"'<>]+$/i.test(url)) throw new Fout(400, 'Het adres voor reviews moet een https-adres zijn');
+      inst.review_url = url;
+    } else if (k === 'review_min_sterren') {
+      const sterren = Number(req.body.instellingen.review_min_sterren);
+      if (!Number.isInteger(sterren) || sterren < 1 || sterren > 5) throw new Fout(400, 'Kies voor de review-uitnodiging een heel aantal sterren van 1 tot 5');
+      inst.review_min_sterren = sterren;
     } else if (k === 'regels') {
       try { inst.regels = schoonRegels(req.body.instellingen.regels, inst); } catch (e) { throw new Fout(400, e.message); }
     } else if (k === 'portaal_url' || k === 'portaal_ticket_url') {
@@ -220,6 +229,8 @@ function uitgebreid(wo, o) {
   const v = klantVenster(wo, o.instellingen);
   return {
     ...wo, plan_url: planUrl(wo), volg_url: volgUrl(wo),
+    // De handtekening zelf hoort niet in lijsten; die staat alleen bij de details van de werkorder.
+    akkoord: zonderHandtekening(wo.akkoord),
     gepland: minTekst(wo.gepland_aankomst_min), verwacht: minTekst(wo.eta_min),
     klant_venster: v ? `${minTekst(v.van)} - ${minTekst(v.tot)}` : '',
     tijdvak: o.instellingen.tijdvakken.find(t => t.code === wo.tijdvak_code)?.label || (wo.spoed ? 'spoed' : ''),
@@ -266,7 +277,7 @@ beheer.get('/werkorders', veilig(async (req, res) => {
 
 beheer.post('/werkorders', veilig(async (req, res) => {
   const wo = await slaWerkorderOp({ ...req.body, referentie: req.body.referentie || `H-${Date.now().toString(36).toUpperCase()}` }, ORG, req.gebruiker.naam);
-  res.status(201).json({ ...wo, plan_url: planUrl(wo) });
+  res.status(201).json({ ...wo, akkoord: zonderHandtekening(wo.akkoord), plan_url: planUrl(wo) });
 }));
 
 /** Kantoor zet een werkorder handmatig op een rit (mag ook buiten de regels om, bv. spoed). */

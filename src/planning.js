@@ -372,6 +372,8 @@ export async function ruimOp(orgId = 1) {
     `SELECT w.id FROM werkorders w LEFT JOIN ritten r ON r.id = w.rit_id
       WHERE w.organisatie_id=$1 AND w.geanonimiseerd_op IS NULL AND w.status IN ('afgerond','niet_gelukt','geannuleerd')
         AND coalesce(r.datum, w.aangemaakt_op::date) < $2::date`, [orgId, grens]);
+  // Berichten tussen kantoor en monteur kunnen over klanten gaan; ook die blijven niet langer dan de bewaartermijn.
+  await q('DELETE FROM monteurberichten WHERE organisatie_id=$1 AND aangemaakt_op::date < $2::date', [orgId, grens]);
   if (!oud.length) return 0;
   const ids = oud.map(w => w.id);
   await q('DELETE FROM fotos WHERE werkorder_id = ANY($1)', [ids]);
@@ -379,7 +381,8 @@ export async function ruimOp(orgId = 1) {
   await q('DELETE FROM gebeurtenissen WHERE werkorder_id = ANY($1)', [ids]);
   await q(
     `UPDATE werkorders SET klant_naam='(gewist)', email=NULL, telefoon=NULL, straat=NULL, huisnummer=NULL, postcode=left(postcode, 4), lat=NULL, lon=NULL,
-            omschrijving=NULL, monteur_notitie=NULL, beoordeling_tekst=NULL, afmeld_reden=NULL, klant_opmerking=NULL, geanonimiseerd_op=now() WHERE id = ANY($1)`, [ids]);
+            omschrijving=NULL, monteur_notitie=NULL, beoordeling_tekst=NULL, afmeld_reden=NULL, klant_opmerking=NULL, geanonimiseerd_op=now(),
+            akkoord = CASE WHEN akkoord IS NULL THEN NULL ELSE (akkoord - 'handtekening' - 'toelichting') || '{"naam":"(gewist)"}'::jsonb END WHERE id = ANY($1)`, [ids]);
   return ids.length;
 }
 

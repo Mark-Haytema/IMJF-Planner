@@ -236,3 +236,17 @@ CREATE TABLE IF NOT EXISTS voertuigen (
 ALTER TABLE regios ADD COLUMN IF NOT EXISTS grens jsonb;      -- [[[lat, lon], ...], ...]: lijst van vlakken
 ALTER TABLE regios ADD COLUMN IF NOT EXISTS kleur text;
 ALTER TABLE regios ALTER COLUMN postcodes DROP NOT NULL;
+
+-- v0.15: berichten tussen kantoor en monteur, twee kanten op. gelezen_op: gelezen door de ontvanger.
+CREATE TABLE IF NOT EXISTS monteurberichten (
+  id serial PRIMARY KEY,
+  organisatie_id int NOT NULL DEFAULT 1 REFERENCES organisaties(id),
+  monteur_id int NOT NULL REFERENCES monteurs(id) ON DELETE CASCADE,
+  van text NOT NULL CHECK (van IN ('kantoor', 'monteur')),
+  afzender text,
+  tekst text NOT NULL,
+  werkorder_id int REFERENCES werkorders(id) ON DELETE SET NULL,
+  aangemaakt_op timestamptz NOT NULL DEFAULT now(),
+  gelezen_op timestamptz
+);
+CREATE INDEX IF NOT EXISTS monteurberichten_monteur ON monteurberichten(monteur_id, id);

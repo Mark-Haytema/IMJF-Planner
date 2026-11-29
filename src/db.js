@@ -69,6 +69,8 @@ export const STANDAARD_INSTELLINGEN = {
   bewaar_maanden: 24,     // klantgegevens van afgehandelde werkorders worden daarna gewist (0 = nooit)
   merkkleur: '#F18C25',   // huiskleur op de klantpagina's, de monteur-pagina en in e-mails
   logo_url: '',           // https-adres van het logo; leeg = bedrijfsnaam als tekst
+  review_url: '',         // https-adres waar de klant een Google-review kan schrijven; leeg = geen uitnodiging
+  review_min_sterren: 4,  // de uitnodiging verschijnt vanaf zoveel sterren (1-5)
 };
 
 export async function init() {
