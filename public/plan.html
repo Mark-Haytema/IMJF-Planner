@@ -79,7 +79,10 @@ async function laad() {
   let kaart = null;
   if (d.status !== 'adres_onbekend' && d.mag_kiezen) {
     kaart = h('div', { class: 'kaart' }, h('h2', {}, d.afspraak ? T('verzetten') : T('kies')));
-    if (!d.dagen.length) {
+    if (!d.dagen.length && d.status !== 'planbaar') {
+      // Een seintje vragen kan alleen zolang er nog geen afspraak staat (zo werkt de wachtlijst); bij verzetten volstaat uitleg.
+      kaart.append(h('p', { class: 'zacht', style: 'margin:0' }, T('geen_plek_verzet')));
+    } else if (!d.dagen.length) {
       kaart.append(h('p', { class: 'zacht' }, T('geen_plek'), d.op_wachtlijst ? ` ${T('seintje_aan')}` : ''),
         h('button', { class: d.op_wachtlijst ? '' : 'primair', style: 'min-height:2.9rem', onclick: async () => { try { await api(`/plan/${token}/wachtlijst`, { body: { aan: !d.op_wachtlijst } }); } catch (e) { melding = h('div', { class: 'melding fout' }, e.message); } laad(); } }, d.op_wachtlijst ? T('seintje_uit') : T('seintje')));
     } else {
@@ -110,7 +113,12 @@ async function laad() {
           const huidig = d.afspraak && d.afspraak.datum === dag.datum && d.afspraak.tijdvak === tv.code;
           const el = h('button', { class: huidig ? 'gekozen' : '', disabled: !vrij || huidig, 'aria-pressed': vrij && !huidig ? 'false' : null,
             'aria-label': `${dag.tekst}, ${tv.label}${huidig ? `, ${T('uw_keuze')}` : vrij ? '' : `, ${T('vol_kort')}`}`,
-            onclick: () => { if (bezig) return; keuze = keuze && keuze.dag === dag && keuze.tv === tv ? null : { dag, tv }; toon(); } }, streep(tv.label));
+            onclick: () => {
+              if (bezig) return;
+              keuze = keuze && keuze.dag === dag && keuze.tv === tv ? null : { dag, tv }; toon();
+              // Het gekozen tijdvak blijft zichtbaar boven de strook met de bevestigknop.
+              if (keuze) requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+            } }, streep(tv.label));
           if (vrij && !huidig) knoppen.push({ el, dag, tv });
           return el;
         }))))));

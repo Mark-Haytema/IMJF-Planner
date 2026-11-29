@@ -3,9 +3,10 @@
   "appName": "IMJF Route",
   "webDir": "www",
   "appendUserAgent": "IMJFMonteurApp",
+  "backgroundColor": "#141414",
   "server": {
-    "url": "https://plan.ikmaakjefiets.nl/monteur",
-    "allowNavigation": ["plan.ikmaakjefiets.nl"]
+    "allowNavigation": ["*"],
+    "errorPath": "geen-verbinding.html"
   },
   "ios": {
     "contentInset": "automatic"

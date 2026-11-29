@@ -1,0 +1,4 @@
+# Gereedschap om de app in GitHub Actions te bouwen en naar TestFlight te sturen (zie fastlane/Fastfile).
+source "https://rubygems.org"
+
+gem "fastlane", "~> 2.228"

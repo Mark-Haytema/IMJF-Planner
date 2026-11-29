@@ -693,7 +693,284 @@ body.monteur dialog .rij button.primair { min-height: 3.4rem; font-size: 1.1rem;
 
 /* ---- v0.14: per onderdeel een eigen deel ---- */
 /* == 0.14 instellingen == */
+/* Instellingen: bovenaan de kop met het zoekveld, links de tabbladen als lijst, rechts per tabblad een zin uitleg en kaarten
+   per onderwerp. Onder 1200px worden de tabbladen pillen die opzij schuiven. Onderaan plakt de balk met Opslaan. */
+.inst { max-width: 74rem; }
+.inst-kop { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .9rem 1.5rem; margin: .3rem 0 1.4rem; }
+.inst-kop h1 { font-size: clamp(1.9rem, 4.2vw, 3.1rem); line-height: 1; margin: 0 0 .5rem; }
+.inst-stand-kop { display: flex; align-items: center; gap: .45rem; margin: 0; font-size: .88rem; font-weight: 600; color: var(--zacht); }
+.inst-stand-kop::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: var(--goed); flex: none; }
+.inst-stand-kop.vuil { color: var(--let-op); }
+.inst-stand-kop.vuil::before { background: var(--let-op); }
+.inst-zoek { position: relative; flex: 0 1 23rem; min-width: min(100%, 16rem); }
+.inst-zoek > .icoon { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--zacht); pointer-events: none; }
+.inst-zoek input { display: block; width: 100%; height: 2.9rem; border-radius: var(--pil); padding: .5rem 1.1rem .5rem 2.9rem; font-size: 1rem; }
+.inst-zoeklijst { position: absolute; z-index: 6; left: 0; right: 0; top: calc(100% + .4rem); margin: 0; padding: .4rem; list-style: none; background: var(--kaart); border: 1px solid var(--lijn); border-radius: 18px; box-shadow: 0 16px 40px rgba(0, 0, 0, .2); }
+.inst-zoeklijst[hidden] { display: none; }
+.inst-zoeklijst button { width: 100%; justify-content: space-between; gap: 1rem; text-align: left; border-color: transparent; border-radius: 12px; padding: .6rem .8rem; font-weight: 400; }
+.inst-zoeklijst button:hover:not(:disabled), .inst-zoeklijst button:focus-visible { background: var(--verdiept); border-color: transparent; }
+.inst-zoeklijst button strong { font-weight: 700; }
+.inst-zoeklijst button span { flex: none; color: var(--zacht); font-size: .82rem; }
+.inst-zoeklijst .leeg { padding: .7rem .8rem; color: var(--zacht); font-size: .9rem; }
+
+.inst-raster { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem 1.75rem; align-items: start; }
+.inst-tabs { display: flex; gap: .45rem; overflow-x: auto; margin: -.3rem -1rem 0; padding: .3rem 1rem; scrollbar-width: none; }
+.inst-tabs::-webkit-scrollbar { display: none; }
+.inst-tabs button { flex: none; gap: .5rem; padding: .55rem 1rem; font-size: .92rem; white-space: nowrap; }
+.inst-tabs button .icoon svg { width: 1.15rem; height: 1.15rem; }
+.inst-tabs button[aria-selected="true"], .inst-tabs button[aria-selected="true"]:hover { background: var(--inkt); border-color: var(--inkt); color: var(--kaart); font-weight: 700; }
+.inst-inhoud { min-width: 0; }
+@media (min-width: 1200px) {
+  .inst-raster { grid-template-columns: 15.5rem minmax(0, 1fr); }
+  .inst-tabs { flex-direction: column; gap: .2rem; overflow: visible; margin: 0; padding: 0; position: sticky; top: 1.5rem; }
+  .inst-tabs button { justify-content: flex-start; gap: .7rem; text-align: left; white-space: normal; background: none; border-color: transparent; border-radius: 14px; padding: .7rem 1rem; font-size: .95rem; }
+  .inst-tabs button:hover:not([aria-selected="true"]) { background: var(--verdiept); border-color: transparent; }
+}
+
+.inst-paneel > h2 { font-size: 1.45rem; margin: 0 0 .4rem; }
+.inst-intro { max-width: 47rem; margin: 0 0 1.2rem; }
+.inst-kaart { padding: 1.3rem 1.4rem 1.35rem; }
+.inst-kaart:focus-visible { outline: none; }
+.inst-kaart > h3 { font-size: 1.08rem; font-weight: 800; margin: 0 0 .9rem; }
+.inst-kaart > h3:has(+ .inst-uitleg) { margin-bottom: .3rem; }
+.inst-uitleg { max-width: 47rem; margin: 0 0 1rem; font-size: .9rem; color: var(--zacht); }
+.inst-velden { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr)); gap: 1.15rem 1.6rem; align-items: start; }
+.inst-velden + .inst-velden, .inst-stand + .inst-velden { margin-top: 1.15rem; }
+.inst-veld { min-width: 0; border-radius: 6px; }
+.inst-veld > label:not(.vink) { margin: 0 0 .35rem; font-size: .9rem; font-weight: 700; color: var(--inkt); }
+.inst-veld > input, .inst-veld > select { display: block; width: 100%; }
+.inst-veld > input[type=number], .inst-veld > input[type=time] { max-width: 9rem; }
+.inst-veld > input[type=color] { width: 4.5rem; height: 2.75rem; }
+.inst-hulp { max-width: 36rem; margin: .4rem 0 0; font-size: .84rem; line-height: 1.45; color: var(--zacht); }
+.inst-kaart > .inst-hulp { margin-top: .9rem; }
+.inst-vink + .inst-vink { margin-top: 1rem; }
+.inst-vink label.vink { display: flex; align-items: flex-start; gap: .6rem; font-size: .95rem; font-weight: 700; }
+.inst-vink label.vink > input { width: 1.15rem; height: 1.15rem; margin-top: .12rem; flex: none; }
+.inst-vink .inst-hulp { margin: .25rem 0 0 1.75rem; }
+.inst-gevonden { outline: 3px solid var(--merk); outline-offset: 6px; }
+.inst-stand { margin: 0; padding: .7rem .95rem; border-radius: var(--rond-klein); background: var(--goed-zacht); color: var(--goed); font-size: .9rem; }
+.inst-stand.let-op { background: var(--let-op-zacht); color: var(--let-op); }
+/* Tijdvakken: een tabel, op een telefoon per tijdvak een blokje met de koppen boven de velden */
+.inst-tijdvakken td { vertical-align: middle; }
+.inst-tijdvakken input:not([type=checkbox]) { width: 100%; }
+.inst-tijdvakken td:first-child input { width: 8rem; }
+.inst-tijdvakken input[type=time] { min-width: 6.5rem; }
+.inst-tijdvakken input[type=checkbox] { width: 1.15rem; height: 1.15rem; }
+@media (max-width: 700px) {
+  .inst-tijdvakken thead { display: none; }
+  .inst-tijdvakken tr { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem .8rem; padding: .95rem .4rem; border-bottom: 1px solid var(--lijn); }
+  .inst-tijdvakken tr:last-child { border-bottom: 0; }
+  .inst-tijdvakken td { display: block; border: 0; padding: 0; min-width: 0; }
+  .inst-tijdvakken tbody tr:hover td { background: none; }
+  .inst-tijdvakken td::before { content: attr(data-kop); display: block; margin-bottom: .25rem; font-size: .78rem; font-weight: 700; color: var(--zacht); }
+  .inst-tijdvakken td:nth-child(2) { grid-column: 1 / -1; order: 2; }
+  .inst-tijdvakken td:nth-child(3), .inst-tijdvakken td:nth-child(4) { order: 3; }
+  .inst-tijdvakken td:first-child input, .inst-tijdvakken input[type=time] { width: 100%; min-width: 0; }
+  .inst-kaart { padding: 1.1rem 1rem 1.15rem; }
+}
+/* De balk met Opslaan: zwart, plakt onder aan het scherm zolang er iets niet is opgeslagen; groen als bevestiging, rood bij een fout */
+.inst-balk { position: sticky; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem 1.2rem; margin-top: 1rem; padding: .8rem .9rem .8rem 1.3rem; border-radius: 22px; border: 1px solid var(--held-lijn); background: var(--held); color: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .3); }
+.inst-balk[hidden], .inst-balk [hidden] { display: none; }
+.inst-balk p { display: flex; align-items: center; gap: .55rem; flex: 1 1 15rem; margin: 0; font-weight: 700; }
+.inst-balk-knoppen { display: flex; gap: .5rem; flex: 0 0 auto; }
+.inst-balk button { padding: .7rem 1.3rem; }
+.inst-balk button:not(.primair) { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .7); }
+.inst-balk button:not(.primair):hover:not(:disabled) { background: rgba(255, 255, 255, .12); border-color: #fff; }
+.inst-balk :focus-visible { outline-color: #fff; }
+.inst-balk.klaar { background: #17693F; border-color: #17693F; padding: .95rem 1.3rem; }
+.inst-balk.klaar.let-op { background: #7A4800; border-color: #7A4800; }
+.inst-balk.fout { background: #A3261A; border-color: #A3261A; }
+@media (max-width: 700px) {
+  .inst-balk { bottom: calc(.6rem + env(safe-area-inset-bottom)); padding: .85rem .85rem .85rem 1.1rem; }
+  .inst-balk-knoppen { flex: 1 1 100%; }
+  .inst-balk-knoppen button { flex: 1 1 0; }
+}
+body.beheer dialog.inst-vraag { width: min(33rem, calc(100vw - 2rem)); }
+.inst-vraag .rij { margin-top: 1.2rem; }
+.inst-vraag .melding { margin: 1rem 0 0; }
 
 /* == 0.14 planbord en kantoor == */
+/* Ritkleur: --rit en --op-rit staan op de rit (de ritkaart, de rij in het dagverloop, de speld op de kaart, een knop).
+   Dezelfde kleur komt terug in de kaartlijn, de spelden, het dagverloop en de kop van de rit. Zonder rit is het de merkkleur. */
+.speld.rk { background: var(--rit, var(--merk)); color: var(--op-rit, var(--op-merk)); }
+.speld.mini { display: inline-flex; width: 1.4rem; height: 1.4rem; font-size: .72rem; border: 0; box-shadow: none; flex: none; }
+.leaflet-marker-icon .speld { transition: transform .12s; }
+.leaflet-marker-icon .speld.uitgelicht { transform: scale(1.4); box-shadow: 0 0 0 4px color-mix(in srgb, var(--rit, var(--merk)) 40%, transparent), 0 2px 8px rgba(0, 0, 0, .5); }
+
+/* Ritkaart: een streep in de ritkleur langs de linkerkant, en een knop om de stops in of uit te klappen */
+.ritkaart { box-shadow: inset 6px 0 0 var(--rit, var(--merk)); padding-left: 1.6rem; }
+.ritkop > div:first-child { min-width: 0; flex: 1 1 18rem; }
+.ritkop > .rij button.klap { width: 2.3rem; height: 2.3rem; padding: 0; margin-left: auto; }
+.klap .icoon { transition: transform .15s; }
+.klap[aria-expanded="true"] .icoon { transform: rotate(180deg); }
+.ritkaart.dicht .ritinhoud, .ritkaart.dicht .ritkop-knoppen > :not(.klap) { display: none; }
+.ritkaart.dicht .ritkop { margin-bottom: 0; flex-wrap: nowrap; }
+.ritkaart.dicht .ritkop h2 { margin-bottom: .15rem; }
+.ritinhoud > p:last-child { margin-bottom: 0; }
+.bord-hint { margin: 0 0 .6rem; gap: .4rem 1rem; align-items: flex-start; }
+.bord-hint p { margin: 0; flex: 1 1 18rem; }
+.bord-hint .rij { flex-wrap: nowrap; }
+@media (min-width: 1400px) { .planbord .ritkaart { padding-left: 1.45rem; } }
+@media (max-width: 700px) { body.beheer .ritkaart { padding-left: 1.3rem; } .ritkop > .rij.ritkop-knoppen { flex: 1 1 100%; } }
+
+/* Het nummer van een stop in de rittabel is een knop in de ritkleur: aanwijzen op de kaart en in het dagverloop */
+button.speld.stopknop { width: 1.75rem; height: 1.75rem; padding: 0; border: 0; box-shadow: none; font: 800 .8rem/1 var(--letter); }
+button.speld.stopknop[aria-pressed="true"], tr.uitgelicht button.speld.stopknop { box-shadow: 0 0 0 2px var(--kaart), 0 0 0 4px var(--rit, var(--merk)); }
+.ritkaart tr.uitgelicht > td { background: color-mix(in srgb, var(--rit, var(--merk)) 11%, var(--kaart)); }
+
+/* Kaart met eronder per rit een knop in de ritkleur (één rit duidelijk, de rest gedempt) */
+.planbord-kaart { min-width: 0; }
+.bord-legenda { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .75rem; }
+.tijdlijn { --naam: 12.5rem; }
+button.ritchip { padding: .3rem .75rem .3rem .35rem; gap: .45rem; font-size: .86rem; }
+button.ritchip .zacht { font-weight: 700; }
+button.ritchip[aria-pressed="true"] { background: var(--inkt); border-color: var(--inkt); color: var(--kaart); }
+button.ritchip[aria-pressed="true"] .zacht { color: inherit; opacity: .75; }
+@media (min-width: 1400px) {
+  .planbord .planbord-kaart { position: sticky; top: 1rem; }
+  .planbord .planbord-kaart .kaartvlak { position: static; height: min(calc(100vh - 8rem), 460px); }
+}
+
+/* Dagverloop: elke rit in zijn eigen kleur; de status van een stop zit in de vorm (vol, licht, gearceerd, met rand).
+   Blokken die niet naast elkaar passen krijgen een eigen rij (--rij, gezet door legTijdlijn in beheer.js). */
+.tijdlijn .tl-schuif { overflow-x: auto; padding: .3rem 0 .15rem; scrollbar-width: thin; }
+.tijdlijn .tl-rooster { min-width: calc(var(--naam) + var(--uren, 10) * 2.6rem); }
+.tijdlijn .tl-uren { height: 1.3rem; }
+.tijdlijn .tl-naam { display: flex; align-items: center; gap: .45rem; align-self: stretch; position: sticky; left: 0; z-index: 4; background: var(--kaart); }
+.tijdlijn .tl-naam > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.tijdlijn .tl-baan { height: calc(.8rem + var(--rijen, 1) * 2.2rem); }
+.tijdlijn .tl-baan::before { top: 1.5rem; }
+.tijdlijn .tl-werktijd { position: absolute; top: 1.5rem; height: 6px; margin-top: -3px; border-radius: 99px; background: color-mix(in srgb, var(--rit, var(--merk)) 38%, var(--verdiept)); }
+.tijdlijn button.tl-blok { top: calc(.5rem + var(--rij, 0) * 2.2rem); bottom: auto; height: 2rem; padding: 0; border: 0; z-index: 1; cursor: pointer;
+  background: var(--rit, var(--merk)); color: var(--op-rit, var(--op-merk)); font: 800 .82rem/1 var(--letter); }
+.tijdlijn button.tl-blok.klaar { background: color-mix(in srgb, var(--rit, var(--merk)) 24%, var(--kaart)); color: var(--inkt); box-shadow: 0 0 0 2px var(--kaart), inset 0 0 0 2px color-mix(in srgb, var(--rit, var(--merk)) 55%, var(--kaart)); }
+.tijdlijn button.tl-blok.bezig { box-shadow: 0 0 0 2px var(--kaart), 0 0 0 5px var(--live); }
+.tijdlijn button.tl-blok.mislukt { background: repeating-linear-gradient(135deg, var(--fout) 0 5px, color-mix(in srgb, var(--fout) 62%, var(--kaart)) 5px 9px); color: #fff; }
+.tijdlijn button.tl-blok.krap { min-width: 0; font-size: 0; border-radius: 4px; }
+.tijdlijn button.tl-blok.uitgelicht, .tijdlijn button.tl-blok[aria-pressed="true"] { z-index: 3; box-shadow: 0 0 0 2px var(--kaart), 0 0 0 4px var(--inkt); }
+/* De pauze: de algemene regel .pauze (monteur-pagina) gaf dit blok een marge, waardoor het 2,7rem te ver naar rechts stond. */
+.tijdlijn .tl-blok.pauze { margin: 0; padding: 0; top: .5rem; bottom: auto; height: 2rem; border-radius: 9px; color: var(--zacht); font-size: .66rem; font-weight: 700; container-type: inline-size;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--inkt) 20%, var(--kaart)) 0 4px, var(--kaart) 4px 8px); box-shadow: inset 0 0 0 1px var(--lijn); }
+.tijdlijn .tl-blok.pauze span { display: none; background: var(--kaart); padding: .1rem .25rem; border-radius: 4px; }
+@container (min-width: 3.4rem) { .tijdlijn .tl-blok.pauze span { display: inline; } }
+.tijdlijn .tl-venster, .tijdlijn .tl-uur { position: absolute; top: 0; bottom: 0; border-radius: 8px; pointer-events: none; }
+.tijdlijn .tl-venster { background: color-mix(in srgb, var(--rit, var(--merk)) 10%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rit, var(--merk)) 45%, transparent); }
+.tijdlijn .tl-uur { background: color-mix(in srgb, var(--rit, var(--merk)) 26%, transparent); }
+.tijdlijn .tl-nu { z-index: 3; }
+.tijdlijn .tl-uren .tl-nu-tijd { top: -.15rem; z-index: 2; padding: .12rem .5rem; border-radius: 99px; background: var(--inkt); color: var(--kaart); font-weight: 800; }
+.tijdlijn .tl-rij.gedimd .tl-baan, .tijdlijn .tl-rij.gedimd .tl-naam > * { opacity: .3; }
+.tijdlijn .tl-info { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .8rem; min-height: 2.4rem; margin-top: .6rem; padding: .4rem .8rem; border-radius: var(--rond-klein); background: var(--verdiept); font-size: .88rem; }
+.tijdlijn .tl-info.leeg { background: none; padding-left: 0; color: var(--zacht); }
+.tijdlijn .tl-vak { padding: .12rem .55rem; border-radius: 7px; font-weight: 600; background: var(--kaart); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--inkt) 30%, var(--kaart)); }
+.tijdlijn .tl-vak.uur { background: color-mix(in srgb, var(--inkt) 14%, var(--kaart)); box-shadow: none; }
+.tijdlijn .tl-legenda { margin-top: .6rem; gap: .5rem 1rem; }
+.tijdlijn .tl-legenda i { width: 1.1rem; height: .8rem; border-radius: 4px; vertical-align: -1px; margin: 0 .35rem 0 0; padding: 0; }
+.tl-legenda i.gepland { background: var(--zacht); }
+.tl-legenda i.bezig { background: var(--zacht); box-shadow: 0 0 0 1.5px var(--kaart), 0 0 0 3.5px var(--live); margin-left: 3px; }
+.tl-legenda i.klaar { background: color-mix(in srgb, var(--zacht) 24%, var(--kaart)); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--zacht) 55%, var(--kaart)); }
+.tl-legenda i.mislukt { background: repeating-linear-gradient(135deg, var(--fout) 0 3px, color-mix(in srgb, var(--fout) 62%, var(--kaart)) 3px 6px); }
+.tl-legenda i.laat { outline: 2px solid var(--fout); outline-offset: 1px; }
+.tl-legenda i.pauze { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--inkt) 20%, var(--kaart)) 0 3px, var(--kaart) 3px 6px); box-shadow: inset 0 0 0 1px var(--lijn); }
+.tl-legenda i.venster { background: color-mix(in srgb, var(--zacht) 10%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--zacht) 45%, transparent); }
+.tl-legenda i.uur { background: color-mix(in srgb, var(--zacht) 30%, transparent); }
+@media (max-width: 700px) { .tijdlijn { --naam: 6.4rem; } .tijdlijn .tl-rooster { min-width: calc(var(--naam) + var(--uren, 10) * 2.3rem); } .tijdlijn .tl-naam { font-size: .82rem; } }
+
+/* Nog in te plannen: zoeken en filteren, per rit een knop in de ritkleur, en slepen naar een rit */
+.wacht-kop { margin-bottom: .5rem; gap: .6rem 1rem; }
+body.beheer .wacht-kop h2 { margin: 0; }
+.wacht-kop .rij { flex: 1 1 auto; justify-content: flex-end; }
+.wacht-zoek { width: 20rem; border-radius: var(--pil); padding-left: 1.1rem; }
+.wacht-kop select { border-radius: var(--pil); }
+.wachtrij tr[hidden] { display: none; }
+body.beheer td.wacht-acties .rij { flex-wrap: wrap; }
+button.ritknop { padding-left: .3rem; gap: .4rem; }
+button.ritknop:hover:not(:disabled) { border-color: var(--rit, var(--inkt)); box-shadow: inset 0 0 0 1px var(--rit, var(--inkt)); }
+@media (max-width: 700px) { .wacht-zoek { width: 100%; flex: 1 1 12rem; } }
+/* De strook die bovenaan verschijnt zolang je sleept: per rit een vak om op los te laten */
+.sleepbalk { display: none; position: fixed; top: .75rem; left: 50%; transform: translateX(-50%); z-index: 1500; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem;
+  max-width: calc(100vw - 1.5rem); padding: .6rem .75rem; border-radius: 18px; background: var(--held); color: var(--op-held); box-shadow: 0 14px 36px rgba(0, 0, 0, .4); }
+body.sleept .sleepbalk { display: flex; }
+.sleepbalk-tekst { font-size: .82rem; font-weight: 700; padding: 0 .4rem; }
+.sleepvak { display: flex; align-items: center; gap: .45rem; padding: .6rem .95rem .6rem .55rem; border-radius: 12px; border: 2px dashed color-mix(in srgb, var(--op-held) 50%, transparent); font-size: .9rem; font-weight: 700; }
+.sleepvak > * { pointer-events: none; }
+.sleepvak.doel { background: var(--rit, var(--merk)); border: 2px solid var(--rit, var(--merk)); color: var(--op-rit, var(--op-merk)); }
+.sleepvak.doel .speld { background: var(--op-rit, #fff); color: var(--rit, var(--merk)); }
 
 /* == 0.14 monteur en klant == */
+/* --- Monteur-pagina (alleen body.monteur): leesbaar in zonlicht, rust in de lijst, de route op een kaart --- */
+/* Op oranje staat hier bijna zwarte tekst (ruim 8 op 1; wit haalt 2,4 op 1). Bij een eigen merkkleur kiest monteur.html zelf
+   zwart of wit. De andere schermen houden wit op oranje. */
+body.monteur { --op-merk: #141414; }
+/* De kleuren van de statuslabels iets donkerder: groen op lichtgroen haalde 4,4 op 1, blauw 4,5 en rood 4,8; nu alle drie ruim 5,5. */
+@media (prefers-color-scheme: light) { body.monteur { --goed: #156A3F; --live: #0E57AD; --fout: #AD2816; } }
+/* Focus: een donkere rand in plaats van half doorzichtig oranje, dat op wit te weinig opvalt. */
+body.monteur :focus-visible, body.klant :focus-visible { outline: 3px solid var(--inkt); outline-offset: 2px; }
+body.monteur .held :focus-visible, body.klant .held :focus-visible { outline-color: var(--op-held); }
+/* In de app vult de pagina het hele scherm: ruimte houden voor de inkeping boven en de veegbalk onder. */
+body.monteur .smal { padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) calc(3rem + env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left)); }
+body.m-login .smal { padding: max(1.25rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right)) calc(2rem + env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left)); }
+/* Invoervelden nooit kleiner dan 16px, ook in de vensters: anders zoomt de iPhone in bij het aantikken. */
+body.monteur input, body.monteur select, body.monteur textarea { font-size: max(16px, 1rem); }
+/* De begroeting schaalt met het aantal tekens (--tekens, gezet in monteur.html), zodat een lange voornaam op één regel past. */
+.m-held h1 { font-size: clamp(1.5rem, calc((min(100vw, 30rem) - 4rem) / (var(--tekens, 8) * .66)), 3.4rem); text-wrap: wrap; }
+.m-acties { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.m-acties button { flex: 1 1 auto; padding: .5rem .9rem; font-size: .92rem; font-weight: 700; white-space: nowrap; }
+.m-acties button small { font-size: 1em; font-weight: 600; color: var(--held-zacht); }
+/* Compacte stops: één regel die je open tikt. Alleen de stop die aan de beurt is staat voluit. */
+body.monteur .stop.m-compact, body.monteur .stop.m-compact.klaar { padding: 0; }
+body.monteur .stop .m-rij { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .6rem; align-items: start; justify-content: stretch; width: 100%; min-height: 3.6rem; padding: .7rem .85rem .75rem; border: 0; border-radius: 17px; background: none; color: inherit; font: inherit; text-align: left; }
+.m-rij .m-naam strong { font-size: 1.02rem; font-weight: 800; line-height: 1.25; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.m-rij .m-naam strong .label { vertical-align: .1em; }
+.m-rij .m-tijd { display: inline-flex; align-items: center; gap: .3rem; font-size: 1.02rem; font-weight: 800; line-height: 1.25; }
+.m-rij .m-tijd .m-icoon svg { width: 1.2rem; height: 1.2rem; }
+.m-rij[aria-expanded="true"] .m-tijd .m-icoon svg { transform: rotate(180deg); }
+.m-rij .m-adres, .m-rij .m-staat { grid-column: 1 / -1; }
+.m-rij .m-adres { font-size: .95rem; }
+.m-rij .m-staat { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
+body.monteur .stop.klaar .m-naam strong, body.monteur .stop.klaar .m-tijd { color: var(--zacht); }
+.m-meer { padding: 0 .85rem .9rem; }
+.m-meer .knoppen:first-child { margin-top: 0; }
+body.monteur .stop.m-flits { box-shadow: 0 0 0 3px var(--inkt); }
+body.monteur .stop:focus { outline: 0; }
+/* Korte bevestiging onder in beeld, boven de veegbalk van de iPhone */
+.m-toast { position: fixed; left: max(.75rem, env(safe-area-inset-left)); right: max(.75rem, env(safe-area-inset-right)); bottom: calc(.9rem + env(safe-area-inset-bottom)); z-index: 60; display: flex; justify-content: center; pointer-events: none; }
+.m-toast > div { display: flex; align-items: center; gap: .65rem; max-width: 28rem; padding: .8rem 1.15rem .8rem .85rem; border-radius: 18px; background: var(--inkt); color: var(--vlak); font-weight: 700; line-height: 1.3; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.m-toast .m-icoon { width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--oogje); color: #141414; align-items: center; justify-content: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .m-toast > div { animation: m-toast-in .18s ease-out; }
+  @keyframes m-toast-in { from { opacity: 0; transform: translateY(.6rem); } }
+  .m-rij .m-tijd .m-icoon svg { transition: transform .15s; }
+  body.monteur .stop { transition: box-shadow .3s; }
+}
+/* De route op de kaart: een schermvullend venster met een eigen knop Sluiten (in de app is er geen terugknop). */
+body.monteur dialog.m-kaart { inset: 0; width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; background: var(--vlak); padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left)); }
+body.monteur dialog.m-kaart[open] { display: flex; flex-direction: column; gap: .6rem; }
+.m-kaartkop { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+body.monteur dialog.m-kaart h2 { margin: 0; font-size: 1.9rem; }
+.m-kaartkop button { font-weight: 700; padding: .5rem 1.2rem; }
+dialog.m-kaart .kaartvlak { flex: 1 1 auto; height: auto; min-height: 12rem; margin: 0; }
+.m-kaartuitleg { margin: 0; font-size: .9rem; line-height: 1.4; color: var(--zacht); }
+.m-legenda { display: flex; flex-wrap: wrap; gap: .3rem .9rem; font-size: .82rem; font-weight: 600; }
+.m-legenda span { display: inline-flex; align-items: center; gap: .35rem; }
+/* Spelden: gevuld is nog te doen (oranje is aan de beurt), een open rondje is gedaan of niet gelukt, blauw ben je zelf. */
+body.monteur .speld { width: 34px; height: 34px; margin: -4px 0 0 -4px; font-size: 14px; }
+body.monteur .speld svg { width: 18px; height: 18px; }
+body.monteur .speld.m-open { background: #141414; color: #fff; }
+body.monteur .speld.m-nu { box-shadow: 0 0 0 5px color-mix(in srgb, var(--merk) 38%, transparent), 0 1px 4px rgba(0, 0, 0, .4); }
+body.monteur .speld.m-gedaan { background: #fff; color: #17693F; border-color: #1B7F4E; }
+body.monteur .speld.m-mislukt { background: #fff; color: #B32A18; border-color: #C2321F; text-decoration: line-through; }
+body.monteur .speld.depot { border-radius: 10px; }
+body.monteur .speld.bus { border-radius: 50%; border: 3px solid #fff; background: var(--live); color: #fff; }
+body.monteur .m-legenda .speld { width: 14px; height: 14px; margin: 0; border-width: 2px; box-shadow: none; flex: none; }
+body.monteur .m-legenda .speld.m-nu, body.monteur .m-legenda .speld.bus { border-color: transparent; }
+body.monteur .m-legenda .speld.m-open { border-color: var(--inkt); }
+@media (max-width: 340px) { body.monteur .stop .knoppen button:not(.primair):not(.breed) { padding-left: .3rem; padding-right: .3rem; white-space: nowrap; } }
+
+/* --- Klantschermen (body.klant) --- */
+body.klant input, body.klant select, body.klant textarea { font-size: max(16px, 1rem); }
+/* De bevestigknop plakt onder aan het scherm op een strook in de kleur van de kaart, met een verloop erboven:
+   de rij eronder schuift er zichtbaar onderdoor in plaats van dat de knop er los overheen zweeft. */
+.bevestig:not(:empty) { bottom: 0; margin: 0 -1.15rem -1.2rem; padding: 1.7rem 1.15rem calc(.95rem + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, transparent, var(--kaart) 1.5rem); border-radius: 0 0 18px 18px; pointer-events: none; }
+.bevestig button { pointer-events: auto; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); }
+/* Een aangetikt tijdvak schuift zo nodig boven de strook met de knop uit. */
+body.klant .vakken button { scroll-margin: 1rem 0 7.5rem; }

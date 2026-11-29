@@ -78,9 +78,12 @@ async function toon() {
     if (portaalUrl === undefined) { const o = await api('/beheer/instellingen'); portaalUrl = o.instellingen.portaal_url || ''; ticketUrl = o.instellingen.portaal_ticket_url || ''; }
     tekenBalk();
     const inhoud = await ({ planning, ritten, werkorders, berichten, vandaag: vandaagScherm, instellingen, rapport, gebruikers, meldingen, systeem, regios: regioScherm, monteurs: async () => [...await stam('monteurs'), ...await stam('voertuigen')], werksoorten: () => stam('werksoorten') })[tab]();
+    // Knoppen met een vaste sleutel (data-fk) houden de focus als het scherm opnieuw wordt opgebouwd, zodat je met het toetsenbord kunt doorwerken.
+    const fk = document.activeElement?.dataset?.fk;
     app.replaceChildren(...[melding, ...inhoud].filter(Boolean));
+    if (fk) app.querySelector(`[data-fk="${fk}"]:not(:disabled)`)?.focus({ preventScroll: true });
     melding = null;
-    if (tab === 'planning') { tekenKaart(); timer = setInterval(() => { if (!document.hidden && !sleep && !document.querySelector('select:focus, input:focus, dialog[open]')) toon(); }, 30000); }
+    if (tab === 'planning') { tekenKaart(); legTijdlijn(); licht(); timer = setInterval(() => { if (!document.hidden && !sleep && !document.querySelector('select:focus, input:focus, textarea:focus, dialog[open]')) toon(); }, 30000); }
   } catch (e) {
     if (e.status === 401) return toonLogin();
     app.replaceChildren(h('div', { class: 'melding fout' }, e.message));
@@ -104,9 +107,24 @@ function toonLogin() {
 
 // ---- Planning (planbord) ----------------------------------------------------------------------
 let dagData = null;
+// Wat de planner op het planbord heeft gekozen; blijft staan als het scherm zichzelf ververst.
+// klap: rit-id -> open of dicht, zoek en soort: filter van de wachtrij, tijdvak: laatst gekozen tijdvak bij "zet op rit",
+// vast: de aangewezen stop (blijft opgelicht), zweef: de stop onder de muis, focusRit: alleen deze rit duidelijk op de kaart.
+const bord = { klap: new Map(), zoek: '', soort: '', tijdvak: '', vast: null, zweef: null, focusRit: null };
+// Elke rit heeft op het hele planbord één kleur (dezelfde reeks als op Vandaag): kaartlijn, spelden, dagverloop en de kop van de rit.
+const merkKleur = () => getComputedStyle(document.documentElement).getPropertyValue('--merk').trim() || '#F18C25';
+const ritKleur = ri => (ri % RITKLEUR.length ? RITKLEUR[ri % RITKLEUR.length] : merkKleur());
+const kleurStijl = ri => (ri % RITKLEUR.length ? `--rit:${RITKLEUR[ri % RITKLEUR.length]};--op-rit:#fff` : '--rit:var(--merk);--op-rit:var(--op-merk)');
+const ritNr = (ri, extra = '') => h('span', { class: `speld rk ${extra}`, 'aria-hidden': 'true' }, ri + 1);
+
 async function planning() {
   const [d, stand, punten, monteurs] = await Promise.all([api(`/beheer/dag/${datum}`), api('/beheer/inrichting'), api('/beheer/aandacht'), api('/beheer/monteurs')]);
   dagData = d;
+  bord.zweef = null;
+  const alleStops = d.ritten.flatMap(r => r.stops);
+  if (bord.vast != null && !alleStops.some(s => s.id === bord.vast)) bord.vast = null;
+  if (bord.focusRit != null && !d.ritten.some(r => r.id === bord.focusRit)) bord.focusRit = null;
+  const isOpen = r => bord.klap.get(r.id) ?? d.ritten.length <= 3; // bij veel ritten beginnen ze ingeklapt
   const bewerkbaar2 = d.ritten.filter(r => ['open', 'gesloten'].includes(r.status)).length > 1;
   const kop = h('div', { class: 'dagkop' },
     h('h1', { class: 'hoofd' }, dagNaam(datum)),
@@ -124,8 +142,13 @@ async function planning() {
     tegel('Loopt uit', alle.filter(s => s.loopt_uit).length, 'later dan aan de klant gemeld', alle.some(s => s.loopt_uit)),
     tegel('Nog in te plannen', d.wachtrij.length, 'zonder dag')) : null;
   // Kaart links, de ritten rechts ernaast (op een smal scherm onder elkaar).
-  const rechts = h('div', { class: 'planbord-ritten' }, d.ritten.some(r => ['open', 'gesloten'].includes(r.status) && r.stops.length) ? h('p', { class: 'zacht klein' }, 'Sleep een regel om de volgorde te wijzigen of een werkorder naar een andere monteur te zetten.') : null);
-  const delen = [kop, tegels, tijdlijn(d), h('div', { class: 'planbord' }, kaartEl, rechts)];
+  const klapAlles = open => { d.ritten.forEach(r => bord.klap.set(r.id, open)); document.querySelectorAll('.ritkaart').forEach(el => zetKlap(el, open)); };
+  const rechts = h('div', { class: 'planbord-ritten' }, d.ritten.length ? h('div', { class: 'rij tussen bord-hint' },
+    h('p', { class: 'zacht klein' }, d.ritten.some(r => ['open', 'gesloten'].includes(r.status)) ? 'Sleep een regel om de volgorde te wijzigen of een werkorder naar een andere monteur te zetten. Wijs een stop aan om hem op de kaart en in het dagverloop te zien.' : 'Wijs een stop aan om hem op de kaart en in het dagverloop te zien.'),
+    d.ritten.length > 1 ? h('div', { class: 'rij' }, h('button', { class: 'mini', onclick: () => klapAlles(false) }, 'Alles inklappen'), h('button', { class: 'mini', onclick: () => klapAlles(true) }, 'Alles uitklappen')) : null) : null);
+  // Onder de kaart: per rit een knop in de kleur van de rit. Aantikken laat alleen die rit duidelijk zien op de kaart en in het dagverloop.
+  const legenda = d.ritten.length ? h('div', { class: 'bord-legenda', role: 'group', 'aria-label': 'Ritten op de kaart' }, d.ritten.map((r, ri) => h('button', { class: 'ritchip', style: kleurStijl(ri), 'data-ritchip': r.id, 'aria-pressed': String(bord.focusRit === r.id), title: `Alleen de rit van ${r.monteur_naam} duidelijk tonen (nog een keer: alle ritten)`, onclick: () => { bord.focusRit = bord.focusRit === r.id ? null : r.id; toonFocus(); } }, ritNr(ri, 'mini'), r.monteur_naam, h('span', { class: 'zacht' }, `${r.stops.length}`, h('span', { class: 'alleen-lezer' }, ' stops'))))) : null;
+  const delen = [kop, tegels, tijdlijn(d), h('div', { class: 'planbord' }, h('div', { class: 'planbord-kaart' }, kaartEl, legenda), rechts)];
 
   if (!d.ritten.length) rechts.append(h('div', { class: 'kaart zacht' }, 'Er staan op deze dag geen ritten open. Zet een rit open via het tabblad Ritten.'));
   d.ritten.forEach((r, ri) => {
@@ -134,22 +157,26 @@ async function planning() {
     const werk = r.stops.reduce((t, s) => t + s.duur_min, 0);
     const ids = r.stops.map(s => s.id);
     const schuif = (i, stap) => { const n = [...ids]; [n[i], n[i + stap]] = [n[i + stap], n[i]]; doe(() => api(`/beheer/ritten/${r.id}/volgorde`, { body: { ids: n } }).then(u => { if (!u.haalbaar) throw new Error('Volgorde opgeslagen, maar niet elk tijdvak of de eindtijd wordt gehaald.'); })); };
-    rechts.append(h('div', { class: 'kaart ritkaart', ...sleepDoel(r, bewerkbaar, null) },
+    const open = isOpen(r);
+    const gepland = r.stops.filter(s => s.gepland_aankomst_min != null);
+    const klap = h('button', { class: 'rond klap', 'data-fk': `klap-${r.id}`, 'aria-expanded': String(open), 'aria-controls': `rit-${r.id}`, 'aria-label': `Stops van ${r.monteur_naam} tonen of verbergen`, title: 'Stops tonen of verbergen', onclick: e => { const el = e.currentTarget.closest('.ritkaart'); const nu = el.classList.contains('dicht'); bord.klap.set(r.id, nu); zetKlap(el, nu); } }, icoon('omlaag'));
+    rechts.append(h('section', { class: 'kaart ritkaart' + (open ? '' : ' dicht') + (bord.focusRit != null && bord.focusRit !== r.id ? ' gedimd' : ''), style: kleurStijl(ri), 'data-rit': r.id, 'aria-label': `Rit ${ri + 1}, ${r.monteur_naam}`, ...sleepDoel(r, bewerkbaar, null) },
       h('div', { class: 'rij tussen ritkop' },
-        h('div', {}, h('h2', {}, h('span', { class: `speld r${ri % 3}` }, ri + 1), r.monteur_naam, r.naam ? h('span', { class: 'zacht', style: 'font-weight:500' }, ` ${r.naam}`) : null), statusLabel(r.status), ' ',
+        h('div', {}, h('h2', {}, ritNr(ri), r.monteur_naam, r.naam ? h('span', { class: 'zacht', style: 'font-weight:500' }, ` ${r.naam}`) : null), statusLabel(r.status), ' ',
           r.werk !== 'alles' ? h('span', { class: 'label' }, WERK[r.werk]) : null, ' ',
           r.status === 'open' ? h('span', { class: 'label ' + (r.boekbaar ? 'goed' : '') }, r.boekbaar ? 'Kiesbaar voor klanten' : 'Gesloten voor klanten') : null,
-          h('div', { class: 'zacht klein' }, `${r.regio_naam || 'Alle regio\'s'}${r.voertuig_naam ? `, ${r.voertuig_naam}` : ''}, ${r.start} tot ${r.eind}, ${r.stops.length} stops, ${werk} min werk`, r.pauze ? `, pauze ${r.pauze}` : r.pauze_min ? `, pauze ${r.pauze_min} min` : ', geen pauze', r.alleen_zakelijk ? ', alleen zakelijk' : '')),
-        h('div', { class: 'rij' },
+          h('div', { class: 'zacht klein' }, `${r.regio_naam || 'Alle regio\'s'}${r.voertuig_naam ? `, ${r.voertuig_naam}` : ''}, ${r.start} tot ${r.eind}, ${r.stops.length} ${r.stops.length === 1 ? 'stop' : 'stops'}, ${werk} min werk`, r.pauze ? `, pauze ${r.pauze}` : r.pauze_min ? `, pauze ${r.pauze_min} min` : ', geen pauze', r.alleen_zakelijk ? ', alleen zakelijk' : '',
+            gepland.length ? h('span', { class: 'rit-span' }, `. Eerste stop ${naarTijd(Math.min(...gepland.map(s => s.gepland_aankomst_min)))}, laatste klaar ${naarTijd(Math.max(...gepland.map(s => s.gepland_aankomst_min + s.duur_min)))}` + (zonderPlek ? `, ${zonderPlek} zonder plek` : '') + '.') : null)),
+        h('div', { class: 'rij ritkop-knoppen' },
           ['open', 'gesloten', 'vastgezet'].includes(r.status) && datum >= vandaag() ? h('button', { title: 'Rit overdragen aan een collega, of de stops verdelen als de monteur uitvalt', onclick: () => andereMonteur(r, d, monteurs) }, 'Andere monteur') : null,
           bewerkbaar ? h('button', { disabled: !r.stops.length, onclick: () => doe(() => api(`/beheer/ritten/${r.id}/optimaliseer`, { method: 'POST' }), u => u.nietToegewezen.length ? `Route berekend, maar ${u.nietToegewezen.length} werkorder(s) passen niet binnen tijdvak of werktijd.` : `Route berekend met ${u.motor}: ${u.reis_min} min rijden, terug om ${naarTijd(u.terug_min)}.`) }, 'Optimaliseer') : null,
           bewerkbaar ? h('button', { class: 'primair', disabled: !r.stops.length || zonderPlek > 0, title: zonderPlek ? 'Optimaliseer eerst' : '', onclick: () => { if (confirm(`Rit vastzetten? ${r.stops.length} klanten krijgen hun tijdvak van een uur per e-mail.`)) doe(() => api(`/beheer/ritten/${r.id}/vastzetten`, { method: 'POST' }), u => (u.gemeld === u.stops ? 'Rit vastgezet; klanten zijn geïnformeerd.' : `Rit vastgezet. ${u.gemeld} van ${u.stops} klanten kregen een nieuw uur; de rest hield het uur dat al gemeld was.`)); } }, 'Zet vast') : null,
           r.status === 'vastgezet' ? h('button', { onclick: () => doe(() => api(`/beheer/ritten/${r.id}/heropen`, { method: 'POST' }), 'Rit heropend.') }, 'Heropen') : null,
-          r.stops.some(s => s.volgorde != null) ? h('a', { class: 'knop', href: `/beheer/afdruk?datum=${d.datum}&rit=${r.id}`, target: '_blank', title: 'Routelijst om af te drukken of als pdf te bewaren' }, 'Afdrukken') : null)),
-      !r.stops.length ? h('p', { class: 'zacht' }, 'Nog geen werkorders op deze rit.') : h('div', { class: 'tabel-wrap' }, h('table', {},
+          r.stops.some(s => s.volgorde != null) ? h('a', { class: 'knop', href: `/beheer/afdruk?datum=${d.datum}&rit=${r.id}`, target: '_blank', title: 'Routelijst om af te drukken of als pdf te bewaren' }, 'Afdrukken') : null, klap)),
+      h('div', { class: 'ritinhoud', id: `rit-${r.id}` }, !r.stops.length ? h('p', { class: 'zacht' }, bewerkbaar ? 'Nog geen werkorders op deze rit. Sleep er een werkorder uit "Nog in te plannen" naartoe, of gebruik daar de knop van deze rit.' : 'Nog geen werkorders op deze rit.') : h('div', { class: 'tabel-wrap' }, h('table', {},
         h('thead', {}, h('tr', {}, ['#', 'Gepland', ['Klant ziet', h('div', { class: 'gekozen' }, 'Gekozen')], 'Klant', 'Adres', 'Klus', 'Status', ''].map(k => h('th', {}, k)))),
-        h('tbody', {}, r.stops.map((s, i) => h('tr', sleepRij(r, s, bewerkbaar),
-          h('td', {}, s.volgorde ?? h('span', { class: 'label let-op' }, 'geen plek')),
+        h('tbody', {}, r.stops.map((s, i) => h('tr', { ...sleepRij(r, s, bewerkbaar), 'data-stop': s.id, onmouseenter: () => zweef(s.id), onmouseleave: () => zweef(null) },
+          h('td', {}, s.volgorde != null ? h('button', { class: 'speld rk stopknop', 'data-pin': s.id, 'data-fk': `pin-${s.id}`, 'aria-pressed': String(bord.vast === s.id), 'aria-label': `Stop ${s.volgorde}, ${s.klant_naam}: aanwijzen op de kaart en in het dagverloop`, title: 'Aanwijzen op de kaart en in het dagverloop', onclick: () => pin(s.id) }, s.volgorde) : h('span', { class: 'label let-op' }, 'geen plek')),
           h('td', {}, r.pauze_start_min != null && s.gepland_aankomst_min > r.pauze_start_min && !(r.stops[i - 1]?.gepland_aankomst_min > r.pauze_start_min) ? h('div', { class: 'zacht klein' }, 'na pauze') : null, s.gepland, s.te_laat ? h('span', { class: 'label fout', style: 'margin-left:.3rem' }, 'te laat') : null, s.verwacht && s.verwacht !== s.gepland ? h('div', { class: 'zacht klein' }, `nu ${s.verwacht}`) : null),
           h('td', { class: 'vast' }, s.klant_venster, h('div', { class: 'zacht klein gekozen' }, s.tijdvak)),
           h('td', {}, h('a', { href: '#', onclick: e => { e.preventDefault(); details(s.id); } }, s.klant_naam), s.spoed ? h('span', { class: 'label let-op', style: 'margin-left:.3rem' }, 'spoed') : null, h('div', { class: 'zacht klein' }, s.extern_ref), s.klant_opmerking ? h('div', { class: 'klein', style: 'max-width:16rem' }, `Klant: ${s.klant_opmerking}`) : null),
@@ -157,32 +184,103 @@ async function planning() {
           h('td', {}, s.soort !== 'stop' ? h('span', { class: 'label ' + s.soort }, SOORT[s.soort]) : (s.werksoort || ''), h('div', { class: 'zacht klein' }, `${s.duur_min} min`)),
           h('td', {}, statusLabel(s.status), s.afmeld_reden ? h('div', { class: 'zacht klein' }, s.afmeld_reden) : null, s.monteur_notitie ? h('div', { class: 'zacht klein' }, `Notitie: ${s.monteur_notitie}`) : null, s.fotos ? h('button', { class: 'mini', style: 'margin-top:.3rem', onclick: () => toonFotos(s) }, `${s.fotos} ${s.fotos === 1 ? 'foto' : "foto's"}`) : null),
           h('td', { style: 'white-space:nowrap' },
-            bewerkbaar && s.volgorde != null ? [h('button', { class: 'mini rond', 'aria-label': 'Eerder in de rit', title: 'Eerder in de rit', disabled: i === 0, onclick: () => schuif(i, -1) }, icoon('omhoog')), ' ', h('button', { class: 'mini rond', 'aria-label': 'Later in de rit', title: 'Later in de rit', disabled: i === r.stops.length - 1 || r.stops[i + 1].volgorde == null, onclick: () => schuif(i, 1) }, icoon('omlaag')), ' '] : null,
-            ['dag_gekozen', 'ingepland'].includes(s.status) && r.status !== 'onderweg' ? h('button', { class: 'mini gevaar rond', title: 'Van de rit halen', 'aria-label': `${s.klant_naam} van de rit halen`, onclick: () => { if (confirm(`${s.klant_naam} van deze rit halen?`)) doe(() => api(`/beheer/werkorders/${s.id}/loskoppelen`, { method: 'POST' })); } }, icoon('kruis')) : null))))))));
+            bewerkbaar && s.volgorde != null ? [h('button', { class: 'mini rond', 'data-fk': `op-${s.id}`, 'aria-label': `${s.klant_naam} eerder in de rit`, title: 'Eerder in de rit', disabled: i === 0, onclick: () => schuif(i, -1) }, icoon('omhoog')), ' ', h('button', { class: 'mini rond', 'data-fk': `neer-${s.id}`, 'aria-label': `${s.klant_naam} later in de rit`, title: 'Later in de rit', disabled: i === r.stops.length - 1 || r.stops[i + 1].volgorde == null, onclick: () => schuif(i, 1) }, icoon('omlaag')), ' '] : null,
+            ['dag_gekozen', 'ingepland'].includes(s.status) && r.status !== 'onderweg' ? h('button', { class: 'mini gevaar rond', title: 'Van de rit halen', 'aria-label': `${s.klant_naam} van de rit halen`, onclick: () => { if (confirm(`${s.klant_naam} van deze rit halen?`)) doe(() => api(`/beheer/werkorders/${s.id}/loskoppelen`, { method: 'POST' })); } }, icoon('kruis')) : null)))))))));
   });
 
   const start = aanDeSlag(stand);
   if (start) delen.unshift(start);
   if (punten.length) delen.unshift(aandachtKaart(punten));
-  // Wachtrij: werkorders die nog geen dag hebben.
+  // Wachtrij: werkorders die nog geen dag hebben. Zoeken en filteren verbergt regels ter plekke, zonder het scherm opnieuw op te bouwen.
   const vast = d.ritten.filter(r => ['vastgezet', 'onderweg'].includes(r.status));
-  const ritOpties = d.ritten.filter(r => ['open', 'gesloten'].includes(r.status));
-  delen.push(h('div', { class: 'kaart' }, h('h2', {}, `Nog in te plannen (${d.wachtrij.length})`),
+  const ritOpties = d.ritten.map((r, ri) => ({ r, ri })).filter(x => ['open', 'gesloten'].includes(x.r.status));
+  const klusVan = w => (w.soort !== 'stop' ? SOORT[w.soort] : (w.werksoort || 'Zonder werksoort'));
+  const klussen = [...new Set(d.wachtrij.map(klusVan))].sort((a, b) => a.localeCompare(b, 'nl'));
+  if (!klussen.includes(bord.soort)) bord.soort = '';
+  if (!d.tijdvakken.some(t => t.code === bord.tijdvak)) bord.tijdvak = d.tijdvakken[0]?.code || '';
+  const regels = [];
+  const teller = h('span', { class: 'zacht klein', role: 'status' });
+  const leeg = h('p', { class: 'zacht', hidden: true }, 'Geen werkorder die bij deze zoekopdracht past.');
+  const filter = () => {
+    const woorden = bord.zoek.toLowerCase().split(/\s+/).filter(Boolean);
+    let n = 0;
+    for (const x of regels) { const past = (!bord.soort || x.klus === bord.soort) && woorden.every(wd => x.tekst.includes(wd)); x.tr.hidden = !past; if (past) n++; }
+    teller.textContent = n === regels.length ? '' : `${n} van ${regels.length}`;
+    leeg.hidden = n > 0 || !regels.length;
+  };
+  const zoek = h('input', { type: 'search', class: 'wacht-zoek', placeholder: 'Zoek op naam, referentie, adres of klus', 'aria-label': 'Zoeken in nog in te plannen', value: bord.zoek, oninput: e => { bord.zoek = e.target.value; filter(); } });
+  const soortKeuze = klussen.length > 1 ? h('select', { 'aria-label': 'Soort klus', onchange: e => { bord.soort = e.target.value; filter(); } }, h('option', { value: '' }, 'Alle klussen'), klussen.map(k => h('option', { value: k, selected: k === bord.soort }, k))) : null;
+  if (ritOpties.length) delen.push(h('div', { class: 'sleepbalk', 'aria-hidden': 'true' }, h('span', { class: 'sleepbalk-tekst' }, 'Laat los op een rit'),
+    ritOpties.map(({ r, ri }) => h('div', { class: 'sleepvak', style: kleurStijl(ri), ...sleepDoel(r, true, null) }, ritNr(ri, 'mini'), r.monteur_naam))));
+  delen.push(h('div', { class: 'kaart wachtrij' },
+    h('div', { class: 'rij tussen wacht-kop' }, h('h2', {}, `Nog in te plannen (${d.wachtrij.length})`), d.wachtrij.length ? h('div', { class: 'rij' }, teller, soortKeuze, zoek) : null),
+    d.wachtrij.length && ritOpties.length ? h('p', { class: 'zacht klein' }, 'Kies het tijdvak en klik op de rit waar de werkorder op moet, of sleep de regel naar een rit.') : null,
     !d.wachtrij.length ? h('p', { class: 'zacht' }, 'Geen openstaande werkorders.') : h('div', { class: 'tabel-wrap' }, h('table', {},
       h('thead', {}, h('tr', {}, ['Klant', 'Adres', 'Klus', 'Status', 'Op deze dag zetten'].map(k => h('th', {}, k)))),
       h('tbody', {}, d.wachtrij.map(w => {
-        const rit = h('select', {}, ritOpties.map(r => h('option', { value: r.id }, r.monteur_naam)));
-        const tv = h('select', {}, d.tijdvakken.map(t => h('option', { value: t.code }, t.label)));
-        return h('tr', {},
+        const rit = ritOpties.length > 4 ? h('select', { 'aria-label': `Rit voor ${w.klant_naam}` }, ritOpties.map(({ r, ri }) => h('option', { value: r.id }, `${ri + 1}. ${r.monteur_naam}`))) : null;
+        const tv = h('select', { 'aria-label': `Tijdvak voor ${w.klant_naam}`, onchange: e => { bord.tijdvak = e.target.value; } }, d.tijdvakken.map(t => h('option', { value: t.code, selected: t.code === bord.tijdvak }, t.label)));
+        const zet = r => doe(() => api(`/beheer/werkorders/${w.id}/toewijzen`, { body: { rit_id: r.id, tijdvak: tv.value } }), `${w.klant_naam} staat op de rit van ${r.monteur_naam}. Optimaliseer de rit om de werkorder een plek te geven.`);
+        const tr = h('tr', w.status === 'planbaar' && ritOpties.length ? sleepWacht(w, tv) : {},
           h('td', {}, h('a', { href: '#', onclick: e => { e.preventDefault(); details(w.id); } }, w.klant_naam), h('div', { class: 'zacht klein' }, w.extern_ref)),
           h('td', {}, `${w.straat || ''} ${w.huisnummer || ''}`, h('div', { class: 'zacht klein' }, `${w.postcode || ''} ${w.plaats || ''}`)),
           h('td', {}, w.prioriteit > 0 ? h('span', { class: 'label let-op', style: 'margin-right:.3rem' }, 'voorrang') : null, w.soort !== 'stop' ? h('span', { class: 'label ' + w.soort }, SOORT[w.soort]) : (w.werksoort || ''), h('div', { class: 'zacht klein' }, `${w.duur_min} min`)),
           h('td', {}, statusLabel(w.status)),
-          h('td', {}, w.status === 'adres_onbekend' ? h('button', { class: 'mini', onclick: () => bewerk(w) }, 'Adres corrigeren') : !ritOpties.length && !vast.length ? h('span', { class: 'zacht klein' }, 'Geen rit op deze dag') : [
-            ritOpties.length ? h('div', { class: 'rij' }, rit, tv, h('button', { class: 'mini', onclick: () => doe(() => api(`/beheer/werkorders/${w.id}/toewijzen`, { body: { rit_id: Number(rit.value), tijdvak: tv.value } }), 'Werkorder op de rit gezet. Optimaliseer de rit opnieuw.') }, 'Zet op rit')) : null,
+          h('td', { class: 'wacht-acties' }, w.status === 'adres_onbekend' ? h('button', { class: 'mini', onclick: () => bewerk(w) }, 'Adres corrigeren') : !ritOpties.length && !vast.length ? h('span', { class: 'zacht klein' }, 'Geen rit op deze dag') : [
+            ritOpties.length ? h('div', { class: 'rij' }, tv, rit ? [rit, h('button', { class: 'mini', onclick: () => zet(ritOpties.find(x => x.r.id === Number(rit.value)).r) }, 'Zet op rit')]
+              : ritOpties.map(({ r, ri }) => h('button', { class: 'mini ritknop', style: kleurStijl(ri), title: `Op de rit van ${r.monteur_naam} zetten`, 'aria-label': `${w.klant_naam} op de rit van ${r.monteur_naam} zetten`, onclick: () => zet(r) }, ritNr(ri, 'mini'), r.monteur_naam))) : null,
             vast.length ? h('div', { class: 'rij', style: 'margin-top:.3rem' }, vast.map(r => h('button', { class: 'mini', title: 'Invoegen op de plek met de minste omweg; de klant krijgt direct een tijdvak', onclick: () => { if (confirm(`${w.klant_naam} met spoed invoegen op de rit van ${r.monteur_naam}? De rit staat al vast; latere klanten kunnen iets opschuiven.`)) doe(() => api(`/beheer/werkorders/${w.id}/invoegen`, { body: { rit_id: r.id } }), u => `Ingevoegd, verwacht rond ${u.gepland}. De klant heeft een bericht gekregen.`); } }, `Spoed bij ${r.monteur_naam}`))) : null]));
-      }))))));
+        regels.push({ tr, klus: klusVan(w), tekst: [w.klant_naam, w.extern_ref, w.straat, w.huisnummer, w.postcode, w.plaats, klusVan(w), w.omschrijving].filter(Boolean).join(' ').toLowerCase() });
+        return tr;
+      })))), leeg));
+  filter();
   return delen;
+}
+
+// Een rit in- of uitklappen zonder het scherm opnieuw op te bouwen.
+function zetKlap(el, open) { el.classList.toggle('dicht', !open); el.querySelector('.klap')?.setAttribute('aria-expanded', String(open)); }
+
+// Aanwijzen: een stop licht tegelijk op in het dagverloop, in de rittabel en op de kaart. Met de muis erboven tijdelijk (zweef),
+// na een klik blijft hij staan (vast) tot je nog een keer klikt.
+let spelden = new Map(); // stop-id -> speld op de kaart
+function zweef(id) { if (bord.zweef !== id) { bord.zweef = id; licht(); } }
+function pin(id) {
+  bord.vast = bord.vast === id ? null : id;
+  licht();
+  if (bord.vast == null) return;
+  const rij = app.querySelector(`tr[data-stop="${id}"]`), ritEl = rij?.closest('.ritkaart');
+  if (ritEl?.classList.contains('dicht')) { bord.klap.set(Number(ritEl.dataset.rit), true); zetKlap(ritEl, true); }
+  rij?.scrollIntoView({ block: 'nearest' });
+  const m = spelden.get(id);
+  if (m && kaart && !kaart.getBounds().pad(-0.08).contains(m.getLatLng())) kaart.panTo(m.getLatLng());
+}
+function licht() {
+  const id = bord.zweef ?? bord.vast;
+  app.querySelectorAll('.uitgelicht').forEach(el => el.classList.remove('uitgelicht'));
+  if (id != null) app.querySelectorAll(`[data-stop="${id}"]`).forEach(el => el.classList.add('uitgelicht'));
+  app.querySelectorAll('[data-pin]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.pin) === bord.vast)));
+  for (const [sid, m] of spelden) { m.getElement()?.firstElementChild?.classList.toggle('uitgelicht', sid === id); m.setZIndexOffset(sid === id ? 900 : 0); }
+  // In het dagverloop: het tijdvak dat de klant koos als lichte band, het uur dat de klant ziet als donkerder band.
+  app.querySelectorAll('.tl-venster, .tl-uur').forEach(el => { el.hidden = true; });
+  const blok = id != null ? app.querySelector(`.tl-blok[data-stop="${id}"]`) : null;
+  for (const [klasse, sleutel] of [['.tl-venster', 'venster'], ['.tl-uur', 'uur']]) {
+    const band = blok?.parentElement.querySelector(klasse);
+    if (band && blok.dataset[sleutel]) { band.style.cssText = blok.dataset[sleutel]; band.hidden = false; }
+  }
+  const info = app.querySelector('.tl-info');
+  if (!info) return;
+  const rit = id != null ? dagData?.ritten.find(r => r.stops.some(s => s.id === id)) : null, s = rit?.stops.find(x => x.id === id);
+  info.classList.toggle('leeg', !s);
+  info.replaceChildren(...(s ? [h('strong', {}, `${s.volgorde ?? '?'}. ${s.klant_naam}`), h('span', {}, `${rit.monteur_naam}, ${s.gepland || 'nog geen tijd'}, ${s.duur_min} min`),
+    s.klant_venster ? h('span', { class: 'tl-vak uur' }, `Klant ziet ${s.klant_venster}`) : null, s.tijdvak ? h('span', { class: 'tl-vak' }, `Gekozen ${s.tijdvak}`) : null, statusLabel(s.status)].filter(Boolean)
+    : ['Wijs een stop aan om het tijdvak van de klant te zien. Klik om hem vast te houden.']));
+}
+// Eén rit duidelijk, de rest gedempt: op de kaart en in het dagverloop.
+function toonFocus() {
+  app.querySelectorAll('[data-ritchip]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.ritchip) === bord.focusRit)));
+  app.querySelectorAll('[data-rit]').forEach(el => el.classList.toggle('gedimd', bord.focusRit != null && Number(el.dataset.rit) !== bord.focusRit));
+  tekenKaart();
+  licht();
 }
 
 const tegel = (kop, waarde, sub, letOp = false) => h('div', { class: 'tegel' + (letOp ? ' let-op' : '') }, h('div', { class: 'zacht klein' }, kop), h('div', { class: 'groot-tijd' }, waarde), h('div', { class: 'zacht klein' }, sub || ''));
@@ -199,14 +297,59 @@ function tijdlijn(d) {
   const stapUren = uren.length > 9 ? 2 : 1;
   const nuMin = d.datum === vandaag() ? (() => { const t = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':'); return t[0] * 60 + Number(t[1]); })() : null;
   const klasse = s => (s.status === 'afgerond' ? 'klaar' : s.status === 'niet_gelukt' ? 'mislukt' : ['onderweg', 'aangekomen'].includes(s.status) ? 'bezig' : '') + (s.te_laat || s.loopt_uit ? ' laat' : '');
+  const breed = (a, b) => `left:${pct(a)};width:calc(${pct(b)} - ${pct(a)})`;
+  const nuZichtbaar = nuMin != null && nuMin >= van && nuMin <= tot;
+  // Een stop is een knop: aanwijzen laat het tijdvak van de klant zien en licht dezelfde stop op in de tabel en op de kaart.
+  const blok = s => {
+    const start = s.eta_min ?? s.gepland_aankomst_min, uur = /(\d\d:\d\d) - (\d\d:\d\d)/.exec(s.klant_venster || '');
+    return h('button', { class: `tl-blok ${klasse(s)}`, 'data-stop': s.id, 'data-pin': s.id, 'data-fk': `tl-${s.id}`, 'aria-pressed': String(bord.vast === s.id),
+      'data-l': (start - van) / (tot - van) * 100, 'data-b': s.duur_min / (tot - van) * 100,
+      'data-venster': s.venster_van != null && s.venster_tot != null ? breed(s.venster_van, s.venster_tot) : '', 'data-uur': uur ? breed(naarMin(uur[1]), naarMin(uur[2])) : '',
+      'aria-label': `Stop ${s.volgorde}, ${s.klant_naam}, ${naarTijd(start)}, ${s.duur_min} minuten${s.klant_venster ? `, klant ziet ${s.klant_venster}` : ''}${s.tijdvak ? `, gekozen tijdvak ${s.tijdvak}` : ''}, ${statusTekst(s.status)}${s.te_laat || s.loopt_uit ? ', te laat' : ''}`,
+      style: breed(start, start + s.duur_min), onclick: () => pin(s.id), onmouseenter: () => zweef(s.id), onmouseleave: () => zweef(null), onfocus: () => zweef(s.id), onblur: () => zweef(null) }, s.volgorde);
+  };
+  const stip = (klasse, tekst) => h('span', {}, h('i', { class: klasse }), tekst);
   return h('div', { class: 'kaart tijdlijn' }, h('h2', {}, 'Dagverloop'),
-    h('div', { class: 'tl-as' }, h('span'), h('div', { class: 'tl-uren' }, uren.filter((_, i) => i % stapUren === 0).map(u => h('span', { class: u === tot ? 'laatste' : '', style: `left:${pct(u)}` }, naarTijd(u))))),
-    ritten.map(r => h('div', { class: 'tl-rij' }, h('div', { class: 'tl-naam', title: r.monteur_naam }, r.monteur_naam),
+    h('div', { class: 'tl-schuif' }, h('div', { class: 'tl-rooster', style: `--uren:${(tot - van) / 60}` },
+    h('div', { class: 'tl-as' }, h('span'), h('div', { class: 'tl-uren' }, uren.filter((_, i) => i % stapUren === 0).map(u => h('span', { class: u === tot ? 'laatste' : '', style: `left:${pct(u)}` }, naarTijd(u))),
+      nuZichtbaar ? h('span', { class: 'tl-nu-tijd', style: `left:${pct(nuMin)}` }, h('span', { class: 'alleen-lezer' }, 'Nu: '), naarTijd(nuMin)) : null)),
+    ritten.map(r => { const ri = d.ritten.indexOf(r); return h('div', { class: 'tl-rij' + (bord.focusRit != null && bord.focusRit !== r.id ? ' gedimd' : ''), 'data-rit': r.id, style: kleurStijl(ri) }, h('div', { class: 'tl-naam', title: r.monteur_naam }, ritNr(ri, 'mini'), h('span', {}, r.monteur_naam)),
       h('div', { class: 'tl-baan', style: `--uur:${100 / ((tot - van) / 60)}%` },
-        r.pauze_start_min != null && r.pauze_min ? h('div', { class: 'tl-blok pauze', title: `Pauze ${r.pauze}`, style: `left:${pct(r.pauze_start_min)};width:calc(${pct(r.pauze_start_min + r.pauze_min)} - ${pct(r.pauze_start_min)})` }) : null,
-        r.stops.filter(s => s.gepland_aankomst_min != null).map(s => { const start = s.eta_min ?? s.gepland_aankomst_min; return h('div', { class: `tl-blok ${klasse(s)}`, title: `${s.volgorde}. ${s.klant_naam}, ${naarTijd(start)}, ${s.duur_min} min`, style: `left:${pct(start)};width:calc(${pct(start + s.duur_min)} - ${pct(start)})` }, s.volgorde); }),
-        nuMin != null && nuMin >= van && nuMin <= tot ? h('div', { class: 'tl-nu', title: 'Nu', style: `left:${pct(nuMin)}` }) : null))),
-    h('div', { class: 'tl-legenda' }, h('span', {}, h('i', { style: 'background:var(--merk)' }), 'gepland'), h('span', {}, h('i', { style: 'background:var(--live)' }), 'bezig'), h('span', {}, h('i', { style: 'background:var(--goed)' }), 'afgerond'), h('span', {}, h('i', { style: 'background:var(--fout)' }), 'niet gelukt'), h('span', {}, h('i', { style: 'outline:2px solid var(--fout);outline-offset:1px' }), 'te laat')));
+        h('div', { class: 'tl-werktijd', title: `Werktijd ${r.start} tot ${r.eind}`, style: breed(r.start_min, r.eind_min) }),
+        h('div', { class: 'tl-venster', hidden: true }), h('div', { class: 'tl-uur', hidden: true }),
+        r.pauze_start_min != null && r.pauze_min ? h('div', { class: 'tl-blok pauze', title: `Pauze ${r.pauze}`, style: breed(r.pauze_start_min, r.pauze_start_min + r.pauze_min) }, h('span', {}, 'pauze')) : null,
+        r.stops.filter(s => s.gepland_aankomst_min != null).map(blok),
+        nuZichtbaar ? h('div', { class: 'tl-nu', style: `left:${pct(nuMin)}` }) : null)); }))),
+    h('div', { class: 'tl-info leeg' }, 'Wijs een stop aan om het tijdvak van de klant te zien. Klik om hem vast te houden.'),
+    h('div', { class: 'tl-legenda' }, stip('gepland', 'gepland'), stip('bezig', 'bezig'), stip('klaar', 'afgerond'), stip('mislukt', 'niet gelukt'), stip('laat', 'te laat'), stip('pauze', 'pauze'), stip('venster', 'tijdvak van de klant'), stip('uur', 'uur dat de klant ziet')));
+}
+
+// Blokken van korte klussen zouden over elkaar vallen (een blok is nooit smaller dan zijn nummer). Daarom krijgt een blok dat niet
+// meer naast het vorige past een eigen rij eronder, hooguit drie; daarna worden de blokken smal en zonder nummer getekend.
+let tlKijker = null;
+function legTijdlijn() {
+  tlKijker?.disconnect(); tlKijker = null;
+  const el = app.querySelector('.tijdlijn');
+  if (!el) return;
+  const leg = () => {
+    for (const baan of el.querySelectorAll('.tl-baan')) {
+      const W = baan.clientWidth, blokken = [...baan.querySelectorAll('button.tl-blok')].sort((a, b) => a.dataset.l - b.dataset.l);
+      if (!W || !blokken.length) continue;
+      blokken.forEach(b => b.classList.remove('krap'));
+      const min = parseFloat(getComputedStyle(blokken[0]).minWidth) || 20, einden = [];
+      for (const b of blokken) {
+        const x = b.dataset.l / 100 * W;
+        let w = Math.max(b.dataset.b / 100 * W, min), rij = einden.findIndex(e => e + 3 <= x);
+        if (rij < 0 && einden.length < 3) rij = einden.length;
+        if (rij < 0) { rij = einden.indexOf(Math.min(...einden)); b.classList.add('krap'); w = Math.max(b.dataset.b / 100 * W, 8); }
+        einden[rij] = Math.max(einden[rij] ?? 0, x + w);
+        b.style.setProperty('--rij', rij);
+      }
+      baan.style.setProperty('--rijen', einden.length);
+    }
+  };
+  leg();
+  if (window.ResizeObserver) { tlKijker = new ResizeObserver(leg); tlKijker.observe(el); }
 }
 
 // Slepen: een regel op een andere regel laten vallen zet hem ervoor; op een rit-kaart laten vallen zet hem achteraan.
@@ -214,9 +357,19 @@ let sleep = null;
 function sleepRij(r, s, bewerkbaar) {
   if (!bewerkbaar || s.status !== 'dag_gekozen') return {};
   return { draggable: 'true', class: 'sleepbaar', ...sleepDoel(r, bewerkbaar, s.id),
-    ondragstart: e => { sleep = { id: s.id, rit: r.id }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(s.id)); },
-    ondragend: () => { sleep = null; document.querySelectorAll('.doel').forEach(el => el.classList.remove('doel')); } };
+    ondragstart: e => { sleep = { id: s.id, rit: r.id }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(s.id)); sleepAan(); },
+    ondragend: sleepUit };
 }
+// Een werkorder uit "Nog in te plannen" slepen: laten vallen op een rit (achteraan) of op een regel (ervoor) zet hem op die rit, met het tijdvak dat in de regel is gekozen.
+function sleepWacht(w, tv) {
+  return { draggable: 'true', class: 'sleepbaar',
+    ondragstart: e => { sleep = { id: w.id, rit: null, naam: w.klant_naam, tijdvak: tv.value }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(w.id)); sleepAan(); },
+    ondragend: sleepUit };
+}
+// Tijdens het slepen staat bovenaan een strook met de ritten van de dag, zodat je ook kunt loslaten op een rit die niet in beeld is.
+// (Pas na het starten tonen: verandert de pagina tijdens dragstart, dan breekt de browser het slepen af.)
+function sleepAan() { setTimeout(() => { if (sleep) document.body.classList.add('sleept'); }, 0); }
+function sleepUit() { sleep = null; document.body.classList.remove('sleept'); document.querySelectorAll('.doel').forEach(el => el.classList.remove('doel')); }
 function sleepDoel(r, bewerkbaar, voorId) {
   if (!bewerkbaar) return {};
   return {
@@ -225,18 +378,19 @@ function sleepDoel(r, bewerkbaar, voorId) {
 }
 function laatVallen(r, voorId) {
   const bron = sleep;
-  sleep = null;
+  sleepUit();
   if (!bron || bron.id === voorId) return;
   const ids = r.stops.map(s => s.id).filter(id => id !== bron.id);
   ids.splice(voorId == null ? ids.length : ids.indexOf(voorId), 0, bron.id);
   doe(async () => {
-    if (bron.rit !== r.id) {
+    if (bron.rit == null) await api(`/beheer/werkorders/${bron.id}/toewijzen`, { body: { rit_id: r.id, tijdvak: bron.tijdvak } }); // uit de wachtrij
+    else if (bron.rit !== r.id) {
       await api(`/beheer/werkorders/${bron.id}/verplaats`, { body: { rit_id: r.id } });
       await api(`/beheer/ritten/${bron.rit}/volgorde`, { body: { ids: [] } }); // tijden van de oude rit opnieuw doorrekenen
     }
     const u = await api(`/beheer/ritten/${r.id}/volgorde`, { body: { ids } });
     if (!u.haalbaar) throw new Error('Opgeslagen, maar niet elk tijdvak of de eindtijd wordt zo gehaald.');
-  });
+  }, bron.rit == null ? `${bron.naam} staat op de rit van ${r.monteur_naam}.` : undefined);
 }
 
 // Foto's die de monteur bij een stop heeft gemaakt.
@@ -297,18 +451,24 @@ function tekenKaart() {
   laag.clearLayers();
   const punten = [[d.depot.lat, d.depot.lon]];
   L.marker(punten[0], { icon: speld('D', 'depot'), title: d.depot.adres }).addTo(laag);
+  spelden = new Map();
   d.ritten.forEach((r, ri) => {
-    const lijn = [[d.depot.lat, d.depot.lon]];
+    // Elke rit in zijn eigen kleur; is er één rit uitgekozen (de knoppen onder de kaart), dan zijn de andere gedempt.
+    const lijn = [[d.depot.lat, d.depot.lon]], kleur = ritKleur(ri), dof = bord.focusRit != null && bord.focusRit !== r.id;
     for (const s of r.stops) {
       if (s.lat == null) continue;
-      punten.push([s.lat, s.lon]);
-      L.marker([s.lat, s.lon], { icon: speld(s.volgorde ?? '?', `r${ri % 3}`), title: `${s.klant_naam} - ${s.gepland || 'nog geen tijd'}` }).addTo(laag);
+      if (!dof) punten.push([s.lat, s.lon]);
+      const m = L.marker([s.lat, s.lon], { icon: speld(s.volgorde ?? '?', 'rk'), title: `${s.volgorde ?? '?'}. ${s.klant_naam} - ${s.gepland || 'nog geen tijd'} (${r.monteur_naam})`, opacity: dof ? .3 : 1 }).addTo(laag);
+      const el = m.getElement();
+      if (el) { el.style.setProperty('--rit', kleur); el.style.setProperty('--op-rit', ri % RITKLEUR.length ? '#fff' : 'var(--op-merk)'); }
+      m.on('mouseover', () => zweef(s.id)).on('mouseout', () => zweef(null)).on('click', () => pin(s.id));
+      spelden.set(s.id, m);
       if (s.volgorde != null) lijn.push([s.lat, s.lon]);
     }
-    if (lijn.length > 1) L.polyline([...lijn, lijn[0]], { color: [getComputedStyle(document.documentElement).getPropertyValue('--merk').trim() || '#F18C25', '#1269CF', '#7A3FF2'][ri % 3], weight: 4, opacity: .75 }).addTo(laag);
-    if (r.positie) L.marker([r.positie.lat, r.positie.lon], { icon: speld('M', 'bus'), title: `${r.monteur_naam} (live)`, zIndexOffset: 1000 }).addTo(laag);
+    if (lijn.length > 1) L.polyline([...lijn, lijn[0]], { color: kleur, weight: dof ? 3 : 4, opacity: dof ? .22 : .8, interactive: false }).addTo(laag);
+    if (r.positie) L.marker([r.positie.lat, r.positie.lon], { icon: speld('M', 'bus'), title: `${r.monteur_naam} (live)`, zIndexOffset: 1000, opacity: dof ? .4 : 1 }).addTo(laag);
   });
-  const sleutel = `${d.datum}|${punten.length}`;
+  const sleutel = `${d.datum}|${punten.length}|${bord.focusRit}`;
   if (sleutel !== kaart._imjfSleutel) { kaart._imjfSleutel = sleutel; kaart.fitBounds(L.latLngBounds(punten).pad(0.15), { animate: false, maxZoom: 14 }); }
 }
 
@@ -413,56 +573,119 @@ async function berichten() {
 }
 
 // ---- Instellingen -----------------------------------------------------------------------------
+// Zes tabbladen met elk één zin uitleg en kaarten per onderwerp. Het blijft één formulier: alle velden bestaan tegelijk,
+// ook op de tabbladen die niet in beeld zijn, en Opslaan stuurt alles in één keer (PUT /api/beheer/instellingen).
+// De bouwstenen (tabbladen, zoeken, de balk met Opslaan) staan onderaan dit bestand bij "Instellingen in tabbladen".
 async function instellingen() {
+  // Alleen een beheerder heeft dit tabblad; wie er via het adres (#instellingen) op uitkomt, gaat naar Vandaag.
+  if (ik?.rol !== 'beheerder') { tab = 'vandaag'; history.replaceState(null, '', location.pathname + location.search); tekenBalk(); return vandaagScherm(); }
   const d = await api('/beheer/instellingen'), i = d.instellingen, motor = await api('/beheer/rekenmotor');
   const naam = h('input', { value: d.naam }), adres = h('input', { value: d.depot_adres });
   const kleur = h('input', { type: 'color', value: i.merkkleur }), logo = h('input', { type: 'url', placeholder: 'https://...', value: i.logo_url || '' });
-  const getal = k => h('input', { type: 'number', step: 'any', value: i[k] });
+  const getal = k => h('input', { type: 'number', step: 'any', min: 0, value: i[k] });
   const g = Object.fromEntries(['sluit_uur', 'min_dagen_vooruit', 'max_dagen_vooruit', 'venster_min', 'snelheid_kmh', 'omrijfactor', 'parkeer_min', 'standaard_duur_min', 'pauze_min', 'vertraging_min', 'bewaar_maanden', 'weken_vooruit', 'herinnering_dagen', 'laad_start_min', 'laad_eind_min'].map(k => [k, getal(k)]));
   const akkoord = h('input', { type: 'checkbox', checked: !!i.akkoord_verplicht }), dank = h('input', { type: 'checkbox', checked: !!i.bedankmail }), wa = h('input', { value: i.whatsapp_nummer || '', placeholder: '06 12345678' });
-  const sj = Object.fromEntries(Object.keys(WA_BERICHTEN).map(k => [k, h('input', { value: i.whatsapp_sjablonen?.[k] || '', placeholder: 'niet via WhatsApp', 'aria-label': `WATI-sjabloon voor ${WA_BERICHTEN[k]}` })]));
+  const sj = Object.fromEntries(Object.keys(WA_BERICHTEN).map(k => [k, h('input', { value: i.whatsapp_sjablonen?.[k] || '', placeholder: 'niet via WhatsApp' })]));
   const pUrl = h('input', { type: 'url', value: i.portaal_url || '', placeholder: 'https://portal.ikmaakjefiets.nl' }), pTicket = h('input', { type: 'url', value: i.portaal_ticket_url || '', placeholder: 'https://portal.ikmaakjefiets.nl/ticket/{referentie}' });
-  const regelsEl = regelsEditor(i.regels, i, 'Tijdvakken en sluittijd per weekdag instellen (anders: elke dag dezelfde tijdvakken en het sluituur hieronder)');
+  const regelsEl = regelsEditor(i.regels, i, 'Per weekdag andere tijdvakken en sluittijden instellen');
   const kantoorMail = h('input', { type: 'email', value: i.kantoor_email || '', placeholder: 'planning@voorbeeld.nl' });
   const pauzeVan = h('input', { type: 'time', value: naarTijd(i.pauze_van) }), pauzeTot = h('input', { type: 'time', value: naarTijd(i.pauze_tot) });
   const autoOpt = h('input', { type: 'checkbox', checked: !!i.auto_optimaliseer }), autoVast = h('input', { type: 'checkbox', checked: !!i.auto_vastzetten });
-  const tvRij = t => ({ code: h('input', { value: t?.code || '', placeholder: 'code, bv. avond', disabled: !!t, style: 'width:8rem' }), label: h('input', { value: t?.label || '', placeholder: '18:00 - 21:00' }), van: h('input', { type: 'time', value: t ? naarTijd(t.van) : '' }), tot: h('input', { type: 'time', value: t ? naarTijd(t.tot) : '' }), standaard: h('input', { type: 'checkbox', checked: t ? t.standaard !== false : true }) });
+  const tvKop = ['Code', 'Tekst voor de klant', 'Van', 'Tot', 'Standaard'];
+  const tvRij = t => ({ code: h('input', { value: t?.code || '', placeholder: 'bv. avond', disabled: !!t, 'aria-label': t ? `Code van tijdvak ${t.label}` : 'Code van het nieuwe tijdvak' }), label: h('input', { value: t?.label || '', placeholder: '18:00 - 21:00', 'aria-label': t ? `Tekst voor de klant bij ${t.code}` : 'Tekst voor de klant bij het nieuwe tijdvak' }), van: h('input', { type: 'time', value: t ? naarTijd(t.van) : '', 'aria-label': t ? `${t.code} begint om` : 'Het nieuwe tijdvak begint om' }), tot: h('input', { type: 'time', value: t ? naarTijd(t.tot) : '', 'aria-label': t ? `${t.code} eindigt om` : 'Het nieuwe tijdvak eindigt om' }), standaard: h('input', { type: 'checkbox', checked: t ? t.standaard !== false : true, 'aria-label': t ? `${t.code} is een standaardtijdvak` : 'Het nieuwe tijdvak is een standaardtijdvak' }) });
   const tv = [...i.tijdvakken.map(tvRij), tvRij(null)];
-  const motorTekst = !motor.ingesteld ? 'Ingebouwde rekenmotor (VROOM_URL is niet ingesteld).' : motor.bereikbaar ? `VROOM op ${motor.adres} is bereikbaar.` : `VROOM op ${motor.adres} reageert niet; de ingebouwde rekenmotor neemt het over tot hij terug is.`;
-  return [h('div', { class: 'melding ' + (motor.ingesteld && motor.bereikbaar ? '' : 'let-op') }, h('strong', {}, 'Rekenmotor: '), motorTekst, ' Reistijden: ', motor.osrm ? 'OSRM (echte rijtijden).' : 'schatting op afstand (OSRM_URL is niet ingesteld).'),
-    inDelen(h('div', { class: 'kaart' }, h('h2', {}, 'Instellingen'),
-    h('div', { class: 'kolommen' }, veld('Bedrijfsnaam', naam), veld('Depot (start en einde van elke rit)', adres)),
-    h('p', { class: 'zacht klein' }, `Depot op de kaart: ${d.depot_lat?.toFixed(5)}, ${d.depot_lon?.toFixed(5)}`),
-    h('h3', { style: 'margin-top:.5rem' }, 'Huisstijl'),
-    h('div', { class: 'kolommen' }, veld('Huiskleur', kleur), veld('Logo (https-adres, leeg = bedrijfsnaam als tekst)', logo)),
-    h('p', { class: 'zacht klein' }, 'Geldt voor de klantpagina\'s, de monteur-pagina en de e-mails. Tekst op de huiskleur wordt vanzelf zwart of wit, wat het best leesbaar is.'),
-    h('h3', { style: 'margin-top:1rem' }, 'Tijdvakken voor de klant'),
-    h('div', { class: 'tabel-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, ['Code', 'Tekst voor de klant', 'Van', 'Tot', 'Standaard'].map(k => h('th', {}, k)))), h('tbody', {}, tv.map(t => h('tr', {}, h('td', {}, t.code), h('td', {}, t.label), h('td', {}, t.van), h('td', {}, t.tot), h('td', {}, t.standaard)))))),
-    h('p', { class: 'zacht klein' }, 'Een tijdvak zonder vinkje bij Standaard geldt alleen waar de boekregels het noemen, bijvoorbeeld een blok van 10:00 tot 18:00 voor ophalen en afleveren. De onderste regel voegt een tijdvak toe.'),
-    h('h3', { style: 'margin-top:1rem' }, 'Standaard boekregels'), regelsEl.el,
-    h('h3', { style: 'margin-top:1rem' }, 'Regels'),
-    h('div', { class: 'kolommen' }, veld('Dag sluit de dag ervoor om (uur)', g.sluit_uur), veld('Minimaal dagen vooruit', g.min_dagen_vooruit), veld('Maximaal dagen vooruit', g.max_dagen_vooruit), veld('Tijdvak in track & trace (min)', g.venster_min), veld('Standaardduur klus (min)', g.standaard_duur_min), veld('Vertragingsbericht vanaf (min later, 0 = nooit)', g.vertraging_min), veld('Klantgegevens wissen na (maanden, 0 = nooit)', g.bewaar_maanden), veld('Vaste week openzetten (weken vooruit)', g.weken_vooruit), veld('Herinnering als klant niet plant (na dagen, 0 = nooit)', g.herinnering_dagen)),
-    h('h3', { style: 'margin-top:1rem' }, 'Bij de klant'),
-    h('div', { class: 'rij', style: 'margin-bottom:.5rem' }, h('label', { class: 'vink' }, akkoord, 'Akkoordverklaring verplicht bij afronden (reparatie en afleveren)'), h('label', { class: 'vink', style: 'margin-left:1rem' }, dank, 'Bedankmail na afronden, met de vraag om een beoordeling')),
-    h('div', { class: 'kolommen' }, veld('WhatsApp-nummer voor klanten', wa), veld('Laden bij vertrek depot (min)', g.laad_start_min), veld('Lossen bij terugkomst (min)', g.laad_eind_min)),
-    h('p', { class: 'zacht klein' }, 'Met een WhatsApp-nummer krijgen klanten op hun pagina een knop om jullie een bericht te sturen. Laden en lossen gaat van de rijtijd af: de bus vertrekt zoveel minuten na de starttijd van de rit.'),
-    h('h3', { style: 'margin-top:1rem' }, 'Automatisch via WhatsApp (WATI)'),
-    h('p', { class: 'zacht klein' }, 'Vul per bericht de naam in van het sjabloon zoals het in WATI heet. Een leeg veld betekent: dat bericht gaat alleen per e-mail. De teksten en variabelen voor de sjablonen staan in deploy/whatsapp-sjablonen.md. Testen doe je op de Systeem-pagina.'),
-    h('div', { class: 'kolommen' }, Object.entries(sj).map(([k, el]) => veld(WA_BERICHTEN[k], el))),
-    h('h3', { style: 'margin-top:1rem' }, 'Portaal'),
-    h('p', { class: 'zacht klein' }, 'Het portaal is waar werkbonnen binnenkomen en worden beoordeeld; goedgekeurde bonnen komen vanzelf in de planner. Met het eerste adres staat er in het menu een knop naar het portaal. Met het tweede opent "Open in portaal" bij een werkorder direct het juiste ticket; zet {referentie} op de plek van het ticketnummer.'),
-    h('div', { class: 'kolommen' }, veld('Adres van het portaal', pUrl), veld('Adres van één ticket (optioneel)', pTicket)),
-    h('h3', { style: 'margin-top:1rem' }, 'Meldingen aan kantoor'),
-    h('div', { class: 'kolommen' }, veld('E-mailadres van kantoor', kantoorMail)),
-    h('p', { class: 'zacht klein' }, 'Hier komt een bericht bij een niet gelukt bezoek, bij een melding van een monteur en elke dag na het sluitmoment een overzicht voor morgen (alleen als er iets te doen is).'),
-    h('h3', { style: 'margin-top:1rem' }, 'Op het sluitmoment'),
-    h('div', { class: 'rij', style: 'margin-bottom:.5rem' }, h('label', { class: 'vink' }, autoOpt, 'Rit automatisch optimaliseren'), h('label', { class: 'vink', style: 'margin-left:1rem' }, autoVast, 'en daarna automatisch vastzetten (klanten krijgen direct hun tijdvak van een uur)')),
-    h('p', { class: 'zacht klein' }, 'Automatisch vastzetten gebeurt alleen als elke werkorder in de route past. Past er iets niet, dan blijft de rit open staan voor kantoor.'),
-    h('h3', { style: 'margin-top:1rem' }, 'Pauze van de monteur'),
-    h('div', { class: 'kolommen' }, veld('Standaardpauze nieuwe ritten (min)', g.pauze_min), veld('Pauze begint op zijn vroegst', pauzeVan), veld('Uiterlijk gepauzeerd voor', pauzeTot)),
-    h('h3', { style: 'margin-top:1rem' }, 'Reistijdschatting'),
-    h('div', { class: 'kolommen' }, veld('Gemiddelde snelheid (km/u)', g.snelheid_kmh), veld('Omrijfactor', g.omrijfactor), veld('Parkeren per stop (min)', g.parkeer_min)),
-    h('button', { class: 'primair', style: 'margin-top:.5rem', onclick: () => doe(() => api('/beheer/instellingen', { method: 'PUT', body: { naam: naam.value, depot_adres: adres.value, instellingen: { ...Object.fromEntries(Object.entries(g).map(([k, el]) => [k, Number(el.value)])), kantoor_email: kantoorMail.value, pauze_van: naarMin(pauzeVan.value), pauze_tot: naarMin(pauzeTot.value), auto_optimaliseer: autoOpt.checked ? 1 : 0, auto_vastzetten: autoVast.checked ? 1 : 0, merkkleur: kleur.value, logo_url: logo.value.trim(), tijdvakken: tv.filter(t => t.code.value.trim() && t.van.value && t.tot.value).map(t => ({ code: t.code.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_'), label: t.label.value || `${t.van.value} - ${t.tot.value}`, van: naarMin(t.van.value), tot: naarMin(t.tot.value), standaard: t.standaard.checked })), regels: regelsEl.waarde(), akkoord_verplicht: akkoord.checked ? 1 : 0, bedankmail: dank.checked ? 1 : 0, whatsapp_nummer: wa.value, portaal_url: pUrl.value, portaal_ticket_url: pTicket.value, whatsapp_sjablonen: Object.fromEntries(Object.entries(sj).map(([k, el]) => [k, el.value.trim()])) } } }).then(u => { merk(); if (!u.adres_gevonden) throw new Error('Opgeslagen, maar het depotadres is niet gevonden; de oude plek op de kaart is behouden.'); }), 'Instellingen opgeslagen.') }, 'Opslaan')))];
+  const tvTabel = h('div', { class: 'tabel-wrap' }, h('table', { class: 'inst-tijdvakken' }, h('thead', {}, h('tr', {}, tvKop.map(k => h('th', {}, k)))),
+    h('tbody', {}, tv.map((t, n) => h('tr', { class: n === tv.length - 1 ? 'nieuw' : '' }, [t.code, t.label, t.van, t.tot, t.standaard].map((el, k) => h('td', { 'data-kop': tvKop[k] }, el)))))));
+  const motorGoed = motor.ingesteld && motor.bereikbaar;
+  const motorTekst = !motor.ingesteld ? 'de ingebouwde rekenmotor (VROOM_URL is niet ingesteld).' : motor.bereikbaar ? `VROOM op ${motor.adres} is bereikbaar.` : `VROOM op ${motor.adres} reageert niet; de ingebouwde rekenmotor neemt het over tot hij terug is.`;
+
+  // Precies dezelfde inhoud als altijd: de server en de tests kennen deze vorm.
+  const inhoud = () => ({ naam: naam.value, depot_adres: adres.value, instellingen: { ...Object.fromEntries(Object.entries(g).map(([k, el]) => [k, Number(el.value)])), kantoor_email: kantoorMail.value, pauze_van: naarMin(pauzeVan.value), pauze_tot: naarMin(pauzeTot.value), auto_optimaliseer: autoOpt.checked ? 1 : 0, auto_vastzetten: autoVast.checked ? 1 : 0, merkkleur: kleur.value, logo_url: logo.value.trim(), tijdvakken: tv.filter(t => t.code.value.trim() && t.van.value && t.tot.value).map(t => ({ code: t.code.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_'), label: t.label.value || `${t.van.value} - ${t.tot.value}`, van: naarMin(t.van.value), tot: naarMin(t.tot.value), standaard: t.standaard.checked })), regels: regelsEl.waarde(), akkoord_verplicht: akkoord.checked ? 1 : 0, bedankmail: dank.checked ? 1 : 0, whatsapp_nummer: wa.value, portaal_url: pUrl.value, portaal_ticket_url: pTicket.value, whatsapp_sjablonen: Object.fromEntries(Object.entries(sj).map(([k, el]) => [k, el.value.trim()])) } });
+  // Geeft een waarschuwing terug als er wel is opgeslagen maar iets niet lukte; gooit een fout als er niets is opgeslagen.
+  const bewaar = async () => {
+    const u = await api('/beheer/instellingen', { method: 'PUT', body: inhoud() });
+    merk(); portaalUrl = undefined; // de knop naar het portaal in het menu volgt het nieuwe adres
+    return u.adres_gevonden ? null : 'Het depotadres is niet gevonden; de oude plek op de kaart is behouden. De rest is opgeslagen.';
+  };
+
+  const V = instVeld, K = instKaart, velden = (...v) => h('div', { class: 'inst-velden' }, v);
+  return [instScherm(inhoud, bewaar, [
+    { id: 'bedrijf', naam: 'Bedrijf en huisstijl', icoon: 'bedrijf',
+      intro: ['Wie jullie zijn en hoe de planner eruitziet voor klanten en monteurs: naam, depot, kleur en logo. Wie mag inloggen regel je bij ', instNaar('gebruikers'), '.'],
+      kaarten: [
+        K('Bedrijf en depot', null, velden(
+          V('Bedrijfsnaam', naam, 'Staat op de klantpagina\'s en in de berichten aan klanten.'),
+          V('Adres van het depot', adres, `Start en einde van elke rit. Nu op de kaart: ${d.depot_lat?.toFixed(5)}, ${d.depot_lon?.toFixed(5)}. Na een wijziging zoekt de planner het nieuwe adres op.`))),
+        K('Huisstijl', 'Geldt voor de klantpagina\'s, de monteur-pagina en de e-mails.', velden(
+          V('Huiskleur', kleur, 'Tekst op de huiskleur wordt vanzelf zwart of wit, wat het best leesbaar is.'),
+          V('Logo', logo, 'Het https-adres van een afbeelding. Leeg: het meegeleverde logo van IkMaakJeFiets.'))),
+        K('Klantgegevens bewaren', null, velden(
+          V('Klantgegevens wissen na (maanden)', g.bewaar_maanden, 'Naam, adres en contactgegevens van afgehandelde werkorders worden daarna gewist. 0 = nooit wissen.'))),
+      ] },
+    { id: 'boeken', naam: 'Tijdvakken en boekregels', icoon: 'boeken',
+      intro: ['Wanneer een klant een afspraak kan kiezen: de tijdvakken, tot hoe laat en hoe ver vooruit. Eigen boekregels voor één soort werk stel je in bij ', instNaar('werksoorten'), '; op welke dagen er wordt gereden bij ', instNaar('ritten'), '.'],
+      kaarten: [
+        K('Tijdvakken voor de klant', 'De dagdelen waaruit de klant kiest. Vul de onderste, lege regel in om een tijdvak toe te voegen.', tvTabel,
+          h('p', { class: 'inst-hulp' }, 'Een tijdvak zonder vinkje bij Standaard geldt alleen waar de boekregels het noemen, bijvoorbeeld een blok van 10:00 tot 18:00 voor ophalen en afleveren. De code is de vaste naam van het tijdvak en verandert daarna niet meer.')),
+        K('Tot wanneer en hoe ver vooruit', 'Geldt voor elke dag van de week, tenzij je hieronder per weekdag iets anders instelt.', velden(
+          V('Boeken sluit om (uur)', g.sluit_uur, 'Na dit uur is de eerstvolgende dag niet meer te boeken of te verzetten. Dit is ook het sluitmoment van de rit: 17 = 17:00 uur.'),
+          V('Minimaal dagen vooruit', g.min_dagen_vooruit, '1 = op zijn vroegst morgen, als het sluitmoment nog niet voorbij is.'),
+          V('Maximaal dagen vooruit', g.max_dagen_vooruit, 'Zo ver vooruit ziet de klant dagen om uit te kiezen.'))),
+        K('Per weekdag anders', 'Alleen nodig als niet elke dag dezelfde tijdvakken en dezelfde sluittijd heeft. Zolang het vinkje uit staat, gelden de standaardtijdvakken en de sluittijd hierboven.', regelsEl.el,
+          h('p', { class: 'inst-hulp' }, 'Een nieuw tijdvak staat pas in deze lijst nadat je het hebt opgeslagen.')),
+      ] },
+    { id: 'ritten', naam: 'Ritten en route', icoon: 'ritten',
+      intro: ['Hoe de planner een rit opbouwt en uitrekent: het sluitmoment, laden, pauze en reistijd. Werktijden en vaardigheden per monteur staan bij ', instNaar('monteurs'), ', de werkgebieden bij ', instNaar('regios'), ' en de duur per soort klus bij ', instNaar('werksoorten'), '.'],
+      kaarten: [
+        K('Op het sluitmoment', ['Het sluitmoment is het uur dat je instelt bij ', instNaarDeel('boeken', 'Tijdvakken en boekregels'), '. Daarna kan de klant de dag niet meer kiezen of verzetten.'],
+          V(null, autoOpt, null, 'Rit automatisch optimaliseren'),
+          V(null, autoVast, 'Klanten krijgen dan direct hun tijdvak van een uur. Dit gebeurt alleen als elke werkorder in de route past; past er iets niet, dan blijft de rit open staan voor kantoor.', 'Daarna de rit automatisch vastzetten')),
+        K('Ritten en klussen', null, velden(
+          V('Vaste week openzetten (weken vooruit)', g.weken_vooruit, ['Zo ver vooruit maakt de planner ritten aan volgens de vaste week (zie ', instNaar('ritten'), '). 0 = niet automatisch.']),
+          V('Standaardduur van een klus (minuten)', g.standaard_duur_min, 'Geldt voor een werkorder zonder eigen duur en zonder werksoort met een duur.'),
+          V('Laden bij vertrek van het depot (minuten)', g.laad_start_min, 'De bus vertrekt zoveel minuten na de starttijd van de rit.'),
+          V('Lossen bij terugkomst (minuten)', g.laad_eind_min, 'Deze tijd wordt aan het eind van de rit vrijgehouden.'))),
+        K('Pauze van de monteur', 'De planner plant de pauze tussen deze twee tijden.', velden(
+          V('Pauze in een nieuwe rit (minuten)', g.pauze_min, 'Per rit aan te passen bij het openzetten. 0 = geen pauze.'),
+          V('Pauze begint op zijn vroegst', pauzeVan),
+          V('Uiterlijk gepauzeerd voor', pauzeTot))),
+        K('Reistijd schatten', 'Gebruikt zolang er geen echte rijtijden zijn, en als vangnet.',
+          h('p', { class: 'inst-stand' + (motorGoed ? '' : ' let-op') }, h('strong', {}, 'Nu in gebruik: '), motorTekst, ' Reistijden: ', motor.osrm ? 'OSRM (echte rijtijden).' : 'schatting op afstand (OSRM_URL is niet ingesteld).', ' Dit staat vast op de server; de stand zie je ook bij ', instNaar('systeem'), '.'),
+          velden(
+            V('Gemiddelde snelheid (km/u)', g.snelheid_kmh, 'Gemiddeld over de hele rit in de stad, inclusief stoplichten.'),
+            V('Omrijfactor', g.omrijfactor, 'Hoeveel langer de weg is dan hemelsbreed. 1,35 = 35% langer.'),
+            V('Parkeren per stop (minuten)', g.parkeer_min, 'Komt bij elke rit van adres naar adres.'))),
+      ] },
+    { id: 'klant', naam: 'Klant en berichten', icoon: 'klant',
+      intro: ['Wat de klant van jullie hoort en ziet, van uitnodiging tot bedankje. Welke berichten ook via WhatsApp gaan kies je op het tabblad ', instNaarDeel('whatsapp', 'WhatsApp'), '; wat er is verstuurd zie je bij ', instNaar('berichten'), '.'],
+      kaarten: [
+        K('Tijdvak en vertraging', null, velden(
+          V('Tijdvak in track & trace (minuten)', g.venster_min, 'Zo breed is het tijdvak dat de klant krijgt zodra de rit is vastgezet. 60 = een uur.'),
+          V('Vertragingsbericht vanaf (minuten later)', g.vertraging_min, 'De klant krijgt een bericht als de monteur zoveel later komt dan het gemelde tijdvak. 0 = nooit.'))),
+        K('Herinnering', null, velden(
+          V('Herinnering als de klant niet plant (na dagen)', g.herinnering_dagen, 'Wie nog geen dag heeft gekozen, krijgt na zoveel dagen een herinnering, hooguit twee keer. 0 = nooit.'))),
+        K('Afronden bij de klant', null,
+          V(null, akkoord, 'Bij een reparatie en bij afleveren vult de monteur samen met de klant de akkoordverklaring in voordat de klus klaar is.', 'Akkoordverklaring verplicht bij afronden'),
+          V(null, dank, 'Met de vraag om een beoordeling. De uitkomsten staan bij Rapportage.', 'Bedankmail na afronden')),
+      ] },
+    { id: 'whatsapp', naam: 'WhatsApp', icoon: 'whatsapp',
+      intro: ['Het nummer waarop klanten jullie bereiken en welke berichten automatisch via WhatsApp (WATI) gaan. Of de koppeling werkt, test je bij ', instNaar('systeem'), '.'],
+      kaarten: [
+        K('Bereikbaar voor klanten', null, velden(
+          V('WhatsApp-nummer voor klanten', wa, 'Met een nummer krijgen klanten op hun pagina een knop om jullie een bericht te sturen. Leeg = geen knop.'))),
+        K('Automatische berichten via WATI', 'Vul per bericht de naam in van het sjabloon, precies zoals het in WATI heet. Een leeg veld betekent: dat bericht gaat alleen per e-mail. De teksten en variabelen voor de sjablonen staan in deploy/whatsapp-sjablonen.md.',
+          velden(Object.entries(sj).map(([k, el]) => V(WA_BERICHTEN[k], el)))),
+      ] },
+    { id: 'portaal', naam: 'Portaal en kantoor', icoon: 'portaal',
+      intro: ['De koppeling met het portaal waar werkbonnen binnenkomen, en waar de planner kantoor op de hoogte houdt. Wat het portaal en de monteurs melden zie je bij ', instNaar('meldingen'), '.'],
+      kaarten: [
+        K('Koppeling met het portaal', 'In het portaal komen werkbonnen binnen en worden ze beoordeeld; goedgekeurde bonnen komen vanzelf in de planner.', velden(
+          V('Adres van het portaal', pUrl, 'Hiermee staat er in het menu een knop naar het portaal. Begint met https://.'),
+          V('Adres van één ticket (optioneel)', pTicket, 'Hiermee opent "Open in portaal" bij een werkorder direct het juiste ticket. Zet {referentie} op de plek van het ticketnummer.'))),
+        K('Meldingen aan kantoor', null, velden(
+          V('E-mailadres van kantoor', kantoorMail, 'Hier komt een bericht bij een niet gelukt bezoek, bij een melding van een monteur en elke dag na het sluitmoment een overzicht voor morgen (alleen als er iets te doen is).'))),
+      ] },
+  ])];
 }
 
 // ---- Rapportage --------------------------------------------------------------------------------
@@ -869,25 +1092,199 @@ async function regioScherm() {
     h('p', { class: 'zacht klein' }, 'Een adres hoort bij een regio als de postcode in de lijst staat of als het binnen de getekende grens ligt. Een rit rijdt alleen naar adressen in zijn regio\'s.')];
 }
 
-// ================= Instellingen in overzichtelijke delen ========================================
-// De instellingen blijven één formulier met één knop Opslaan; dit verdeelt ze over tabbladen op de tussenkopjes.
-const INST_GROEP = { 'Tijdvakken voor de klant': 'Boeken', 'Standaard boekregels': 'Boeken', Regels: 'Boeken', 'Op het sluitmoment': 'Boeken', 'Bij de klant': 'Klant en berichten', 'Automatisch via WhatsApp (WATI)': 'WhatsApp', Portaal: 'Portaal en kantoor', 'Meldingen aan kantoor': 'Portaal en kantoor', 'Pauze van de monteur': 'Rijden', Reistijdschatting: 'Rijden', Huisstijl: 'Bedrijf' };
-let instDeel = 'Boeken';
-function inDelen(kaartEl) {
-  const groepen = new Map(); let nu = 'Bedrijf', staart = [];
-  for (const kind of [...kaartEl.children]) {
-    if (kind.tagName === 'H2') { kind.remove(); continue; }
-    if (kind.tagName === 'H3') nu = INST_GROEP[kind.textContent] || 'Overig';
-    if (kind.tagName === 'BUTTON' || kind.classList?.contains('opslaan')) { staart.push(kind); continue; }
-    if (!groepen.has(nu)) groepen.set(nu, h('section', { class: 'inst-deel' }));
-    groepen.get(nu).append(kind);
-  }
-  const volgorde = ['Boeken', 'Klant en berichten', 'WhatsApp', 'Rijden', 'Portaal en kantoor', 'Bedrijf', 'Overig'].filter(g => groepen.has(g));
-  if (!volgorde.includes(instDeel)) instDeel = volgorde[0];
-  const tabs = h('div', { class: 'subtabs', role: 'tablist' }, volgorde.map(g => h('button', { role: 'tab', 'aria-selected': String(g === instDeel), onclick: e => { instDeel = g; tabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', String(b === e.currentTarget))); for (const [naam, el] of groepen) el.hidden = naam !== g; } }, g)));
-  for (const [naam, el] of groepen) { el.hidden = naam !== instDeel; el.querySelector('h3')?.style.removeProperty('margin-top'); }
-  kaartEl.replaceChildren(h('div', { class: 'rij tussen', style: 'align-items:flex-start' }, h('h2', {}, 'Instellingen'), h('div', { class: 'opslaanbalk' }, staart)), tabs, ...groepen.values());
-  return kaartEl;
+// ================= Instellingen in tabbladen ====================================================
+// Alles tot aan toon() onderaan hoort bij het scherm Instellingen: de bouwstenen voor velden en kaarten, de tabbladen
+// (links een lijst, op een smal scherm pillen), het zoekveld, de balk met Opslaan en de vraag bij weggaan.
+const INST_ICOON = {
+  bedrijf: '<path d="M4 20V9.5L12 4l8 5.5V20M9.5 20v-6h5v6M2.5 20h19"/>',
+  boeken: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17M12 12.8v2.7l1.8 1.1"/>',
+  ritten: ICOON.planning,
+  klant: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 8l7.5 5.5L19.5 8"/>',
+  whatsapp: ICOON.berichten + '<path d="M9.3 9.6c.2 2.6 2.2 4.6 4.9 4.9"/>',
+  portaal: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  zoek: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+  vink: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+};
+function instIcoon(naam) {
+  const el = h('span', { class: 'icoon', 'aria-hidden': 'true' });
+  el.innerHTML = `<svg viewBox="0 0 24 24" focusable="false">${INST_ICOON[naam]}</svg>`; // vaste tekeningen uit de lijst hierboven
+  return el;
 }
+// instDeel: het gekozen tabblad (ook in het adres: #instellingen/<tabblad>). instVuil: er is iets gewijzigd dat nog niet is opgeslagen.
+// instNet: er is zojuist opgeslagen (de bevestiging komt na het opnieuw opbouwen). instKies en instBewaar horen bij het scherm dat nu open staat.
+let instDeel = 'bedrijf', instVuil = false, instNet = null, instNr = 0, instKies = null, instBewaar = null;
+const instBreed = matchMedia('(min-width: 1200px)');
+const instUitAdres = () => { const m = /^#instellingen(?:\/([a-z]+))?$/.exec(location.hash); return m ? m[1] || instDeel : null; };
+
+/** Eén veld: het label erboven, de uitleg eronder. Met vinkTekst is het een vinkje met de tekst ernaast. */
+function instVeld(label, el, hulp, vinkTekst) {
+  const id = el.id || (el.id = `inst-veld-${++instNr}`);
+  if (hulp) el.setAttribute('aria-describedby', `${id}-hulp`);
+  const uitleg = hulp ? h('p', { class: 'inst-hulp', id: `${id}-hulp` }, hulp) : null;
+  return vinkTekst ? h('div', { class: 'inst-veld inst-vink' }, h('label', { class: 'vink' }, el, vinkTekst), uitleg) : h('div', { class: 'inst-veld' }, h('label', { for: id }, label), el, uitleg);
+}
+/** Een kaart met een kop, eventueel een zin uitleg, en daaronder de velden. */
+function instKaart(kop, uitleg, ...inhoud) {
+  return h('section', { class: 'kaart inst-kaart', tabindex: '-1' }, h('h3', {}, kop), uitleg ? h('p', { class: 'inst-uitleg' }, uitleg) : null, inhoud);
+}
+/** Een verwijzing naar een ander onderdeel van het menu (Monteurs, Werksoorten, ...). Loopt via de menuknop, dus ook langs de vraag bij weggaan. */
+function instNaar(id) {
+  const naam = TABS.find(t => t[0] === id)[1];
+  return h('a', { href: '#', onclick: e => { e.preventDefault(); [...balk.querySelectorAll('button')].find(b => b.textContent === naam)?.click(); } }, naam);
+}
+/** Een verwijzing naar een ander tabblad binnen Instellingen. */
+function instNaarDeel(id, tekst) {
+  return h('a', { href: `#instellingen/${id}`, onclick: e => { e.preventDefault(); instKies?.(id, true); } }, tekst);
+}
+
+/** Bouwt het scherm: delen is de lijst tabbladen ({ id, naam, icoon, intro, kaarten }), inhoud() geeft wat er wordt opgeslagen, bewaar() slaat op. */
+function instScherm(inhoud, bewaar, delen) {
+  if (!delen.some(x => x.id === instDeel)) instDeel = delen[0].id;
+  const begin = JSON.stringify(inhoud());
+  instVuil = false;
+
+  // Tabbladen: knoppen met role=tab; pijltjes, Home en End wisselen, alleen het gekozen tabblad zit in de tabvolgorde.
+  const tabs = delen.map(x => h('button', { type: 'button', role: 'tab', id: `inst-tab-${x.id}`, 'aria-controls': `inst-paneel-${x.id}`, onclick: () => kies(x.id) }, instIcoon(x.icoon), h('span', {}, x.naam)));
+  const panelen = delen.map(x => h('section', { class: 'inst-paneel', role: 'tabpanel', id: `inst-paneel-${x.id}`, 'aria-labelledby': `inst-tab-${x.id}` }, h('h2', {}, x.naam), h('p', { class: 'inst-intro' }, x.intro), x.kaarten));
+  const lijst = h('div', { class: 'inst-tabs', role: 'tablist', 'aria-label': 'Onderdelen van de instellingen', 'aria-orientation': instBreed.matches ? 'vertical' : 'horizontal' }, tabs);
+  instBreed.onchange = () => lijst.setAttribute('aria-orientation', instBreed.matches ? 'vertical' : 'horizontal');
+  function kies(id, focus) {
+    if (!delen.some(x => x.id === id)) return;
+    instDeel = id;
+    delen.forEach((x, n) => { const aan = x.id === id; tabs[n].setAttribute('aria-selected', String(aan)); tabs[n].tabIndex = aan ? 0 : -1; panelen[n].hidden = !aan; });
+    const knop = tabs[delen.findIndex(x => x.id === id)];
+    if (focus) knop.focus();
+    // Op een smal scherm is de lijst een strook die opzij schuift: houd de gekozen pil in beeld.
+    const a = knop.getBoundingClientRect(), b = lijst.getBoundingClientRect();
+    if (lijst.scrollWidth > lijst.clientWidth && (a.left < b.left + 8 || a.right > b.right - 8)) lijst.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+    if (location.hash !== `#instellingen/${id}`) history.replaceState(null, '', `#instellingen/${id}`);
+  }
+  lijst.addEventListener('keydown', e => {
+    const n = delen.findIndex(x => x.id === instDeel), stap = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    const naar = stap ? (n + stap + delen.length) % delen.length : e.key === 'Home' ? 0 : e.key === 'End' ? delen.length - 1 : null;
+    if (naar == null) return;
+    e.preventDefault(); kies(delen[naar].id, true);
+  });
+
+  // De balk onderaan: verschijnt zodra er iets is gewijzigd, en kort na het opslaan als bevestiging.
+  const stand = h('p', { class: 'inst-stand-kop', role: 'status' });
+  const balkTekst = h('p', {});
+  const terug = h('button', { type: 'button', onclick: () => { instVuil = false; toon(); } }, 'Ongedaan maken');
+  const opslaan = h('button', { type: 'button', class: 'primair', onclick: async () => { const uit = await instBewaar(); if (!uit.fout) toon(); } }, 'Opslaan');
+  const onder = h('div', { class: 'inst-balk', hidden: true }, balkTekst, h('div', { class: 'inst-balk-knoppen' }, terug, opslaan));
+  let wegTimer = null;
+  function toonStand(soort, tekst) {
+    clearTimeout(wegTimer);
+    onder.className = 'inst-balk' + (soort === 'vuil' ? '' : ` ${soort}`);
+    onder.hidden = soort === 'schoon';
+    onder.setAttribute('role', soort === 'fout' ? 'alert' : 'group');
+    balkTekst.replaceChildren(...(soort === 'klaar' ? [instIcoon('vink')] : []), tekst || (soort === 'vuil' ? 'Je hebt wijzigingen die nog niet zijn opgeslagen.' : ''));
+    terug.hidden = opslaan.hidden = soort === 'klaar';
+    terug.disabled = opslaan.disabled = soort === 'bezig';
+    stand.className = 'inst-stand-kop' + (instVuil ? ' vuil' : '');
+    stand.textContent = soort === 'bezig' ? 'Bezig met opslaan...' : instVuil ? 'Wijzigingen nog niet opgeslagen' : 'Alles is opgeslagen';
+  }
+  const peil = () => { const vuil = JSON.stringify(inhoud()) !== begin; if (vuil !== instVuil) { instVuil = vuil; toonStand(vuil ? 'vuil' : 'schoon'); } };
+  instBewaar = async () => {
+    toonStand('bezig', 'Bezig met opslaan...');
+    try {
+      const waarschuwing = await bewaar();
+      instVuil = false; instNet = { waarschuwing };
+      return { waarschuwing };
+    } catch (e) {
+      if (e.status === 401) { toonLogin(); return { fout: e.message }; }
+      toonStand('fout', `Opslaan is niet gelukt: ${e.message}. Er is niets gewijzigd; pas het aan en probeer het opnieuw.`);
+      return { fout: e.message };
+    }
+  };
+
+  // Zoeken: op het label en de uitleg van elk veld, op de kop van elke kaart en op de naam van elk tabblad.
+  const index = delen.flatMap((x, n) => [{ deel: x, el: panelen[n], label: x.naam, tekst: `${x.naam} ${panelen[n].querySelector('.inst-intro').textContent}`, soort: 2 },
+    ...[...panelen[n].querySelectorAll('.inst-veld, .inst-kaart')].map(el => {
+      const kaart = el.classList.contains('inst-kaart');
+      return { deel: x, el, soort: kaart ? 1 : 0, label: el.querySelector(kaart ? 'h3' : 'label').textContent, tekst: kaart ? [...el.querySelectorAll(':scope > h3, :scope > p, th')].map(k => k.textContent).join(' ') : el.textContent };
+    })]).map(r => ({ ...r, tekst: r.tekst.toLowerCase() }));
+  const zoek = h('input', { type: 'search', placeholder: 'Zoek een instelling', 'aria-label': 'Zoek een instelling', 'aria-controls': 'inst-zoeklijst', autocomplete: 'off' });
+  const zoekLijst = h('ul', { class: 'inst-zoeklijst', id: 'inst-zoeklijst', hidden: true }), zoekStand = h('p', { class: 'alleen-lezer', role: 'status' });
+  const sluitZoek = () => { zoek.value = ''; zoekLijst.hidden = true; zoekStand.textContent = ''; };
+  const naar = r => {
+    sluitZoek(); kies(r.deel.id);
+    if (r.soort === 2) return tabs[delen.indexOf(r.deel)].focus();
+    r.el.scrollIntoView({ block: 'center' });
+    (r.el.querySelector('input:not(:disabled), select, textarea') || r.el).focus({ preventScroll: true });
+    r.el.classList.add('inst-gevonden'); setTimeout(() => r.el.classList.remove('inst-gevonden'), 2600);
+  };
+  let gevonden = [];
+  zoek.addEventListener('input', () => {
+    const woorden = zoek.value.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!woorden.length) return sluitZoek();
+    const past = index.filter(r => woorden.every(w => r.tekst.includes(w)));
+    // Eerst wat het woord in het label heeft, daarna velden voor kaarten voor tabbladen.
+    const rang = r => (woorden.every(w => r.label.toLowerCase().includes(w)) ? 0 : 3) + r.soort;
+    gevonden = past.sort((a, b) => rang(a) - rang(b)).slice(0, 8);
+    zoekLijst.replaceChildren(...(gevonden.length ? gevonden.map(r => h('li', {}, h('button', { type: 'button', onclick: () => naar(r) }, h('strong', {}, r.label), h('span', {}, r.soort === 2 ? 'tabblad' : r.deel.naam)))) : [h('li', { class: 'leeg' }, 'Niets gevonden. Probeer een ander woord, bijvoorbeeld "pauze" of "logo".')]));
+    zoekLijst.hidden = false;
+    zoekStand.textContent = gevonden.length ? `${gevonden.length} gevonden${past.length > 8 ? ' (de eerste 8)' : ''}` : 'Niets gevonden';
+  });
+  const zoekVak = h('div', { class: 'inst-zoek' }, instIcoon('zoek'), zoek, zoekLijst, zoekStand);
+  zoekVak.addEventListener('keydown', e => {
+    const knoppen = [...zoekLijst.querySelectorAll('button')], n = knoppen.indexOf(document.activeElement);
+    if (e.key === 'Escape') { sluitZoek(); zoek.focus(); }
+    else if (e.key === 'Enter' && e.target === zoek && gevonden.length) { e.preventDefault(); naar(gevonden[0]); }
+    else if (e.key === 'ArrowDown' && knoppen.length) { e.preventDefault(); knoppen[Math.min(n + 1, knoppen.length - 1)].focus(); }
+    else if (e.key === 'ArrowUp' && knoppen.length) { e.preventDefault(); (n <= 0 ? zoek : knoppen[n - 1]).focus(); }
+  });
+  zoekVak.addEventListener('focusout', e => { if (!zoekVak.contains(e.relatedTarget)) zoekLijst.hidden = true; });
+  zoek.addEventListener('focus', () => { if (zoek.value.trim()) zoekLijst.hidden = false; });
+
+  const velden = h('div', { class: 'inst-inhoud' }, panelen, onder);
+  velden.addEventListener('input', peil); velden.addEventListener('change', peil);
+  instKies = kies; kies(instDeel);
+  if (instNet) {
+    toonStand('klaar', instNet.waarschuwing ? `Opgeslagen. Let op: ${instNet.waarschuwing}` : 'Opgeslagen. De nieuwe instellingen gelden vanaf nu.');
+    if (instNet.waarschuwing) onder.classList.add('let-op'); else wegTimer = setTimeout(() => { if (!instVuil) toonStand('schoon'); }, 6000);
+    stand.textContent = 'Zojuist opgeslagen';
+    instNet = null;
+    // De knop Opslaan is met het oude scherm verdwenen: zet de focus op het gekozen tabblad, zodat het toetsenbord zijn plek houdt.
+    requestAnimationFrame(() => tabs[delen.findIndex(x => x.id === instDeel)].focus({ preventScroll: true }));
+  } else toonStand('schoon');
+  return h('div', { class: 'inst' }, h('div', { class: 'inst-kop' }, h('div', {}, h('h1', {}, 'Instellingen'), stand), zoekVak), h('div', { class: 'inst-raster' }, lijst, velden));
+}
+
+/** Weggaan met wijzigingen die nog niet zijn opgeslagen: eerst vragen wat ermee moet. knop is de menuknop waarop is geklikt. */
+function instVraag(knop) {
+  const fout = h('p', { class: 'melding fout', role: 'alert', hidden: true });
+  const verder = () => { dlg.close(); instVuil = false; knop.click(); };
+  const bewaarKnop = h('button', { type: 'button', class: 'primair', onclick: async () => {
+    bewaarKnop.disabled = true;
+    const uit = await instBewaar();
+    if (uit.fout) { fout.textContent = `Opslaan is niet gelukt: ${uit.fout}`; fout.hidden = false; bewaarKnop.disabled = false; return; }
+    instNet = null; verder();
+    // De menuknop wist de melding en bouwt daarna het nieuwe scherm op; deze melding komt daar bovenaan te staan.
+    if (uit.waarschuwing) zeg(`Instellingen opgeslagen. Let op: ${uit.waarschuwing}`, 'let-op'); else zeg('Instellingen opgeslagen.');
+  } }, 'Opslaan en verder');
+  const dlg = h('dialog', { class: 'inst-vraag', 'aria-labelledby': 'inst-vraag-kop' }, h('h2', { id: 'inst-vraag-kop' }, 'Nog niet opgeslagen'),
+    h('p', {}, 'Je hebt in Instellingen iets gewijzigd dat nog niet is opgeslagen. Wat wil je daarmee doen?'), fout,
+    h('div', { class: 'rij' }, bewaarKnop, h('button', { type: 'button', onclick: verder }, 'Niet opslaan'), h('button', { type: 'button', onclick: () => dlg.close() }, 'Terug naar Instellingen')));
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+}
+// Een klik in het menu terwijl Instellingen open staat: bij niet-opgeslagen wijzigingen eerst vragen, anders het adres opruimen.
+balk.addEventListener('click', e => {
+  const knop = e.target.closest('button');
+  if (!knop || tab !== 'instellingen') return;
+  if (instVuil) { e.stopPropagation(); e.preventDefault(); return instVraag(knop); }
+  setTimeout(() => { if (tab !== 'instellingen' && instUitAdres()) history.replaceState(null, '', location.pathname + location.search); });
+}, true);
+addEventListener('beforeunload', e => { if (instVuil && tab === 'instellingen') { e.preventDefault(); e.returnValue = ''; } });
+// Een adres als /beheer#instellingen/whatsapp opent dat tabblad, ook als je al in de planner zit.
+addEventListener('hashchange', () => {
+  const deel = instUitAdres();
+  if (!deel) return;
+  if (tab === 'instellingen') return instKies?.(deel);
+  instDeel = deel; tab = 'instellingen'; melding = null; toon();
+});
+if (instUitAdres()) { instDeel = instUitAdres(); tab = 'instellingen'; }
 
 toon();
