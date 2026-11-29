@@ -7,6 +7,9 @@
 # Het script installeert Docker, maakt .env met willekeurige geheimen, start alles, zet de inrichting van
 # IkMaakJeFiets klaar en plant een nachtelijke back-up. Het domein moet al naar deze server wijzen (A-record),
 # anders kan het certificaat niet worden aangevraagd. Opnieuw draaien is veilig: een bestaande .env blijft staan.
+#
+# Met Cloudflare ervoor (deploy/CLOUDFLARE.md): geef het token van de tunnel mee, dan hoeft het domein niet naar
+# deze server te wijzen en start Caddy niet:   sudo TUNNEL_TOKEN='...' bash deploy/installeer.sh plan.ikmaakjefiets.nl
 set -euo pipefail
 
 DOMEIN="${1:-}"
@@ -37,6 +40,10 @@ WATI_TOKEN=
 WATI_CHANNEL_NUMBER=
 OSRM_URL=
 ENV
+  if [ -n "${TUNNEL_TOKEN:-}" ]; then
+    printf '\n# Cloudflare Tunnel in plaats van Caddy (zie deploy/CLOUDFLARE.md)\nCOMPOSE_FILE=docker-compose.yml:docker-compose.cloudflare.yml\nTUNNEL_TOKEN=%s\n' "$TUNNEL_TOKEN" >> .env
+    echo "Cloudflare Tunnel ingesteld; Caddy wordt niet gestart."
+  fi
   echo ".env aangemaakt met willekeurige geheimen."
 fi
 [ "${ALLEEN_ENV:-}" = "1" ] && { echo "Alleen .env gemaakt (ALLEEN_ENV=1)."; exit 0; }
@@ -55,7 +62,9 @@ fi
 # ---- Wijst het domein naar deze server? Alleen een waarschuwing: achter een proxy kan het afwijken. ----
 EIGEN="$(curl -fsS -m 5 https://api.ipify.org 2>/dev/null || true)"
 DNS="$(getent ahostsv4 "$DOMEIN" 2>/dev/null | awk 'NR==1{print $1}')"
-if [ -n "$EIGEN" ] && [ "$EIGEN" != "$DNS" ]; then
+if grep -q '^COMPOSE_FILE=.*cloudflare' .env; then
+  echo "Cloudflare Tunnel: het domein hoeft niet naar deze server te wijzen."
+elif [ -n "$EIGEN" ] && [ "$EIGEN" != "$DNS" ]; then
   echo "LET OP: $DOMEIN wijst naar '${DNS:-niets}', deze server is $EIGEN. Zonder kloppend A-record komt er geen certificaat."
 fi
 

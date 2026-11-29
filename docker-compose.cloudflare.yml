@@ -1,0 +1,25 @@
+# Cloudflare voor de planner in plaats van Caddy.
+#
+# Een Cloudflare Tunnel legt zelf een uitgaande verbinding naar Cloudflare. Daardoor:
+#   - hoeft er op de server geen enkele poort open te staan voor het web (80 en 443 blijven dicht);
+#   - regelt Cloudflare het certificaat en https;
+#   - blijft het adres van de server onbekend voor de buitenwereld.
+#
+# Gebruik: zet in .env
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.cloudflare.yml
+#   TUNNEL_TOKEN=<het token van de tunnel uit het Cloudflare-dashboard>
+# Daarna werken alle opdrachten en scripts (docker compose ..., deploy/werkbij.sh, deploy/backup.sh) ongewijzigd.
+# In Cloudflare wijst de tunnel naar de dienst http://planner:3000. Zie deploy/CLOUDFLARE.md.
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    depends_on: [planner]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Zet TUNNEL_TOKEN in .env (zie deploy/CLOUDFLARE.md)}
+
+  # Caddy is met de tunnel niet nodig: niet starten en geen poorten openzetten.
+  caddy:
+    profiles: ["zonder-tunnel"]
+    ports: !reset []

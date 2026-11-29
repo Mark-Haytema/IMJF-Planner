@@ -10,6 +10,8 @@ jij of Claude  ->  GitHub (main)  ->  tests (met en zonder VROOM)  ->  server: b
 
 De planner bestaat uit vier onderdelen die samen draaien: de planner zelf, de database, de rekenmotor VROOM en de webserver voor https. Op een gewone cloudserver met Docker is dat één bestand (`docker-compose.yml`) en één rekening. Op een app-platform wordt elk onderdeel een losse dienst met eigen kosten en eigen instellingen. Kies een server in de EU (de klantgegevens blijven dan in Europa) met Ubuntu 24.04, 2 vCPU en 4 GB geheugen.
 
+**Met Cloudflare ervoor:** het adres, https en de afscherming kunnen via een Cloudflare Tunnel lopen; de server heeft dan geen open poorten voor het web. Zie `CLOUDFLARE.md`. De stappen hieronder blijven gelden, alleen het installeren (stap 2) krijgt het token van de tunnel mee.
+
 ## Eenmalig instellen (ongeveer een half uur)
 
 ### 1. Repository op GitHub (gedaan)

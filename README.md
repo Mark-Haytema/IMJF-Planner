@@ -1,4 +1,4 @@
-# IMJF planner (versie 0.12.1)
+# IMJF planner (versie 0.12.2)
 
 Eigen routeplanner voor IkMaakJeFiets, als vervanging van Bumbal. Eén losse applicatie met vier schermen en VROOM als rekenmotor:
 
@@ -22,6 +22,12 @@ Het bestaande portaal (op Replit) blijft waar het is. Het enige wat daar verande
 3. Op het sluitmoment wordt elke rit automatisch geoptimaliseerd. Kantoor kan op het planbord bijsturen (slepen, verdelen over monteurs) en klikt **Zet vast**. Elke klant krijgt dan een tijdvak van een uur.
 4. De monteur start zijn dienst op `/monteur`, meldt per stop "ik ga erheen", "aangekomen" en "klaar" of "niet gelukt".
 5. De klant ziet op `/volg/...` het tijdvak van een uur, dat meeschuift met de werkelijke voortgang. Zodra de monteur naar hém onderweg is, verschijnt de kaart met de live positie.
+
+## Nieuw in versie 0.12.2: Cloudflare ervoor
+
+- `docker-compose.cloudflare.yml`: een Cloudflare Tunnel in plaats van Caddy. Cloudflare regelt het adres en https, de server heeft geen open poorten voor het web.
+- `deploy/installeer.sh` neemt het token van de tunnel aan (`TUNNEL_TOKEN='...'`) en zet de twee regels in `.env`.
+- `deploy/CLOUDFLARE.md` legt uit wat Cloudflare wel en niet doet (de planner draait niet óp Cloudflare) en beschrijft de stappen.
 
 ## Nieuw in versie 0.12.1: de koppeling voor het portaal
 
