@@ -1,6 +1,6 @@
 # Plan: één pakket van portaal en planner
 
-Opgesteld: 2026-11-29. Status: voorstel, wacht op de keuzes van Mark onderaan.
+Opgesteld: 2026-11-29. Status: richting en vijf keuzes vastgesteld door Mark op 29-11-2026 (hoofdstuk 6); de lijst "is dit nog in gebruik" staat nog open.
 
 Gebaseerd op het lezen van de portaalcode (`Mark-Haytema/IkMaakJeFiets-Portal`, stand 28-11-2026) en de planner (versie 0.15). Er is in het portaal niets gewijzigd en niets gedraaid. Wat alleen in Replit zelf staat (geheimen, instellingen, de grootte van database en opslag) is niet gezien; waar het plan daarop leunt, staat dat erbij.
 
@@ -34,7 +34,7 @@ Bij het lezen zijn zes punten gevonden die los van dit plan aandacht vragen. De 
 
 | Wat | Stand |
 |---|---|
-| Een uitvoer van klantgegevens staat in een map die het portaal zonder inlog serveert | **op 29-11-2026 gecontroleerd met een kopverzoek: bereikbaar.** Inhoud niet opgehaald |
+| Een uitvoer van klantgegevens stond in een map die het portaal zonder inlog serveerde | **gedicht door Mark op 29-11-2026**: het bestand is weg, de map laat alleen nog een vaste lijst bestanden door (met test), en beide adressen geven "niet gevonden" (nagegaan met een kopverzoek) |
 | Een tweede klantbestand staat in de repository | wordt niet geserveerd |
 | Een privésleutel staat leesbaar in een instellingenbestand in de repository | uit de code |
 | Enkele test- en upload-routes werken zonder inlog | uit de code, niet live geprobeerd |
@@ -212,7 +212,18 @@ Eén bron kiezen voor wat nu op twee plekken staat: servicegebied-zones (portaal
 
 ## 6. Keuzes en vragen voor Mark
 
-### Vijf keuzes die het plan sturen
+### Keuzes van Mark (29-11-2026)
+
+1. **Beoordelen:** nieuwe werkorders komen op het startscherm ("home") van het pakket te staan, eventueel met de planning ernaast. Eerst als proef bouwen en testen, dan pas vastleggen.
+2. **Werkwijze:** wijzigingen in het portaal mogen als pull request op GitHub. GitHub is nu een kopie van wat op Replit draait: Replit is de bron. Een samengevoegde pull request moet dus in Replit worden binnengehaald en gepubliceerd voordat hij iets doet, en Replit moet zijn eigen wijzigingen eerst naar GitHub sturen, anders lopen de twee uit elkaar.
+3. **Server:** de server van een vriend, waar ook de website ikmaakjefiets.nl draait; er wordt al met Cloudflare gewerkt. Nog na te vragen bij die beheerder: zie hieronder.
+4. **Inloggen kantoor:** een eigen account per medewerker, met een tweede stap (2FA). Geen Replit-login meer.
+5. **Berichten aan de klant:** alles wordt vanuit de backoffice geregeld: één plek waar kantoor ziet en instelt wat de klant krijgt.
+6. **Eén repository:** Mark wil een algemene naam voor de repository nu het één pakket wordt. Voorstel in behandeling: de planner verhuist als map naar de bestaande repository `IkMaakJeFiets-Portal`; zie de besluitenlijst voor de uitkomst.
+
+**Na te vragen bij de beheerder van de server:** besturingssysteem; mag er Docker met Compose op; hoeveel geheugen en rekenkracht is er vrij (uitgangspunt: 4 kernen, 8 GB voor portaal, planner, rekenmotor en databases); loopt het verkeer via een Cloudflare Tunnel of via de webserver van de website; wie maakt de adressen `portal.`, `afspraak.` en dat van de planner aan in Cloudflare; hoe krijgt de uitrol vanaf GitHub toegang (een eigen gebruiker met sleutel); waar gaan de back-ups heen. Omdat er klantgegevens en betaalgegevens op komen te staan en de beheerder daarbij kan: een verwerkersovereenkomst afspreken.
+
+### De vijf keuzes zoals ze waren voorgelegd
 
 1. **Waar beoordeelt kantoor nieuwe werkorders?**
    Voorstel: in de planner, als smal scherm "Nieuw binnen" (kern van het ticket, goedkeuren en inplannen, afwijzen), terwijl het portaal de beslissing uitvoert. Het alternatief is het bestaande beoordeelscherm in het portaal houden en daar een planpaneel aan toevoegen; dat is minder dubbel werk, maar het planbord met kaart en ritten staat dan niet in beeld.

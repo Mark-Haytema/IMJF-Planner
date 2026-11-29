@@ -22,7 +22,7 @@ Code: besloten GitHub-repository `Mark-Haytema/IMJF-Planner`, tak `main`.
 - De planner komt in de cloud, met GitHub eraan gekoppeld (28-11-2026, versie 0.12). Mark heeft de repository aangemaakt.
 - Een nieuwe versie in de huisstijl van IkMaakJeFiets, met de schermen eerst ontworpen met de beeldgenerator van ElevenLabs (29-11-2026, versie 0.13).
 - Versie 0.14 (29-11-2026): Instellingen in duidelijke tabbladen, planbord verder uitwerken, monteur-pagina sterker, e-mails in de huisstijl, 0.13 nalopen, en een echte iPhone-app voor de monteurs. Mark heeft een Mac en een Apple Developer-account; het adres van de planner is in de app instelbaar.
-- **Eén pakket (29-11-2026).** Portaal en planner worden één geheel voor kantoor, monteur, partner en klant: "de planner moet onder het hele portaal lopen". Werkorders komen bij de planner binnen, zodat kantoor daar kan beoordelen en direct inplannen. Het portaal verhuist van Replit naar de eigen server, en wat niet meer wordt gebruikt (CycleSoftware, Stripe) wordt opgeruimd. Het blijven twee programma's achter één login, één menu en één stijl; het portaal in de planner herbouwen is afgewezen (125.000 regels tegen 12.000, met de geldstromen erin). Uitwerking: `docs/plan-een-pakket.md`. Nog te kiezen door Mark: de vijf keuzes in hoofdstuk 6 daarvan.
+- **Eén pakket (29-11-2026).** Portaal en planner worden één geheel voor kantoor, monteur, partner en klant: "de planner moet onder het hele portaal lopen". Werkorders komen bij de planner binnen, zodat kantoor daar kan beoordelen en direct inplannen. Het portaal verhuist van Replit naar de eigen server, en wat niet meer wordt gebruikt (CycleSoftware, Stripe) wordt opgeruimd. Het blijven twee programma's achter één login, één menu en één stijl; het portaal in de planner herbouwen is afgewezen (125.000 regels tegen 12.000, met de geldstromen erin). Uitwerking: `docs/plan-een-pakket.md`. Keuzes van Mark (29-11-2026): beoordelen van nieuwe werkorders op het startscherm met de planning ernaast (eerst als proef); wijzigingen in het portaal via pull requests op GitHub (Replit blijft de bron tot de verhuizing); de server is die van een vriend waar ook de website draait, met Cloudflare; kantoor logt in met een eigen account en 2FA; berichten aan de klant worden vanuit de backoffice geregeld. De afspraak "in het portaal alleen kijken" geldt sindsdien alleen nog voor het draaiende portaal en voor Bumbal, niet voor de code via pull requests.
 - Mark wil Cloudflare gebruiken (29-11-2026) en heeft zijn Cloudflare-account aan Claude gekoppeld. Nog niet gekozen: Cloudflare vóór een server elders, of een ombouw om alles op Cloudflare te draaien.
 
 ## Huidige situatie
@@ -195,7 +195,9 @@ Cloudflare (29-11-2026):
 ## Open vragen
 
 - Eén pakket: de vijf keuzes en de lijst "is dit nog in gebruik" in `docs/plan-een-pakket.md`, hoofdstuk 6.
-- Zijn de zes punten uit "Eerst dichten" van het plan gedicht?
+- Van de zes punten uit "Eerst dichten" is het klantbestand gedicht (29-11-2026, door Mark, nagegaan); de andere vijf lopen via een pull request op het portaal.
+- Eén repository met een algemene naam: verhuist de planner als map naar `IkMaakJeFiets-Portal`? Wacht op bevestiging van Mark.
+- Navragen bij de beheerder van de server: de lijst in `docs/plan-een-pakket.md`, hoofdstuk 6.
 - iPhone-app: welke naam krijgt hij op het beginscherm (nu "IMJF Route")? Krijgt elke monteur een App Store Connect-account (nodig voor interne testers in TestFlight)?
 - Huisstijl: heeft IkMaakJeFiets een licentie voor PP Neue Corp die ook voor de planner geldt? Dan kan de echte letter erin. En: wit op oranje houden (huisstijl) of donkere tekst op oranje (beter leesbaar buiten, op de monteur-pagina)?
 - Cloudflare: ervoor (server elders, kan snel) of alles erop (ombouw)? Bij "ervoor": waar komt de server, en verhuist `ikmaakjefiets.nl` naar Cloudflare of komt er een apart domein?
