@@ -1,6 +1,6 @@
 # Plan: één pakket van portaal en planner
 
-Opgesteld: 2026-11-29. Status: richting en vijf keuzes vastgesteld door Mark op 29-11-2026 (hoofdstuk 6); de lijst "is dit nog in gebruik" staat nog open.
+Opgesteld: 2026-11-29. Status: richting en vijf keuzes vastgesteld door Mark op 29-11-2026 (hoofdstuk 6); de lijst "is dit nog in gebruik" is beantwoord.
 
 Gebaseerd op het lezen van de portaalcode (`Mark-Haytema/IkMaakJeFiets-Portal`, stand 28-11-2026) en de planner (versie 0.15). Er is in het portaal niets gewijzigd en niets gedraaid. Wat alleen in Replit zelf staat (geheimen, instellingen, de grootte van database en opslag) is niet gezien; waar het plan daarop leunt, staat dat erbij.
 
@@ -56,15 +56,16 @@ Klanten en partners loggen al in met een eigen wachtwoord; dat hangt niet aan Re
 
 ### Wat er weg kan
 
-Ongeveer 17.000 tot 18.000 regels (14% van het portaal) en vijf tabellen, zonder dat er iets verandert voor de gebruiker. Afhankelijk van de antwoorden van Mark nog eens ongeveer 10.000 regels.
+Ongeveer 17.000 tot 18.000 regels (14% van het portaal) en vijf tabellen, zonder dat er iets verandert voor de gebruiker. Na de antwoorden van Mark (hoofdstuk 6) komen daar de prijsrekenaar, de externe werkplaatsen, de chat per werkorder, de ongebruikte monteurroutes en de labelprinter bij: ruwweg nog enkele duizenden regels; het precieze getal volgt als is nagegaan wat andere onderdelen er nog van gebruiken.
 
 | Onderdeel | Stand | Oordeel |
 |---|---|---|
 | CycleSoftware (±7.500 regels) | staat sinds 21-09-2026 uit, op een vaste datum in `server/services/cycleSoftwarePolicy.ts`; de lus draait nog maar doet niets | weghalen met zorg: het zit midden in de goedkeurroute. Kolommen in de database laten staan |
-| Stripe (±2.700 regels) | niet in de werkorderstroom; de klantschermen voor abonnementen bieden nog wel een Stripe-betaling aan | weghalen nadat duidelijk is wat de bron voor abonnementen wordt |
+| Stripe (±2.700 regels) | niet in de werkorderstroom; de klantschermen voor abonnementen bieden nog wel een Stripe-betaling aan. Er zijn geen abonnees via Stripe | weghalen; de knoppen "abonnement afsluiten" gaan voorlopig weg, Plug&Pay blijft de bron |
 | Bumbal / FreightLive | actief, in 36 bestanden | vervangen door de planner |
 | Bessy (nog oudere planner), ongebruikte schermen en componenten, testroutes (±5.900 regels) | nergens aangeroepen | weghalen, veilig |
-| Plug&Pay, Aircall, prijsrekenaar, Fast Lane, externe werkplaatsen, chat per werkorder, GA4 | uit de code niet op te maken | vragen aan Mark (lijst in hoofdstuk 6) |
+| Prijsrekenaar in beheer, externe werkplaatsen, chat per werkorder, monteurroutes voor offerte, tijdregistratie en checklist, labelprinter | niet in gebruik (Mark, 29-11-2026) | weghalen |
+| Plug&Pay, Aircall, Fast Lane, kortingscodes, garantie, GA4 | in gebruik (Mark, 29-11-2026) | houden |
 | `attached_assets` (47 MB geplakte teksten, pdf's en meer) | zeven afbeeldingen worden gebruikt | opruimen en nalopen op gevoelige inhoud |
 
 Opgemerkt in het voorbijgaan: sinds CycleSoftware uit staat, worden de Bumbal-notities bij het wijzigen van fietsen niet meer bijgewerkt (de aanroep staat binnen de CycleSoftware-voorwaarde, `server/routes/serviceRequestEndpoints.ts:127-153`). Uit de code afgeleid, niet getest.
@@ -145,7 +146,7 @@ Na stap 2 en 3, in aparte, kleine pull requests:
 1. Veilig: Bessy, ongebruikte schermen en componenten, testroutes, losse scripts.
 2. CycleSoftware: de schakelaar vervangen door vast "Wilmar", daarna de acht blokken uit `server/routes.ts`. Kolommen blijven in de database; de boekhoudgegevens (facturen in Moneybird, claimtabellen) blijven.
 3. Bumbal-code, zodra de proef van stap 3 overal aan staat.
-4. Stripe en wat Mark verder afmeldt (hoofdstuk 6), nadat duidelijk is wat er met bestaande abonnementen gebeurt.
+4. Stripe (er zijn geen abonnees via Stripe; de knoppen "abonnement afsluiten" gaan voorlopig weg) en wat Mark verder heeft afgemeld: de prijsrekenaar in beheer, de externe werkplaatsen, de chat per werkorder, de monteurroutes voor offerte, tijdregistratie en checklist, en de labelprinter. Tabellen blijven in de database staan.
 5. `attached_assets` en de map van de Replit-agent.
 
 ### Stap 5. Eén login, één menu, één stijl, en Nieuw binnen (middel tot groot)
@@ -163,7 +164,7 @@ Alles in deze stap wordt op Replit in gebruik genomen en bewezen voordat er iets
 2. **Database:** de gewone PostgreSQL-driver in plaats van die van Neon.
 3. **Kantoorlogin:** een eigen login naast die van Replit (zie keuze 4); medewerkers overzetten; daarna de Replit-login uit.
 4. **Bestanden:** één opslaglaag in plaats van drie, op S3-achtige opslag (Cloudflare R2). Het kopiëren van bestaande bestanden moet vanaf Replit gebeuren, omdat de opslag daar alleen van binnenuit bereikbaar is.
-5. **Instellingen:** de lijst van ongeveer 150 omgevingsvariabelen nalopen; wat bij CycleSoftware, Stripe en Bumbal hoort vervalt met stap 4.
+5. **Instellingen:** de lijst van ongeveer 150 omgevingsvariabelen nalopen; wat bij CycleSoftware, Stripe, Bumbal, de prijsrekenaar en de labelprinter hoort vervalt met stap 4.
 
 ### Stap 7. Verhuizen (middel, hoog risico, één avond)
 
@@ -236,22 +237,24 @@ Eén bron kiezen voor wat nu op twee plekken staat: servicegebied-zones (portaal
 5. **Wie stuurt welke berichten aan de klant?**
    Voorstel: de planner alles over de afspraak, het portaal alles over reparatie en factuur.
 
-### Is dit nog in gebruik? (ja of nee)
+### Is dit nog in gebruik? Antwoorden van Mark (29-11-2026)
 
-1. Verkoop je nog abonnementen via Plug&Pay?
-2. Zijn er betalende abonnees die via Stripe zijn ingestapt?
-3. Mogen de knoppen "abonnement afsluiten" voorlopig weg?
-4. Gebruikt kantoor Aircall nog?
-5. Gebruikt iemand de prijsrekenaar in beheer?
-6. Staat Fast Lane aan, of wil je het houden?
-7. Besteed je werk uit via "Externe Werkplaatsen"?
-8. Worden kortingscodes nog uitgegeven?
-9. Dienen klanten garantieaanvragen in via het portaal?
-10. Maken monteurs offertes, tijdregistratie of checklists in het portaal, of alleen in Wilmar?
-11. Gebruikt kantoor de chat per werkorder nog, naast de interne memo's?
-12. Meet GA4 nog conversies voor Google Ads?
-13. Is CycleSoftware opgezegd en is er een laatste export?
-14. Wordt de Zebra-labelprinter gebruikt? (De server belt die printer rechtstreeks aan; vanaf een andere server moet dat opnieuw worden ingericht.)
+| # | Vraag | Antwoord | Gevolg |
+|---|---|---|---|
+| 1 | Verkoop je nog abonnementen via Plug&Pay? | Ja | Plug&Pay blijft de bron voor abonnementen |
+| 2 | Zijn er betalende abonnees die via Stripe zijn ingestapt? | Nee | Stripe kan weg zonder dat er abonnementen hoeven te worden overgezet |
+| 3 | Mogen de knoppen "abonnement afsluiten" voorlopig weg? | Ja | de Stripe-betaling verdwijnt uit de klantschermen; het overzicht van een bestaand abonnement blijft |
+| 4 | Gebruikt kantoor Aircall nog? | Ja | houden |
+| 5 | Gebruikt iemand de prijsrekenaar in beheer? | Nee | weghalen; eerst nagaan wat de aanvraag van de klant er nog van gebruikt (prijsindicatie, toeslagen) |
+| 6 | Staat Fast Lane aan, of wil je het houden? | Ja | houden; Fast Lane telt in de planner als voorrang |
+| 7 | Besteed je werk uit via "Externe Werkplaatsen"? | Nee | weghalen; tabellen blijven in de database staan |
+| 8 | Worden kortingscodes nog uitgegeven? | Ja | houden |
+| 9 | Dienen klanten garantieaanvragen in via het portaal? | Ja | houden |
+| 10 | Maken monteurs offertes, tijdregistratie of checklists in het portaal, of alleen in Wilmar? | Alleen in Wilmar | de routes daarvoor in het portaal (door geen scherm gebruikt) kunnen weg |
+| 11 | Gebruikt kantoor de chat per werkorder nog, naast de interne memo's? | Nee | de chat kan weg; de interne memo's blijven |
+| 12 | Meet GA4 nog conversies voor Google Ads? | Ja | houden |
+| 13 | Is CycleSoftware opgezegd en is er een laatste export? | Ja, opgezegd | weghalen kan; of er een laatste export is gemaakt is niet gezegd |
+| 14 | Wordt de Zebra-labelprinter gebruikt? | Nee | de printerroute kan weg; bij de verhuizing hoeft er niets voor te worden ingericht |
 
 ### Verder
 
