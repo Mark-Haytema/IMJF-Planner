@@ -60,6 +60,7 @@ export function maakNieuwBinnen({ icoon, details, ritKleur, naarPlanbord, bijGew
   const keuzes = new Map();    // ticket-id -> { werksoort?, duur_min?, optie? }: wat kantoor heeft aangepast of gekozen
   const dagen = new Map();     // datum -> { op, data }: de ritten van die dag, voor de kleine kaart
   let kaart = null, laag = null, kaartNr = 0;
+  let schuif = null, toonGekozen = false; // waar de lijst stond voor een verversing, en of het gekozen kaartje daarna in beeld moet komen
 
   const telEl = h('p', { class: 'nb-tel' });
   const proefEl = h('span', { class: 'nb-proef', hidden: true }, 'Proef · nagebootst portaal');
@@ -111,6 +112,14 @@ export function maakNieuwBinnen({ icoon, details, ritKleur, naarPlanbord, bijGew
         h('span', { class: 'nb-tijd' }, geleden(t.wachtend_min)));
     }));
   }
+  /** Schuift alleen de lijst zelf (niet de pagina) tot het gekozen kaartje in beeld staat: omlaag in de kolom, opzij in de strook. */
+  function inBeeld() {
+    const k = lijstEl.querySelector('[aria-selected="true"]');
+    if (!k) return;
+    const a = k.getBoundingClientRect(), b = lijstEl.getBoundingClientRect();
+    if (a.left < b.left) lijstEl.scrollLeft -= b.left - a.left + 8; else if (a.right > b.right) lijstEl.scrollLeft += a.right - b.right + 8;
+    if (a.top < b.top) lijstEl.scrollTop -= b.top - a.top + 8; else if (a.bottom > b.bottom) lijstEl.scrollTop += a.bottom - b.bottom + 8;
+  }
   function markeerLijst() {
     for (const k of lijstEl.children) { const aan = String(k.dataset.id) === String(gekozen); k.setAttribute('aria-selected', String(aan)); k.tabIndex = aan ? 0 : -1; }
   }
@@ -130,8 +139,7 @@ export function maakNieuwBinnen({ icoon, details, ritKleur, naarPlanbord, bijGew
   function kies(id, { direct = false } = {}) {
     if (id === gekozen) return;
     gekozen = id; detail = null; detailFout = null;
-    markeerLijst();
-    lijstEl.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    markeerLijst(); inBeeld();
     tekenTicket(); tekenPlan();
     clearTimeout(wachtTimer); wachtTimer = null;
     if (direct) laadDetail(); else wachtTimer = setTimeout(() => { wachtTimer = null; laadDetail(); }, 160);
@@ -355,7 +363,7 @@ export function maakNieuwBinnen({ icoon, details, ritKleur, naarPlanbord, bijGew
       tickets = tickets.filter(x => x.id !== t.id);
       keuzes.delete(t.id); dagen.clear();
       gekozen = (tickets[i] || tickets[i - 1])?.id ?? null;
-      detail = null; detailFout = null; bezig = false;
+      detail = null; detailFout = null; bezig = false; toonGekozen = true;
       teken();
       if (gekozen != null) { laadDetail(); lijstEl.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true }); }
       bijGewijzigd();
@@ -407,7 +415,7 @@ export function maakNieuwBinnen({ icoon, details, ritKleur, naarPlanbord, bijGew
         else await beslis('afwijzen', { reden: toelichting }, (_u, tk) => ({ tekst: `${tk.klant.naam}: afgewezen (${toelichting}).` }));
       } },
       h('h2', { id: 'nb-venster-kop' }, wacht ? 'In afwachting zetten' : 'Werkorder afwijzen'),
-      h('p', { class: 'zacht' }, `Werkorder ${t.nummer}, ${t.klant.naam}. `, wacht ? 'Het ticket gaat uit deze lijst; er wordt niets ingepland.' : 'Het ticket gaat uit deze lijst en komt niet in de planning.', bron === 'nagebootst' ? ' Proef: er gaat geen bericht naar de klant.' : ' Het portaal voert het besluit uit.'),
+      h('p', { class: 'zacht' }, `Werkorder ${t.nummer} van ${t.klant.naam}: `, wacht ? 'het ticket gaat uit deze lijst en er wordt niets ingepland.' : 'het ticket gaat uit deze lijst en komt niet in de planning.', bron === 'nagebootst' ? ' Proef: er gaat geen bericht naar de klant.' : ' Het portaal voert het besluit uit.'),
       keuze,
       h('label', { for: 'nb-reden-tekst' }, wacht ? 'Toelichting (verplicht bij "Anders")' : 'Reden van afwijzen'), tekst, fout,
       h('div', { class: 'rij nb-venster-knoppen' }, knop, h('button', { type: 'button', onclick: () => dlg.close() }, 'Annuleren'))));
@@ -448,7 +456,7 @@ export function maakNieuwBinnen({ icoon, details, ritKleur, naarPlanbord, bijGew
     rasterEl.hidden = n === 0;
     el.classList.toggle('leeg', n === 0);
     tekenStatus();
-    tekenLijst();
+    tekenLijst(); inBeeld();
   }
   function teken() { tekenRand(); tekenTicket(); tekenPlan(); }
 
@@ -457,6 +465,7 @@ export function maakNieuwBinnen({ icoon, details, ritKleur, naarPlanbord, bijGew
    * ticket weg, dan schuift het volgende naar voren. Geeft de bron terug: bij 'uit' zet beheer.js het blok niet in het scherm.
    */
   async function laad() {
+    schuif = { links: lijstEl.scrollLeft, boven: lijstEl.scrollTop };
     let d;
     try { d = await api('/beheer/nieuw'); }
     catch (e) { if (e.status === 401) throw e; d = { bron, tickets, afwachting_redenen: redenen, fout: e.message }; }
@@ -468,15 +477,26 @@ export function maakNieuwBinnen({ icoon, details, ritKleur, naarPlanbord, bijGew
     if (!tickets.some(t => t.id === gekozen)) gekozen = (tickets[Math.max(0, oudeIndex)] || tickets.at(-1))?.id ?? null;
     for (const id of keuzes.keys()) if (!tickets.some(t => t.id === id)) keuzes.delete(id);
     const ander = gekozen !== vorige;
-    if (ander) { detail = null; detailFout = null; }
+    if (ander) { detail = null; detailFout = null; toonGekozen = true; }
     // Alleen de lijst wordt bijgewerkt; het ticket en de mogelijkheden worden met rust gelaten zolang hetzelfde ticket gekozen is.
     metFocus(ander || !ticketEl.firstChild ? teken : tekenRand);
     if (gekozen != null && !detail && !detailFout && ladenVoor !== gekozen && !wachtTimer) laadDetail();
     // Staat het ticket er al een tijd, dan worden de mogelijkheden stil ververst, behalve als iemand er net in bezig is.
     else if (detail && Date.now() - detail.op > DETAIL_OUD_MS && !bezig && !planEl.contains(document.activeElement)) laadDetail({ stil: true });
-    requestAnimationFrame(() => { if (kaart && kaartEl.isConnected) kaart.invalidateSize(); });
+    requestAnimationFrame(naTonen);
     return bron;
   }
+  /**
+   * Het blok staat (opnieuw) in het scherm. Een element dat opnieuw wordt neergezet vergeet hoe ver het was geschoven:
+   * de lijst gaat terug naar waar hij stond, en na een besluit of een nieuwe keuze komt het gekozen kaartje in beeld.
+   */
+  function naTonen() {
+    if (!el.isConnected) return;
+    if (schuif) { lijstEl.scrollLeft = schuif.links; lijstEl.scrollTop = schuif.boven; }
+    if (toonGekozen) { toonGekozen = false; inBeeld(); }
+    schuif = { links: lijstEl.scrollLeft, boven: lijstEl.scrollTop };
+    if (kaart && kaartEl.isConnected) kaart.invalidateSize();
+  }
 
-  return { el, laad, aantal: () => tickets.length };
+  return { el, laad, naTonen, aantal: () => tickets.length };
 }

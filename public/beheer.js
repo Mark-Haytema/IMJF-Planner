@@ -1074,6 +1074,7 @@ async function vandaagScherm() {
   const rechts = h('div', { class: 'kaart' }, h('h2', {}, 'Ritten van vandaag'), d.ritten.length ? d.ritten.map(ritKaart) : h('p', { class: 'zacht' }, 'Geen ritten vandaag. Zet ritten open onder Ritten, of leg een vaste week vast.'));
   const delen = [kop, bronNieuw !== 'uit' ? nieuwBinnen.el : null, punten.length ? aandachtKaart(punten) : null, tegels, h('div', { class: 'dash-raster' }, h('div', { class: 'kaart kaartkaart' }, dashKaartEl, h('div', { class: 'legenda' }, d.ritten.map((r, ri) => h('span', {}, h('span', { class: 'stip', style: `background:${RITKLEUR[ri % RITKLEUR.length]}` }), r.monteur_naam)))), h('div', {}, rechts, week))];
   requestAnimationFrame(() => {
+    nieuwBinnen.naTonen(); // het blok staat nu (opnieuw) in het scherm: de lijst terug op zijn plek, de kleine kaart op maat
     if (!dashKaart) { dashKaart = maakKaart(dashKaartEl, d.depot, 11); dashLaag = L.layerGroup().addTo(dashKaart); }
     dashKaart.invalidateSize(); dashLaag.clearLayers();
     const alle = [[d.depot.lat, d.depot.lon]];

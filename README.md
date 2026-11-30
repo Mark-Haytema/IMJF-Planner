@@ -1,4 +1,4 @@
-# IMJF planner (versie 0.15)
+# IMJF planner (versie 0.16)
 
 Eigen routeplanner voor IkMaakJeFiets, als vervanging van Bumbal. Eén losse applicatie met vier schermen en VROOM als rekenmotor:
 
@@ -22,6 +22,18 @@ Het bestaande portaal (op Replit) blijft waar het is. Het enige wat daar verande
 3. Op het sluitmoment wordt elke rit automatisch geoptimaliseerd. Kantoor kan op het planbord bijsturen (slepen, verdelen over monteurs) en klikt **Zet vast**. Elke klant krijgt dan een tijdvak van een uur.
 4. De monteur start zijn dienst op `/monteur`, meldt per stop "ik ga erheen", "aangekomen" en "klaar" of "niet gelukt".
 5. De klant ziet op `/volg/...` het tijdvak van een uur, dat meeschuift met de werkelijke voortgang. Zodra de monteur naar hém onderweg is, verschijnt de kaart met de live positie.
+
+## Nieuw in versie 0.16: proef "Nieuw binnen" op het startscherm
+
+Eerste bouwsteen van het ene pakket van portaal en planner (`docs/plan-een-pakket.md`). Het ontwerp staat in `docs/ontwerp-0.16/`, schermafbeeldingen in `docs/schermen-0.16/`.
+
+- Op het startscherm **Vandaag** staat, direct onder het zwarte blok, **Nieuw binnen**: links de werkorders die op beoordeling wachten, in het midden het gekozen ticket (klant, adres, fiets en klacht, foto's, soort klus en duur), rechts **Inplannen** met een kaartje en de eerste mogelijkheden voor dat adres.
+- Vier handelingen: **Goedkeuren en inplannen** (boekt het gekozen moment; de klant krijgt de bevestiging), **Klant laten kiezen** (de klant krijgt de planlink), **In afwachting** (met reden) en **Afwijzen** (met reden).
+- Dit is een **proef tegen een nagebootst portaal**: de tickets zijn verzonnen en op het scherm staat "Proef · nagebootst portaal". Het echte portaal is nog niet gekoppeld. De naad zit in `src/portaalbron.js`; de keuze loopt via `PORTAAL_BRON` (`uit` is de standaard, `nagebootst` voor de proef, later `portaal`). Met `uit` bestaat het onderdeel niet en is de planner zoals hij was.
+- De lokale testomgeving (`start-lokaal.command`) start met de proef aan en zet acht proeftickets klaar; `npm run proeftickets` zet de proef terug naar het begin.
+- WhatsApp per werkorder: een werkorder kan nu zonder toestemming voor WhatsApp staan (`whatsapp_toestemming`); dan gaat er geen WhatsApp uit. Bestaande werkorders en de bestaande portaal-API merken er niets van.
+
+Tests: 103.
 
 ## Nieuw in versie 0.15: de monteur-pagina wordt een app, kantoor zoekt overal
 

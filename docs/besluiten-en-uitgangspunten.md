@@ -82,7 +82,18 @@ Cloudflare (29-11-2026):
 - De koppeling "Cloudflare Developer Platform" kan Workers bekijken en KV, R2, D1 en Hyperdrive beheren, en de documentatie doorzoeken. DNS, tunnels en Zero Trust zitten er niet in; dat gaat via het dashboard. Cloudflare meldt dat deze koppeling is verouderd.
 - Volgens de documentatie van Cloudflare (29-11-2026) is de schijf van een Container tijdelijk en stopt een Container bij inactiviteit; Containers vragen het betaalde Workers-abonnement (5 dollar per maand). De database van de planner kan daar niet draaien, en Cloudflare heeft zelf geen PostgreSQL.
 
-## Stand: versie 0.15 (29-11-2026, op de tak `claude/laughing-ride-60lgyh`, pull request 1, nog niet op `main`)
+## Stand: versie 0.16 (30-11-2026, op de tak `claude/laughing-ride-60lgyh`, pull request 1, nog niet op `main`)
+
+- Proef "Nieuw binnen" op het startscherm Vandaag: werkorders uit het portaal beoordelen en direct inplannen, tegen een nagebootst portaal (`PORTAAL_BRON=nagebootst`, tabel `proeftickets`). Standaard staat het uit en is de planner ongewijzigd.
+- De naad met het portaal is `src/portaalbron.js`: lijst, één ticket, goedkeuren, afwijzen. De vorm van een ticket staat daar bovenaan en is de afspraak tussen de twee programma's. Het portaal blijft de beslissing uitvoeren (Wilmar, e-mail, logboek).
+- `optiesVoorKantoor()` in `src/planning.js` rekent mogelijkheden uit voor een adres zonder dat er al een werkorder is, met monteur, aantal stops en extra rijtijd. "Past in de route" is bij hooguit 15 minuten extra; die grens is een eerste keuze.
+- Nieuwe kolom `werkorders.whatsapp_toestemming` (standaard waar): zonder toestemming gaat er geen WhatsApp uit.
+- Interne instructies uit een ticket staan in de kantoornotitie van de werkorder; de monteur ziet ze nog niet. Foto's en prijsindicatie gaan nog niet mee naar de werkorder.
+- Tests: 103 (102 geslaagd, 1 overgeslagen zonder VROOM).
+- Niet bekeken: het echte portaal; VROOM (alleen de ingebouwde rekenmotor); de Docker-omgeving van `start-lokaal.command` met de proef; twee kantoorgebruikers tegelijk; Safari, Firefox en een echte telefoon. Wat er later met een ticket "in afwachting" gebeurt is niet gebouwd.
+- In het portaal (aparte repository) staan twee pull requests open: de eerste dicht de gevonden gaten en voegt automatische tests toe; de tweede is een testopstelling waarmee het portaal buiten Replit start (concept). Het portaal draait daarmee in deze werkomgeving met een lege testdatabase en verzonnen gegevens.
+
+### Uit 0.15 (29-11-2026)
 
 - Aanleiding: Mark zag de app in de simulator (iPhone 16) en vroeg om de hele planner na te lopen op wat ontbreekt. Bouwen op zijn eigen iPhone lukte nog niet: Xcode 16.2 kent iOS 27 niet; hij werkt macOS en Xcode bij.
 - Monteur-app: tabbalk (Vandaag, Kaart, Berichten, Meer), volgende stop als grote kaart, berichten met kantoor, klantgeschiedenis, handtekening bij het akkoord, komende dagen, dagoverzicht, keuze van navigatie-app, melding bij een aangepaste route. De code staat in modules onder `public/monteur/`.
