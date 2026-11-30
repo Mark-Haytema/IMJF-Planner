@@ -265,3 +265,7 @@ CREATE TABLE IF NOT EXISTS proeftickets (
   beslist_door text,
   werkorder_id int
 );
+-- Het echte portaal (PORTAAL_BRON=portaal): een werkorder waarvan het portaal de goedkeuring niet heeft bevestigd (geen
+-- antwoord gekregen). Hij blijft staan zonder bericht aan de klant tot is nagegaan of het besluit is aangekomen
+-- (src/routes/beheer5.js, rondOnzekerAf). Altijd false zolang de koppeling niet wordt gebruikt.
+ALTER TABLE werkorders ADD COLUMN IF NOT EXISTS portaal_onzeker boolean NOT NULL DEFAULT false;

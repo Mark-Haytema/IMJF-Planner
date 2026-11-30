@@ -49,13 +49,16 @@ export async function eisBeheer(req, _res, next) {
   // Een eigen account telt alleen zolang het bestaat en actief is; de rol komt uit de database, niet uit het cookie.
   if (s.gid != null) {
     try {
-      const [g] = await q('SELECT naam, rol FROM gebruikers WHERE id=$1 AND actief', [s.gid]);
+      const [g] = await q('SELECT naam, rol, email FROM gebruikers WHERE id=$1 AND actief', [s.gid]);
       if (!g) return next(new Fout(401, 'Niet ingelogd'));
-      s.naam = g.naam; s.niveau = g.rol;
+      s.naam = g.naam; s.niveau = g.rol; s.email = g.email;
     } catch (e) { return next(e); }
   }
   // Wie is er ingelogd: een eigen account, of het gedeelde beheerwachtwoord (dan "Beheer" met alle rechten).
   req.gebruiker = { id: s.gid ?? null, naam: s.naam || 'Beheer', rol: s.niveau || 'beheerder' };
+  // Het e-mailadres (voor de koppeling met het portaal) komt uit de database, nooit uit het cookie; met het gedeelde
+  // wachtwoord is er geen. Niet opsombaar: wat de planner over de ingelogde gebruiker teruggeeft blijft zoals het was.
+  Object.defineProperty(req.gebruiker, 'email', { value: s.gid != null ? s.email || null : null, enumerable: false });
   next();
 }
 

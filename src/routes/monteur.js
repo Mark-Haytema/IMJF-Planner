@@ -96,7 +96,8 @@ monteur.post('/stop/:id/:actie', veilig(async (req, res, next) => {
   switch (req.params.actie) {
     case 'onderweg':
       if (wo.status !== 'ingepland') throw new Fout(409, 'Deze stop is al gestart of afgemeld');
-      await q(`UPDATE werkorders SET status='ingepland' WHERE rit_id=$1 AND status='onderweg'`, [rit.id]);
+      // Een andere stop die als "onderweg" stond gaat terug naar ingepland; ook dat hoort het portaal te weten.
+      for (const terug of await q(`UPDATE werkorders SET status='ingepland' WHERE rit_id=$1 AND status='onderweg' RETURNING id`, [rit.id])) meldPortaal(terug.id);
       await q(`UPDATE werkorders SET status='onderweg' WHERE id=$1`, [wo.id]);
       await stuurKlantbericht(wo, 'onderweg');
       break;

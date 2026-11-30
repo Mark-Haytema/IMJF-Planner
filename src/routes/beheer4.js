@@ -55,12 +55,12 @@ beheer4.post('/monteurberichten/:monteurId', veilig(async (req, res) => {
 
 // ---- Tellers voor het menu -----------------------------------------------------------------------
 /** Het menu vraagt dit elke halve minuut op: alleen aantallen, geen lijsten. */
-beheer4.get('/tellers', veilig(async (_req, res) => {
+beheer4.get('/tellers', veilig(async (req, res) => {
   const [t] = await q(
     `SELECT (SELECT count(*)::int FROM meldingen WHERE organisatie_id=$1 AND afgehandeld_op IS NULL) AS meldingen,
             (SELECT count(*)::int FROM monteurberichten WHERE organisatie_id=$1 AND van = 'monteur' AND gelezen_op IS NULL) AS berichten`, [ORG]);
   // nieuw (0.16): tickets uit het portaal die op beoordeling wachten; 0 zolang PORTAAL_BRON uit staat.
-  res.json({ meldingen: t.meldingen, berichten: t.berichten, aandacht: (await aandacht(ORG)).length, nieuw: await aantalNieuw() });
+  res.json({ meldingen: t.meldingen, berichten: t.berichten, aandacht: (await aandacht(ORG)).length, nieuw: await aantalNieuw(req.gebruiker) });
 }));
 
 // ---- Zoeken overal -------------------------------------------------------------------------------

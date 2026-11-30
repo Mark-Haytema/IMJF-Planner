@@ -382,14 +382,14 @@ test('Nieuw binnen', { skip: !heeftDb && 'DATABASE_URL niet gezet' }, async t =>
       assert.equal((await post(`/api/beheer/nieuw/${over.id}/afwijzen`, { reden: 'x' })).status, 404);
       assert.equal((await stand(over.id)).status, 'nieuw', 'er is niets beslist');
       assert.equal((await haal('/api/beheer/dag/2026-11-17')).status, 200);
-      // Het echte portaal is nog niet gebouwd: de lijst is leeg met een duidelijke reden erbij, en de teller blijft op 0.
-      // Het startscherm en het menu breken daar niet van.
+      // Het echte portaal, maar zonder adres en sleutel: de lijst is leeg met een duidelijke reden erbij, en de teller
+      // blijft op 0. Het startscherm en het menu breken daar niet van. (De koppeling zelf: test/portaalkoppeling.test.js.)
       process.env.PORTAAL_BRON = 'portaal';
       const res = await haal('/api/beheer/nieuw');
       assert.deepEqual([res.status, res.data.bron, res.data.tickets], [200, 'portaal', []]);
-      assert.match(res.data.fout, /nog niet gebouwd/);
+      assert.match(res.data.fout, /niet ingesteld \(PORTAAL_API_URL en PORTAAL_API_SLEUTEL\)/);
       assert.equal((await haal('/api/beheer/tellers')).data.nieuw, 0);
-      assert.equal((await post(`/api/beheer/nieuw/${over.id}/afwijzen`, { reden: 'x' })).status, 501);
+      assert.equal((await post(`/api/beheer/nieuw/${over.id}/afwijzen`, { reden: 'x' })).status, 424);
       assert.equal((await stand(over.id)).status, 'nieuw');
     } finally { process.env.PORTAAL_BRON = 'nagebootst'; }
     assert.equal(await inLijst(over.id), true);

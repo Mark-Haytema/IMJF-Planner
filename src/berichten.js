@@ -186,8 +186,10 @@ export async function meldPortaal(woId, poging = 1) {
     const v = klantVenster(wo, o.instellingen);
     const body = JSON.stringify({
       referentie: wo.extern_ref, status: wo.status, datum: wo.datum, tijdvak: wo.tijdvak_code,
+      // Het tijdvak dat de klant koos als tijden, zodat het portaal het kan tonen zonder de codes van de planner te kennen.
+      tijdvak_van: wo.rit_id && wo.venster_van != null ? minTekst(wo.venster_van) : null, tijdvak_tot: wo.rit_id && wo.venster_tot != null ? minTekst(wo.venster_tot) : null,
       verwacht_van: v ? minTekst(v.van) : null, verwacht_tot: v ? minTekst(v.tot) : null,
-      reden: wo.afmeld_reden, notitie: wo.monteur_notitie, beoordeling: wo.beoordeling, beoordeling_tekst: wo.beoordeling_tekst, volg_url: volgUrl(wo),
+      reden: wo.afmeld_reden, notitie: wo.monteur_notitie, beoordeling: wo.beoordeling, beoordeling_tekst: wo.beoordeling_tekst, volg_url: volgUrl(wo), plan_url: planUrl(wo),
     });
     const headers = { 'Content-Type': 'application/json' };
     if (process.env.PORTAL_WEBHOOK_SECRET) headers['X-Planner-Signature'] = crypto.createHmac('sha256', process.env.PORTAL_WEBHOOK_SECRET).update(body).digest('hex');

@@ -324,6 +324,7 @@ export async function berekenEta(ritId) {
         await q('UPDATE werkorders SET vertraging_gemeld_min=$2 WHERE id=$1', [s.id, eta]);
         await stuurKlantbericht({ ...s, eta_min: eta }, 'vertraging', { datum: rit.datum });
         await log(s.id, `Vertragingsbericht gestuurd: verwacht rond ${minTekst(eta)}`);
+        meldPortaal(s.id); // het uur dat de klant nu verwacht, ook voor de statuspagina van het portaal
       }
     }
     t = eta + s.duur_min;

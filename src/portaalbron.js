@@ -1,16 +1,19 @@
-// De bron van tickets voor "Nieuw binnen" (proef, 0.16): werkorders die in het portaal zijn aangemaakt en die kantoor
+// De bron van tickets voor "Nieuw binnen" (0.16): werkorders die in het portaal zijn aangemaakt en die kantoor
 // nog moet beoordelen. Dit bestand is de enige naad tussen de planner en het portaal voor dat onderdeel: het scherm en
-// de API (src/routes/beheer5.js) kennen alleen de vier functies hieronder, niet waar de tickets vandaan komen.
+// de API (src/routes/beheer5.js) kennen alleen de functies hieronder, niet waar de tickets vandaan komen.
 //
-//   nieuweTickets()              -> lijst van tickets die beoordeeld moeten worden
-//   ticket(id)                   -> één ticket (ook als het al is beoordeeld), of null
+//   nieuweTickets(door)          -> lijst van tickets die beoordeeld moeten worden
+//   ticket(id, door)             -> één ticket (ook als het al is beoordeeld), of null
 //   keurGoed(id, besluit, door)  -> legt de goedkeuring vast bij de bron
 //   wijsAf(id, reden, door)      -> legt de afwijzing vast bij de bron
+//   foto(id, nr, door)           -> één foto van een ticket ({ type, data }), of null; alleen de bron 'portaal' heeft dit nodig
+//
+// `door` is wie er in de planner handelt: { naam, email } van de ingelogde kantoorgebruiker (een losse naam mag ook).
 //
 // Welke uitvoering erachter zit bepaalt de omgevingsvariabele PORTAAL_BRON:
 //   uit         (standaard) het onderdeel bestaat niet: geen blok op het startscherm, tellers op 0
 //   nagebootst  een eigen tabel `proeftickets`, gevuld met verzonnen tickets door `npm run proeftickets`
-//   portaal     het echte portaal. NOG NIET GEBOUWD: de plek staat klaar, elke aanroep geeft een duidelijke fout.
+//   portaal     het echte portaal, via de API onder <PORTAAL_API_URL>/api/planner (zie verderop)
 //
 // Een ticket heeft deze vorm; dit is de afspraak tussen de twee programma's:
 //   { id, nummer, binnen: ISO-tijd, bron: 'klant'|'partner'|'kantoor', partner: tekst|null,
@@ -26,22 +29,29 @@
 //
 // Het besluit dat keurGoed meekrijgt:
 //   { wijze: 'inplannen'|'klant_kiest'|'afwachting'|'zonder_planning',
-//     datum?, tijdvak?, werksoort?, duur_min?,        bij inplannen en klant_kiest: wat kantoor koos
+//     datum?, tijdvak?, tijdvak_van?, tijdvak_tot?,   bij inplannen: wat kantoor koos (tijden als 'UU:MM')
+//     werksoort?, duur_min?,                          bij inplannen en klant_kiest
 //     reden?, toelichting?,                           bij afwachting: een code uit AFWACHTING_REDENEN en vrije tekst
 //     werkorder?: { id, extern_ref, plan_url } }      de werkorder die de planner ervoor heeft aangemaakt
 //
-// WAT DE ECHTE UITVOERING ('portaal') LATER MOET DOEN
-// Dezelfde vier functies, maar via de API van het portaal (een adres en een sleutel in de omgeving, bijvoorbeeld
-// PORTAAL_API_URL en PORTAAL_API_SLEUTEL):
-//   nieuweTickets  GET   <portaal>/…/tickets?status=te-beoordelen    -> de lijst, in de vorm hierboven (zie normaliseer)
-//   ticket         GET   <portaal>/…/tickets/:id                     -> één ticket met zijn status
-//   keurGoed       POST  <portaal>/…/tickets/:id/goedkeuren          met het besluit en wie het nam
-//   wijsAf         POST  <portaal>/…/tickets/:id/afwijzen            met de reden en wie het nam
-// De beslissing wordt door het portaal UITGEVOERD, zoals nu: Wilmar, de e-mail over de reparatie en het logboek van
+// DE UITVOERING 'portaal'
+// Dezelfde functies, via de API van het portaal. Instellingen:
+//   PORTAAL_API_URL       het adres van het portaal, bijvoorbeeld https://portal.ikmaakjefiets.nl
+//   PORTAAL_API_SLEUTEL   de gedeelde sleutel (in het portaal: PLANNER_API_KEY); blijft op de server
+//   PORTAAL_GEBRUIKER     e-mailadres waarmee gehandeld wordt als de ingelogde gebruiker er geen heeft (wie met het
+//                         gedeelde ADMIN_PASSWORD inlogt), en voor wat zonder gebruiker gebeurt (de teller in het menu)
+// Elke aanroep stuurt de sleutel mee en, in de kop X-Planner-Gebruiker, het e-mailadres van wie handelt. Het portaal
+// laat alleen een actieve beheerder of moderator toe en schrijft het besluit op diens naam in zijn logboek.
+//   nieuweTickets  GET   /api/planner/tickets
+//   ticket         GET   /api/planner/tickets/:id
+//   foto           GET   /api/planner/tickets/:id/fotos/:nr
+//   keurGoed       POST  /api/planner/tickets/:id/goedkeuren   met het besluit
+//   wijsAf         POST  /api/planner/tickets/:id/afwijzen     met { reden }
+// De beslissing wordt door het portaal UITGEVOERD, zoals altijd: Wilmar, de e-mail over de reparatie en het logboek van
 // het portaal blijven daar. De planner regelt alleen de afspraak (werkorder, rit, berichten over de afspraak).
-// Het portaal moet een ticket dat al is beoordeeld weigeren (409), zodat twee mensen niet hetzelfde ticket beslissen,
-// en mag bij goedkeuren NIET zelf nog een werkorder bij de planner aanmelden: die staat er dan al (besluit.werkorder).
-// Foto's levert het portaal als adressen die de browser van kantoor kan openen.
+// Het portaal weigert een ticket dat al is beoordeeld (409) en meldt bij goedkeuren NIET zelf nog een werkorder bij de
+// planner aan: die staat er dan al (besluit.werkorder). De status van de afspraak gaat terug via meldPortaal
+// (src/berichten.js) naar <portaal>/api/planner/status.
 import { q } from './db.js';
 import { Fout } from './auth.js';
 import { nuMoment } from './tijd.js';
@@ -90,11 +100,13 @@ export function normaliseer(t, id = t.id, status = t.status) {
 const alsId = id => (/^\d{1,9}$/.test(String(id)) ? Number(id) : null);
 const uitRij = rij => normaliseer(rij.gegevens, rij.id, rij.status);
 
+const naamVan = door => String((door && typeof door === 'object' ? door.naam : door) || 'kantoor').slice(0, 80);
+
 async function beslis(id, status, besluit, door) {
   const nr = alsId(id);
   const [rij] = nr ? await q(
     `UPDATE proeftickets SET status=$2, besluit=$3, beslist_op=$4, beslist_door=$5, werkorder_id=$6 WHERE id=$1 AND status='nieuw' RETURNING id`,
-    [nr, status, JSON.stringify(besluit), nuMoment(), String(door || 'kantoor').slice(0, 80), besluit.werkorder?.id ?? null]) : [];
+    [nr, status, JSON.stringify(besluit), nuMoment(), naamVan(door), besluit.werkorder?.id ?? null]) : [];
   if (rij) return { ok: true };
   const [bestaat] = nr ? await q('SELECT status FROM proeftickets WHERE id=$1', [nr]) : [];
   if (!bestaat) throw new Fout(404, 'Ticket niet gevonden');
@@ -109,25 +121,151 @@ const nagebootst = {
   },
   keurGoed: (id, besluit, door) => beslis(id, besluit.wijze === 'afwachting' ? 'afwachting' : 'goedgekeurd', besluit, door),
   wijsAf: (id, reden, door) => beslis(id, 'afgewezen', { wijze: 'afgewezen', reden }, door),
+  foto: async () => null, // de nagebootste tickets wijzen naar plaatjes op de eigen site
 };
 
-// ---- Uitvoering: portaal (nog niet gebouwd) ---------------------------------------------------------
-const nogNiet = async () => { throw new Fout(501, 'De koppeling met het echte portaal is nog niet gebouwd. Zet PORTAAL_BRON op "nagebootst" of "uit".'); };
-const portaal = { nieuweTickets: nogNiet, ticket: nogNiet, keurGoed: nogNiet, wijsAf: nogNiet };
+// ---- Uitvoering: portaal ----------------------------------------------------------------------------
+const LEES_MS = 8000, BESLUIT_MS = 20000, FOTO_MAX = 15 * 1024 * 1024;
+// De status waarmee een probleem bij het portaal naar het scherm gaat. Bewust geen 5xx: dan vervangt de planner de
+// melding door "Er ging iets mis" en schrijft hij een eigen fout weg, terwijl kantoor juist moet lezen wat er aan de hand is.
+export const BUITEN = 424;
+
+/** Adres en sleutel van het portaal; ontbreekt er een, dan een duidelijke melding (ook in de lijst op het scherm). */
+function instelling() {
+  const basis = String(process.env.PORTAAL_API_URL || '').trim().replace(/\/+$/, '');
+  const sleutel = String(process.env.PORTAAL_API_SLEUTEL || '').trim();
+  if (!/^https?:\/\//i.test(basis) || !sleutel) throw new Fout(BUITEN, 'De koppeling met het portaal is niet ingesteld (PORTAAL_API_URL en PORTAAL_API_SLEUTEL).');
+  return { basis, sleutel };
+}
+
+/** Het e-mailadres waaronder in het portaal gehandeld wordt: dat van de ingelogde gebruiker, anders PORTAAL_GEBRUIKER. */
+function emailVan(door) {
+  const eigen = door && typeof door === 'object' ? String(door.email || '').trim() : '';
+  const email = eigen || String(process.env.PORTAAL_GEBRUIKER || '').trim();
+  if (!email) throw new Fout(BUITEN, 'Er is geen gebruiker voor het portaal: log in met een eigen account, of stel PORTAAL_GEBRUIKER in.');
+  return email;
+}
+
+/** Een fout waarbij niet vaststaat of het portaal de aanroep heeft verwerkt (geen antwoord gekregen). */
+function onbereikbaar(e) {
+  const tijd = e?.name === 'TimeoutError' || e?.name === 'AbortError';
+  const fout = new Fout(BUITEN, tijd ? 'Het portaal antwoordde niet op tijd. Probeer het zo opnieuw.' : 'Het portaal is niet bereikbaar. Probeer het zo opnieuw.');
+  fout.onzeker = true;
+  return fout;
+}
+
+/**
+ * Eén aanroep naar het portaal. Geeft { status, data } terug bij een antwoord dat de aanroeper zelf afhandelt (2xx en
+ * wat in `zelf` staat); al het andere wordt een melding die kantoor kan lezen. Een 401 van het portaal gaat nooit als
+ * 401 naar het scherm: dat zou eruitzien alsof de gebruiker in de planner is uitgelogd.
+ */
+async function roepPortaal(pad, { door, body, ms = LEES_MS, zelf = [], ruw = false } = {}) {
+  const { basis, sleutel } = instelling();
+  const email = emailVan(door);
+  let res;
+  try {
+    res = await fetch(`${basis}/api/planner${pad}`, {
+      method: body ? 'POST' : 'GET', redirect: 'error', signal: AbortSignal.timeout(ms),
+      headers: { Authorization: `Bearer ${sleutel}`, 'X-Planner-Gebruiker': email, Accept: ruw ? 'image/*' : 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch (e) { throw onbereikbaar(e); }
+  if (ruw && res.ok) return { status: res.status, res };
+  const soort = String(res.headers.get('content-type') || '');
+  // Staat de koppeling in het portaal uit, dan bestaat het adres daar niet en komt er een gewone webpagina terug.
+  if (!soort.includes('json')) {
+    if (zelf.includes(res.status)) return { status: res.status, data: null };
+    throw new Fout(BUITEN, 'Het portaal kent de koppeling met de planner niet. Staat PLANNER_KOPPELING daar aan?');
+  }
+  let data = null;
+  try { data = await res.json(); } catch (e) { throw onbereikbaar(e); }
+  if (res.ok || zelf.includes(res.status)) return { status: res.status, data };
+  const melding = String(data?.message || data?.error || '').slice(0, 300);
+  if (res.status === 401) throw new Fout(BUITEN, 'Het portaal weigert de sleutel van de planner. Controleer PORTAAL_API_SLEUTEL (in het portaal: PLANNER_API_KEY).');
+  if (res.status === 403) throw new Fout(403, `${email} mag in het portaal geen werkorders beoordelen. Daar is een actieve beheerder of moderator met dit e-mailadres nodig.`);
+  if (res.status === 404) throw new Fout(404, 'Ticket niet gevonden');
+  if (res.status === 409) throw new Fout(409, data?.code === 'in_progress' ? 'Dit ticket wordt op dit moment al beoordeeld.' : 'Dit ticket is al beoordeeld.');
+  if (res.status === 400) throw new Fout(400, melding ? `Het portaal weigert dit besluit: ${melding}` : 'Het portaal weigert dit besluit.');
+  throw new Fout(BUITEN, melding ? `Het portaal meldt: ${melding}` : `Het portaal gaf een fout (${res.status}).`);
+}
+
+/** De foto's van een ticket lopen via de planner zelf (zie beheer5.js), zodat de sleutel de server niet verlaat. */
+const uitPortaal = t => normaliseer({ ...t, fotos: (Array.isArray(t.fotos) ? t.fotos : []).map((_f, i) => `/api/beheer/nieuw/${encodeURIComponent(t.id)}/foto/${i}`) });
+const pad = id => `/tickets/${encodeURIComponent(String(id))}`;
+
+/**
+ * Een besluit versturen. Komt er geen antwoord (tijdslimiet, verbinding weg), dan is niet bekend of het portaal het heeft
+ * verwerkt. Daarom wordt het ticket nog eens opgevraagd: staat het er als beslist, dan is het besluit aangekomen; staat het
+ * er nog als nieuw, dan niet. Lukt ook dat niet, dan blijft de fout `onzeker` en beslist de aanroeper wat er gebeurt.
+ */
+async function besluit(id, deel, body, door, beslist) {
+  try {
+    await roepPortaal(`${pad(id)}/${deel}`, { door, body, ms: BESLUIT_MS });
+    return { ok: true };
+  } catch (e) {
+    if (!e.onzeker) throw e;
+    let stand = null;
+    try { stand = (await portaal.ticket(id, door))?.status ?? null; } catch { throw e; }
+    if (beslist.includes(stand)) return { ok: true };
+    if (stand === 'nieuw') throw new Fout(BUITEN, 'Het portaal antwoordde niet en het besluit is niet vastgelegd. Probeer het opnieuw.');
+    throw e;
+  }
+}
+
+const portaal = {
+  async nieuweTickets(door) {
+    const { data } = await roepPortaal('/tickets', { door });
+    return (Array.isArray(data?.tickets) ? data.tickets : []).map(uitPortaal);
+  },
+  async ticket(id, door) {
+    const { status, data } = await roepPortaal(pad(id), { door, zelf: [404] });
+    return status === 404 || !data ? null : uitPortaal(data);
+  },
+  keurGoed: (id, b, door) => besluit(id, 'goedkeuren', b, door, b.wijze === 'afwachting' ? ['afwachting'] : ['goedgekeurd']),
+  wijsAf: (id, reden, door) => besluit(id, 'afwijzen', { reden }, door, ['afgewezen']),
+  async foto(id, nr, door) {
+    if (!/^\d{1,2}$/.test(String(nr))) return null;
+    const { status, res } = await roepPortaal(`${pad(id)}/fotos/${nr}`, { door, zelf: [404], ruw: true });
+    const type = String(res?.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    // Alleen wat een browser veilig als plaatje toont; geen svg (kan script bevatten).
+    if (status !== 200 || !['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'].includes(type)) return null;
+    if (Number(res.headers.get('content-length')) > FOTO_MAX) return null;
+    const data = Buffer.from(await res.arrayBuffer());
+    return data.length > FOTO_MAX ? null : { type, data };
+  },
+};
 
 // ---- Uitvoering: uit --------------------------------------------------------------------------------
 const bestaatNiet = async () => { throw new Fout(404, 'Nieuw binnen staat uit.'); };
-const uit = { nieuweTickets: async () => [], ticket: async () => null, keurGoed: bestaatNiet, wijsAf: bestaatNiet };
+const uit = { nieuweTickets: async () => [], ticket: async () => null, keurGoed: bestaatNiet, wijsAf: bestaatNiet, foto: async () => null };
 
 const bron = () => ({ uit, nagebootst, portaal })[bronNaam()];
 
-export const nieuweTickets = () => bron().nieuweTickets();
-export const ticket = id => bron().ticket(id);
-export const keurGoed = (id, besluit, door) => bron().keurGoed(id, besluit, door);
-export const wijsAf = (id, reden, door) => bron().wijsAf(id, reden, door);
+// De teller in het menu wordt elke halve minuut per open scherm opgevraagd. Bij het echte portaal is dat telkens een
+// aanroep over het netwerk; daarom wordt het aantal kort onthouden (ook als het portaal niet antwoordt, zodat het menu
+// dan niet telkens op de tijdslimiet wacht). Een besluit of een verse lijst werkt het direct bij.
+const TELLER_MS = 25_000;
+let teller = null; // { tot: tijdstip (performance.now), aantal }
+const onthoud = aantal => { teller = { tot: performance.now() + TELLER_MS, aantal }; };
+const vergeet = () => { teller = null; };
+
+export async function nieuweTickets(door) {
+  if (bronNaam() !== 'portaal') { vergeet(); return bron().nieuweTickets(door); }
+  try {
+    const lijst = await portaal.nieuweTickets(door);
+    onthoud(lijst.length);
+    return lijst;
+  } catch (e) { onthoud(0); throw e; }
+}
+export const ticket = (id, door) => bron().ticket(id, door);
+export async function keurGoed(id, besluit, door) { vergeet(); try { return await bron().keurGoed(id, besluit, door); } finally { vergeet(); } }
+export async function wijsAf(id, reden, door) { vergeet(); try { return await bron().wijsAf(id, reden, door); } finally { vergeet(); } }
+export const foto = (id, nr, door) => bron().foto(id, nr, door);
 
 /** Het aantal tickets dat op beoordeling wacht, voor de teller in het menu. Een bron die niet antwoordt telt als 0. */
-export async function aantalNieuw() {
-  if (bronNaam() === 'uit') return 0;
-  try { return (await nieuweTickets()).length; } catch { return 0; }
+export async function aantalNieuw(door) {
+  const naam = bronNaam();
+  if (naam === 'uit') return 0;
+  if (naam === 'portaal' && teller && teller.tot > performance.now()) return teller.aantal;
+  try { return (await nieuweTickets(door)).length; } catch { return 0; }
 }
