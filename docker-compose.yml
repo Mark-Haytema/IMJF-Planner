@@ -26,6 +26,11 @@ services:
       PORTAL_API_KEY: ${PORTAL_API_KEY}
       PORTAL_WEBHOOK_URL: ${PORTAL_WEBHOOK_URL:-}
       PORTAL_WEBHOOK_SECRET: ${PORTAL_WEBHOOK_SECRET:-}
+      # Nieuw binnen: werkorders uit het portaal beoordelen (uit, nagebootst of portaal; zie .env.example)
+      PORTAAL_BRON: ${PORTAAL_BRON:-uit}
+      PORTAAL_API_URL: ${PORTAAL_API_URL:-}
+      PORTAAL_API_SLEUTEL: ${PORTAAL_API_SLEUTEL:-}
+      PORTAAL_GEBRUIKER: ${PORTAAL_GEBRUIKER:-}
       WHATSAPP_WEBHOOK_URL: ${WHATSAPP_WEBHOOK_URL:-}
       WHATSAPP_WEBHOOK_SECRET: ${WHATSAPP_WEBHOOK_SECRET:-}
       WATI_API_URL: ${WATI_API_URL:-}

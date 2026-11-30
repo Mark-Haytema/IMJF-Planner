@@ -1,4 +1,4 @@
-# IMJF planner (versie 0.16)
+# IMJF planner (versie 0.17)
 
 Eigen routeplanner voor IkMaakJeFiets, als vervanging van Bumbal. Eén losse applicatie met vier schermen en VROOM als rekenmotor:
 
@@ -22,6 +22,19 @@ Het bestaande portaal (op Replit) blijft waar het is. Het enige wat daar verande
 3. Op het sluitmoment wordt elke rit automatisch geoptimaliseerd. Kantoor kan op het planbord bijsturen (slepen, verdelen over monteurs) en klikt **Zet vast**. Elke klant krijgt dan een tijdvak van een uur.
 4. De monteur start zijn dienst op `/monteur`, meldt per stop "ik ga erheen", "aangekomen" en "klaar" of "niet gelukt".
 5. De klant ziet op `/volg/...` het tijdvak van een uur, dat meeschuift met de werkelijke voortgang. Zodra de monteur naar hém onderweg is, verschijnt de kaart met de live positie.
+
+## Nieuw in versie 0.17: de echte koppeling met het portaal (in de testopstelling)
+
+"Nieuw binnen" werkt nu ook tegen het echte portaal. Dit is bewezen in een testopstelling waarin portaal en planner naast elkaar draaien; in productie staat het nog nergens aan. Schermafbeeldingen in `docs/schermen-0.17/`.
+
+- **De keten:** een klant dient in het portaal een aanvraag in; het ticket verschijnt in de planner onder Nieuw binnen; kantoor keurt goed en plant in (of laat de klant kiezen, zet in afwachting, wijst af); het portaal voert het besluit uit zonder Bumbal; de planner meldt de afspraak terug; de klant ziet in zijn account bij het portaal "Afspraak ingepland" met dag en tijdvak.
+- **Instellen in de planner:** `PORTAAL_BRON=portaal`, `PORTAAL_API_URL`, `PORTAAL_API_SLEUTEL`, en voor de terugmelding `PORTAL_WEBHOOK_URL` en `PORTAL_WEBHOOK_SECRET`. Wie met het gedeelde wachtwoord is ingelogd handelt als `PORTAAL_GEBRUIKER`; wie een eigen account heeft, handelt onder zijn eigen e-mailadres, dat in het portaal een actieve beheerder moet zijn.
+- **Foto's** bij een ticket haalt de planner op bij het portaal; de sleutel blijft op de server.
+- **Als het portaal niet antwoordt** na een besluit, vraagt de planner na of het besluit is aangekomen. Blijft dat onduidelijk, dan houdt hij de werkorder vast zonder de klant te berichten en zoekt het later uit. Er raakt geen goedgekeurd ticket zonder afspraak zoek.
+- De statusmelding naar het portaal bevat nu ook het tijdvak en de planlink, en gaat ook uit als een stop terugvalt naar ingepland en na een vertragingsbericht.
+- De portaalkant staat in de portaal-repository (tak `claude/koppeling-planner`), achter de schakelaar `PLANNER_KOPPELING`, met een eigen tabel `planner_links`.
+
+Tests: 118.
 
 ## Nieuw in versie 0.16: proef "Nieuw binnen" op het startscherm
 

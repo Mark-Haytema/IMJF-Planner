@@ -82,7 +82,16 @@ Cloudflare (29-11-2026):
 - De koppeling "Cloudflare Developer Platform" kan Workers bekijken en KV, R2, D1 en Hyperdrive beheren, en de documentatie doorzoeken. DNS, tunnels en Zero Trust zitten er niet in; dat gaat via het dashboard. Cloudflare meldt dat deze koppeling is verouderd.
 - Volgens de documentatie van Cloudflare (29-11-2026) is de schijf van een Container tijdelijk en stopt een Container bij inactiviteit; Containers vragen het betaalde Workers-abonnement (5 dollar per maand). De database van de planner kan daar niet draaien, en Cloudflare heeft zelf geen PostgreSQL.
 
-## Stand: versie 0.16 (30-11-2026, op de tak `claude/laughing-ride-60lgyh`, pull request 1, nog niet op `main`)
+## Stand: versie 0.17 (30-11-2026, op de tak `claude/laughing-ride-60lgyh`, pull request 1, nog niet op `main`)
+
+- De echte koppeling werkt in de testopstelling (portaal op poort 5000, planner op poort 3000): aanvraag via het formulier van het portaal, ticket in de planner onder Nieuw binnen, alle vier de besluiten, uitvoering door het portaal zonder Bumbal, terugmelding, en de afspraak op de reparatiepagina van de klant in het portaal.
+- Portaalkant (portaal-repository, tak `claude/koppeling-planner`, bovenop de testopstelling): schakelaar `PLANNER_KOPPELING=1` plus `PLANNER_API_KEY`; een API onder `/api/planner` voor de planner; een ontvanger voor statusmeldingen met handtekening; een eigen tabel `planner_links` (geen kolommen op bestaande tabellen). De vier bestaande afhandelingen (goedkeuren en afwijzen, kantoor en partner) hebben een naam gekregen en slaan met een kenmerk van de planner alleen de Bumbal-stap over; met de schakelaar uit is het gedrag gelijk, vastgelegd in een test die vóór de ingreep is geschreven.
+- Plannerkant: uitvoering `portaal` in `src/portaalbron.js`; foto's via de planner; kolom `werkorders.portaal_onzeker` voor een besluit waarvan het antwoord van het portaal uitbleef; `meldPortaal` stuurt ook tijdvak en planlink. Tests: 118 (117 geslaagd, 1 overgeslagen zonder VROOM).
+- Het portaal heeft geen prijsindicatie bij een werkorder, geen taal per klant en geen fietstype; die velden zijn in een ticket uit het portaal leeg.
+- Nog niet gedaan, bewust: een ticket dat "in afwachting" staat en later in het portaal inplanbaar wordt gemaakt, loopt daar nog via Bumbal; goedkeuren in het portaal zelf ook. De goedkeuringsmail van het portaal spreekt van een planlink, ook als kantoor direct heeft ingepland. De openbare statuspagina van het portaal toont de afspraak nog niet.
+- Niet getest: alles op Replit zelf (Neon, de Replit-opslag voor foto's, de gebouwde versie); echte Wilmar, e-mail en WhatsApp; goedkeuren van een partnerticket van begin tot eind (het portaal eist daarvoor Wilmar); vastzetten, onderweg en afgerond tegen het echte portaal (wel tegen een nagebootste ontvanger).
+
+### Uit 0.16 (30-11-2026)
 
 - Proef "Nieuw binnen" op het startscherm Vandaag: werkorders uit het portaal beoordelen en direct inplannen, tegen een nagebootst portaal (`PORTAAL_BRON=nagebootst`, tabel `proeftickets`). Standaard staat het uit en is de planner ongewijzigd.
 - De naad met het portaal is `src/portaalbron.js`: lijst, één ticket, goedkeuren, afwijzen. De vorm van een ticket staat daar bovenaan en is de afspraak tussen de twee programma's. Het portaal blijft de beslissing uitvoeren (Wilmar, e-mail, logboek).
