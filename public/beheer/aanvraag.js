@@ -21,7 +21,8 @@ const BERICHT_SOORT = { aanvraag_ingediend: 'Bevestiging van de aanvraag', aanvr
 export function berichtMelding(tekst, status) {
   if (status == null) return tekst;
   if (status === 'verzonden') return `${tekst} De klant heeft een e-mail gekregen.`;
-  return { tekst: `${tekst} Er is geen e-mail verstuurd: ${status}.`, soort: 'let-op', ms: 9000 };
+  const waarom = String(status).replace(/^niet verzonden\s*/i, '').replace(/^\((.*)\)$/, '$1').replace(/^mislukt:\s*/i, 'versturen mislukt: ');
+  return { tekst: `${tekst} Er is geen e-mail verstuurd${waarom ? ` (${waarom})` : ''}.`, soort: 'let-op', ms: 9000 };
 }
 const lijstAdres = () => { try { const l = sessionStorage.getItem('kant-lijst'); return /^#aanvragen(\?[\w=&%.+-]*)?$/.test(l || '') ? l : '#aanvragen'; } catch { return '#aanvragen'; } };
 const bijlageUrl = (a, b) => `/api/beheer/aanvragen/${a.id}/bijlagen/${b.id}`;
@@ -219,7 +220,7 @@ export async function scherm(ctx) {
       beeld.replaceChildren(b.soort === 'foto' && b.mime !== 'image/heic' ? h('img', { src: url, alt: `Foto ${n + 1} van ${lijst.length}${b.naam ? `: ${b.naam}` : ''}` })
         : b.soort === 'video' ? h('video', { src: url, controls: true, preload: 'metadata' })
         : h('div', { class: 'kant-beeld-bestand' }, ctx.icoon('werkorders'), h('p', {}, b.naam || 'Bestand'), h('a', { class: 'knop primair', href: `${url}?download=1` }, b.mime === 'image/heic' ? 'Download (HEIC)' : 'Openen of downloaden')));
-      onder.replaceChildren(h('span', {}, `${n + 1} van ${lijst.length}`), b.naam ? h('span', { class: 'zacht' }, ` · ${b.naam}`) : null, h('span', { class: 'zacht' }, ` · ${b.rol === 'kantoor' ? 'kantoor' : b.rol || 'klant'}, ${kortMoment(b.aangemaakt_op)}`),
+      onder.replaceChildren(h('span', {}, `${n + 1} van ${lijst.length}`), b.naam ? h('span', { class: 'zacht' }, ` · ${b.naam}`) : '', h('span', { class: 'zacht' }, ` · ${b.rol === 'kantoor' ? 'kantoor' : b.rol || 'klant'}, ${kortMoment(b.aangemaakt_op)}`),
         h('a', { href: `${url}?download=1`, class: 'kant-beeld-dl' }, 'Download'));
     };
     const stap = d => { n = (n + d + lijst.length) % lijst.length; zet_(); };

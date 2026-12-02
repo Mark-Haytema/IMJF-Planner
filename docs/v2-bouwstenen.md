@@ -154,7 +154,7 @@ Bestaand: `api(pad, { method, body })`, `h(tag, attrs, ...kinderen)`, `merk()`, 
 | `toast(tekst, { soort, ms })` | `toast('Opgeslagen')`, `toast(e.message, { soort: 'fout' })` |
 | `bevestig({ titel, tekst, ja, nee, gevaarlijk })` → Promise<boolean> | `if (await bevestig({ titel: 'Aanvraag annuleren?', ja: 'Annuleren', nee: 'Terug', gevaarlijk: true })) ...` |
 | `bestandskiezer({ uploadUrl, accept, max, maxMb, tekst, opGeupload, opVerwijder })` | `const k = bestandskiezer({ uploadUrl: '/api/aanvraag/upload?concept=' + concept }); k.bijlagen()` |
-| `icoon(naam)`, `ICONEN` | fiets, locatie, bus, werkplaats, foto, video, document, vink, kruis, info, persoon, uitloggen, bliksem, schild, upload |
+| `icoon(naam)`, `ICONEN` | fiets, locatie, bus, werkplaats, foto, video, document, vink, kruis, info, persoon, uitloggen, bliksem, schild, upload, mail, telefoon |
 | `euro(cent)` | `euro(2495)` → `€ 24,95` |
 | `inAanbouw(titel)` | wat de lege modules nu tonen; haal het weg als je scherm er staat |
 

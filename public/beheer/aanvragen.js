@@ -90,7 +90,8 @@ export async function scherm(ctx) {
   const filters = h('div', { class: 'kant-filters' });
   function tekenFilters() {
     const partners = Object.fromEntries([['', 'Alle partners'], ...keuzes.partners.map(p => [String(p.id), p.naam])]);
-    filters.replaceChildren(
+    // replaceChildren is de gewone DOM-functie: null en arrays eerst wegwerken, anders staat er "null" in beeld.
+    filters.replaceChildren(...[
       kies('Soort', 'soort', { '': 'Alle soorten', ...SOORT }),
       kies('Bron', 'bron', { '': 'Alle bronnen', ...BRON }),
       keuzes.partners.length ? kies('Partner', 'partner_id', partners) : null,
@@ -100,7 +101,7 @@ export async function scherm(ctx) {
         h('label', { class: 'kant-filter' }, h('span', {}, 'Tot en met'), h('input', { type: 'date', value: staat.tot, onchange: e => { staat.tot = e.target.value; staat.vanaf = 0; laad(); } }))] : null,
       h('label', { class: 'kant-schakel' }, h('input', { type: 'checkbox', checked: staat.fast_lane, onchange: e => { staat.fast_lane = e.target.checked; staat.vanaf = 0; laad(); } }), h('span', {}, 'Alleen Fast Lane')),
       kies('Volgorde', 'sorteer', SORTEER),
-      wis);
+      wis].flat().filter(Boolean));
     wis.hidden = !filtersAan();
   }
   const wisAlles = () => { Object.assign(staat, LEEG, { limiet: staat.limiet }); zoek.value = ''; tekenFilters(); laad(); zoek.focus(); };

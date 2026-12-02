@@ -2331,7 +2331,7 @@ button.link:hover:not(:disabled) { border: 0; color: var(--inkt); }
 .kant-tabel-wrap { background: var(--kaart); border: 1px solid var(--lijn); border-radius: var(--rond); overflow: hidden; }
 .kant-tabel th { padding: .8rem .9rem .6rem; background: var(--kaart); }
 .kant-tabel td { padding: .75rem .9rem; vertical-align: middle; }
-.kant-tabel td > span { display: block; }
+.kant-tabel td > span:not(.label):not(.kant-snel-pil) { display: block; }
 .kant-tabel tbody tr:last-child td { border-bottom: 0; }
 .kant-regel { cursor: pointer; }
 .kant-regel:hover td { background: color-mix(in srgb, var(--merk) 6%, var(--kaart)); }
