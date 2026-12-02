@@ -26,8 +26,10 @@ services:
       PORTAL_API_KEY: ${PORTAL_API_KEY}
       PORTAL_WEBHOOK_URL: ${PORTAL_WEBHOOK_URL:-}
       PORTAL_WEBHOOK_SECRET: ${PORTAL_WEBHOOK_SECRET:-}
-      # Nieuw binnen: werkorders uit het portaal beoordelen (uit, nagebootst of portaal; zie .env.example)
-      PORTAAL_BRON: ${PORTAAL_BRON:-uit}
+      # Nieuw binnen: aanvragen beoordelen. eigen (Portaal v2, standaard), uit, nagebootst of portaal; zie .env.example
+      PORTAAL_BRON: ${PORTAAL_BRON:-eigen}
+      # Bijlagen van aanvragen (foto's, video's, pdf's): in het volume uploads, zie deploy/backup.sh
+      UPLOAD_MAP: /app/uploads
       PORTAAL_API_URL: ${PORTAAL_API_URL:-}
       PORTAAL_API_SLEUTEL: ${PORTAAL_API_SLEUTEL:-}
       PORTAAL_GEBRUIKER: ${PORTAAL_GEBRUIKER:-}
@@ -38,6 +40,8 @@ services:
       WATI_CHANNEL_NUMBER: ${WATI_CHANNEL_NUMBER:-}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
+    volumes:
+      - uploads:/app/uploads
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:3000/gezond"]
       interval: 15s
@@ -91,3 +95,4 @@ services:
 volumes:
   dbdata:
   caddydata:
+  uploads:

@@ -8,7 +8,8 @@
 // 'demo2-...', of het e-mailadres) en wat er al is wordt overgeslagen.
 // Alle namen zijn verzonnen en alle e-mailadressen eindigen op @example.com. De adressen bestaan echt (openbare gebouwen
 // en straten in Amsterdam, nagezocht bij PDOK) en hebben hun coördinaten erbij, zodat het script zonder internet werkt.
-// Alleen voor een demo- of testdatabase: de naam van de database moet 'demo' of 'test' bevatten.
+// Alleen voor een demo- of testdatabase: de naam van de database moet 'demo' of 'test' bevatten, of DEMO_TOEGESTAAN=1 staat
+// aan (zo doet de lokale testopstelling van docker-compose.lokaal.yml het). Nooit op een database met echte gegevens.
 import zlib from 'node:zlib';
 import { init, q, sluit } from '../src/db.js';
 import { hashWachtwoord } from '../src/auth.js';
@@ -21,7 +22,7 @@ import { beschikbareOpties, boekOptie } from '../src/planning.js';
 import * as A from '../src/aanvragen.js';
 
 const dbNaam = (() => { try { return new URL(process.env.DATABASE_URL || '').pathname.slice(1); } catch { return ''; } })();
-if (!/demo|test/i.test(dbNaam)) {
+if (!/demo|test/i.test(dbNaam) && process.env.DEMO_TOEGESTAAN !== '1') {
   console.error(`Niet uitgevoerd: dit script is alleen voor een demo- of testdatabase (naam met 'demo' of 'test'); nu: "${dbNaam || 'geen DATABASE_URL'}".`);
   process.exit(1);
 }

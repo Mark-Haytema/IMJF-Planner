@@ -6,7 +6,9 @@ RUN npm ci --omit=dev
 COPY src ./src
 COPY public ./public
 COPY scripts ./scripts
-ENV NODE_ENV=production PORT=3000
+# Bijlagen van aanvragen (foto's, video's, pdf's) staan buiten de image: in docker-compose een volume op /app/uploads.
+RUN mkdir -p /app/uploads && chown node:node /app/uploads
+ENV NODE_ENV=production PORT=3000 UPLOAD_MAP=/app/uploads
 EXPOSE 3000
 USER node
 CMD ["node", "src/server.js"]
