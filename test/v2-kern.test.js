@@ -402,6 +402,11 @@ test('v2: het fundament', { skip: !heeftDb && 'DATABASE_URL niet gezet' }, async
     assert.ok((await aanvragen.lijstAanvragen({ zoek: '1102 ct' })).aanvragen.some(x => x.id === a1.id), 'postcode');
     assert.ok((await aanvragen.lijstAanvragen({ zoek: 'sanne' })).aanvragen.some(x => x.id === a1.id));
     assert.equal((await aanvragen.lijstAanvragen({ zoek: '%' })).totaal, 0, 'een procentteken is gewoon een teken');
+    assert.ok((await aanvragen.lijstAanvragen({ zoek: '1102', limiet: 200 })).aanvragen.some(x => x.id === a1.id), 'een halve postcode');
+    // Merk en model van een fiets, en het kenmerk dat een partner meegeeft.
+    await db.q(`UPDATE aanvraag_fietsen SET merk='Zeldzaammerk', model='Type Q7' WHERE id=(SELECT min(id) FROM aanvraag_fietsen WHERE aanvraag_id=$1)`, [a1.id]);
+    await db.q(`UPDATE aanvragen SET extra = extra || '{"kenmerk":"PO-778899"}' WHERE id=$1`, [a1.id]);
+    for (const zoek of ['zeldzaammerk', 'type q7', 'Zeldzaammerk Type', 'po-7788']) assert.deepEqual((await aanvragen.lijstAanvragen({ zoek })).aanvragen.map(x => x.id), [a1.id], zoek);
     assert.ok((await aanvragen.lijstAanvragen({ status: 'nieuw,afwachting' })).aanvragen.every(x => ['nieuw', 'afwachting'].includes(x.status)));
     assert.ok((await aanvragen.lijstAanvragen({ soort: 'werkplaats', fase: 'verwacht' })).aanvragen.every(x => x.soort === 'werkplaats'));
     const wachtend = await aanvragen.lijstAanvragen({ status: 'nieuw', sorteer: 'wachtend', limiet: 3 });

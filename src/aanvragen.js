@@ -243,7 +243,12 @@ export async function lijstAanvragen(f = {}) {
     const cijfers = zoek.replace(/\D/g, '');
     w.push(`%${zoek.replace(/[%_\\]/g, m => `\\${m}`)}%`, zoek.replace(/\s/g, '').toUpperCase(), cijfers.length >= 6 ? `%${cijfers}%` : null);
     const [z, pc, nr] = [w.length - 2, w.length - 1, w.length];
-    waar.push(`(a.nummer ILIKE $${z} OR a.naam ILIKE $${z} OR a.email ILIKE $${z} OR a.bedrijfsnaam ILIKE $${z} OR a.postcode = $${pc}
+    // Een postcode mag ook half: "1102" vindt alles in 1102. Verder: het kenmerk van een partner en merk of model van een fiets.
+    const postcodeDeel = /^\d{4}[A-Z]{0,2}$/.test(w[pc - 1]) ? `a.postcode LIKE $${pc} || '%'` : `a.postcode = $${pc}`;
+    waar.push(`(a.nummer ILIKE $${z} OR a.naam ILIKE $${z} OR a.email ILIKE $${z} OR a.bedrijfsnaam ILIKE $${z} OR ${postcodeDeel}
+               OR a.extra->>'kenmerk' ILIKE $${z}
+               OR EXISTS (SELECT 1 FROM aanvraag_fietsen zf WHERE zf.aanvraag_id=a.id
+                          AND (zf.merk ILIKE $${z} OR zf.model ILIKE $${z} OR (coalesce(zf.merk,'') || ' ' || coalesce(zf.model,'')) ILIKE $${z}))
                OR ($${nr}::text IS NOT NULL AND regexp_replace(coalesce(a.telefoon,''), '\\D', '', 'g') LIKE $${nr}))`);
   }
   const volgorde = { oudste: 'a.aangemaakt_op ASC, a.id ASC', wachtend: 'a.fast_lane DESC, a.aangemaakt_op ASC, a.id ASC' }[f.sorteer] || 'a.aangemaakt_op DESC, a.id DESC';
