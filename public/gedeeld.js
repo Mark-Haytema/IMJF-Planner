@@ -211,7 +211,14 @@ export function leeg({ icoon: ic = 'info', titel, tekst = null, knop = null } = 
  */
 export function toast(tekst, { soort = 'goed', ms = 4000 } = {}) {
   let bak = document.getElementById('v2-meldingen');
-  if (!bak) { bak = h('div', { id: 'v2-meldingen', class: 'v2-meldingen', 'aria-live': 'polite', role: 'status' }); document.body.append(bak); }
+  if (!bak) bak = h('div', { id: 'v2-meldingen', class: 'v2-meldingen', 'aria-live': 'polite', role: 'status' });
+  // Een venster dat met showModal() open staat ligt boven alles in <body>; de meldingen gaan dan mee dat venster in, en
+  // terug naar <body> als het sluit (anders verdwijnt een melding samen met het venster).
+  const boven = [...document.querySelectorAll('dialog[open]')].filter(d => d.matches(':modal')).at(-1) || document.body;
+  if (bak.parentElement !== boven) {
+    boven.append(bak);
+    if (boven !== document.body) boven.addEventListener('close', () => { if (bak.parentElement === boven) document.body.append(bak); }, { once: true });
+  }
   const el = h('div', { class: `v2-toast ${soort}` }, icoon(soort === 'goed' ? 'vink' : 'info'), h('span', {}, tekst));
   bak.append(el);
   setTimeout(() => { el.classList.add('weg'); setTimeout(() => el.remove(), 300); }, ms);

@@ -544,8 +544,8 @@ test('v2: het fundament', { skip: !heeftDb && 'DATABASE_URL niet gezet' }, async
     assert.equal((await haal('/api/beheer/ik', 'wim')).status, 403);
     assert.equal((await haal('/api/beheer/nieuw', 'wim')).status, 403);
     assert.equal((await haal('/api/beheer/aanvragen-bestaat-nog-niet', 'wim')).status, 403);
-    assert.equal((await haal('/api/werkplaats/bord', 'wim')).status, 404, 'binnen, maar er staat nog niets');
-    assert.equal((await haal('/api/werkplaats/bord')).status, 404, 'kantoor mag ook in de werkplaats');
+    assert.equal((await haal('/api/werkplaats/bord', 'wim')).status, 200, 'de werkplaats komt op het bord');
+    assert.equal((await haal('/api/werkplaats/bord')).status, 200, 'kantoor mag ook in de werkplaats');
     assert.equal((await roep('/api/werkplaats/bord')).status, 401);
     assert.equal((await haal('/api/beheer/tweestap', 'wim')).data.rol, 'werkplaats', 'de eigen tweede stap mag wel');
     cookies.anneAlsKantoor = cookies.anne;

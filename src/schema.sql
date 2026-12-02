@@ -521,3 +521,7 @@ ALTER TABLE gebruikers ADD COLUMN IF NOT EXISTS totp_actief boolean NOT NULL DEF
 ALTER TABLE gebruikers ADD COLUMN IF NOT EXISTS totp_laatste_stap bigint;   -- dezelfde code werkt maar één keer
 ALTER TABLE gebruikers ADD COLUMN IF NOT EXISTS herstelcodes text[] NOT NULL DEFAULT '{}';
 ALTER TABLE monteurs ADD COLUMN IF NOT EXISTS email text;
+
+-- v2: berichten rond een aanvraag (src/aanvraagberichten.js) hangen aan de aanvraag in plaats van aan een werkorder.
+ALTER TABLE berichten ADD COLUMN IF NOT EXISTS aanvraag_id int REFERENCES aanvragen(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS berichten_aanvraag ON berichten(aanvraag_id) WHERE aanvraag_id IS NOT NULL;

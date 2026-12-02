@@ -42,8 +42,12 @@ export async function klantBijEmail(email, vraag = q) {
  * Klant vinden of aanmaken op e-mailadres. `gegevens`: { email (verplicht), naam, telefoon, zakelijk, bedrijfsnaam, straat,
  * huisnummer, postcode, plaats, lat, lon, taal, whatsapp_toestemming, marketing_toestemming }. Een toestemming die
  * wordt gegeven (true) wordt vastgelegd; een false haalt een eerder gegeven toestemming hier niet weg.
+ * `vulAan` (standaard ja): bestaat de klant al, dan worden lege velden aangevuld en toestemmingen vastgelegd. Zet dit uit
+ * als de invoer van iemand komt die niet heeft bewezen dat hij deze klant is (het openbare formulier zonder inloggen, een
+ * partner): anders kan iedereen met alleen een e-mailadres een telefoonnummer of een toestemming op andermans klantkaart
+ * zetten. De aanvraag zelf bewaart toch al zijn eigen naam, telefoon en adres.
  */
-export async function vindOfMaakKlant(gegevens, vraag = q) {
+export async function vindOfMaakKlant(gegevens, vraag = q, { vulAan = true } = {}) {
   const email = schoonEmail(gegevens?.email);
   if (!geldigEmail(email)) throw new Fout(400, 'Vul een geldig e-mailadres in.');
   const nieuw = {};
@@ -54,7 +58,7 @@ export async function vindOfMaakKlant(gegevens, vraag = q) {
   const [k] = await vraag(
     `INSERT INTO klanten (organisatie_id, email${kolommen.map(c => `, ${c}`).join('')}) VALUES (1, $1${kolommen.map((_, i) => `, $${i + 2}`).join('')})
      ON CONFLICT (organisatie_id, email) DO UPDATE SET
-       ${[...kolommen.map(c => JA_NEE.includes(c) ? `${c} = klanten.${c} OR EXCLUDED.${c}`
+       ${[...(vulAan ? kolommen : []).map(c => JA_NEE.includes(c) ? `${c} = klanten.${c} OR EXCLUDED.${c}`
         : c === 'naam' ? `naam = CASE WHEN klanten.naam = '' THEN EXCLUDED.naam ELSE klanten.naam END`
         : `${c} = COALESCE(klanten.${c}, EXCLUDED.${c})`), 'bijgewerkt_op = klanten.bijgewerkt_op'].join(', ')}
      RETURNING *, (xmax = 0) AS nieuw`, [email, ...kolommen.map(c => nieuw[c])]);

@@ -28,6 +28,7 @@ import { zoekAdres } from './geocode.js';
 import { ga4 } from './integraties/ga4.js';
 import { slaWerkorderOp } from './routes/portaal.js';
 import { stuurKlantbericht, planUrl, volgUrl } from './berichten.js';
+import { stuurAanvraagbericht } from './aanvraagberichten.js';
 import { log as werkorderLog } from './logboek.js';
 
 export { SOORTEN };
@@ -160,7 +161,9 @@ export async function maakAanvraag(invoer = {}, { bron = 'klant', rol = bron, do
     let klant = account;
     if (!klant && email) {
       klant = await vindOfMaakKlant({ email, naam, telefoon, zakelijk: !!k.zakelijk, bedrijfsnaam: k.bedrijfsnaam, ...(soort !== 'werkplaats' ? adres : {}), taal,
-        whatsapp_toestemming: invoer.whatsapp_toestemming === true, marketing_toestemming: invoer.marketing_toestemming === true }, vraag);
+        whatsapp_toestemming: invoer.whatsapp_toestemming === true, marketing_toestemming: invoer.marketing_toestemming === true }, vraag,
+        // Alleen kantoor vult een bestaande klantkaart aan; het openbare formulier en een partner hebben niet bewezen wie ze zijn.
+        { vulAan: bron === 'kantoor' });
     }
     if (code && !(await boekKortingscode(code, vraag))) throw new Fout(409, 'Deze kortingscode is net niet meer geldig.');
     const [r] = await vraag(
@@ -186,6 +189,8 @@ export async function maakAanvraag(invoer = {}, { bron = 'klant', rol = bron, do
     await schrijfLog(r.id, `Aanvraag ${r.nummer} ingediend${via}`, { door: wie, rol, soort: 'aangemaakt', voor_klant: true }, vraag);
     return r.id;
   });
+  // De klant krijgt een bevestiging met de link naar de statuspagina (een partner ziet zijn werkorder in het portaal).
+  if (bron !== 'partner') await stuurAanvraagbericht(id, 'ingediend');
   const uit = await aanvraagDetails(id, { voor: 'kantoor' });
   ga4.meldGebeurtenis('aanvraag_ingediend', { referentie: uit.nummer, soort, bron }).catch(() => {});
   return uit;
@@ -335,7 +340,11 @@ export async function zetStatus(id, nieuw, { door = 'systeem', rol = 'kantoor', 
     return r;
   });
   if (nieuw === 'goedgekeurd') ga4.meldGebeurtenis('aanvraag_goedgekeurd', { referentie: uit.nummer, soort: uit.soort, bron: uit.bron }).catch(() => {});
-  return uit;
+  // Bericht aan de klant of de partner (src/aanvraagberichten.js bepaalt of dit moment er een heeft). klant_bericht is de
+  // status van dat bericht ('verzonden', 'niet verzonden (...)', 'mislukt: ...') of null als er geen bericht bij hoort.
+  const klant_bericht = ['afwachting', 'afgewezen', 'geannuleerd', 'goedgekeurd'].includes(nieuw)
+    ? await stuurAanvraagbericht(uit.id, nieuw, { redenTekst: wachtReden && wachtReden.code !== 'anders' ? wachtReden.tekst : null }) : null;
+  return { ...uit, klant_bericht };
 }
 
 // ---- Wijzigen ---------------------------------------------------------------------------------------
@@ -394,7 +403,13 @@ export async function zetFase(aanvraagFietsId, fase, { door = 'systeem', rol = '
   });
   if (a) await naFase(a, door);
   const [f] = await q('SELECT * FROM aanvraag_fietsen WHERE id=$1', [Number(aanvraagFietsId)]);
-  return { ...f, fase_tekst: FASE_TEKST[f.werkplaats_fase] };
+  // Werkplaats: zijn nu alle fietsen van de aanvraag klaar, dan krijgt de klant het bericht dat hij kan ophalen.
+  let klant_bericht = null;
+  if (a && fase === 'klaar') {
+    const rest = await q(`SELECT 1 FROM aanvraag_fietsen WHERE aanvraag_id=$1 AND COALESCE(werkplaats_fase, 'verwacht') NOT IN ('klaar', 'opgehaald') LIMIT 1`, [a]);
+    if (!rest.length) klant_bericht = await stuurAanvraagbericht(a, 'klaar');
+  }
+  return { ...f, fase_tekst: FASE_TEKST[f.werkplaats_fase], klant_bericht };
 }
 
 /**

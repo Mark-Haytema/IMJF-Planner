@@ -75,6 +75,10 @@ export const STANDAARD_INSTELLINGEN = {
   voorrijkosten_cent: 2995,     // voorrijkosten op locatie als de regio zelf geen bedrag heeft
   ophalen_brengen_cent: 1500,   // bovenop de voorrijkosten bij ophalen en terugbrengen
   fast_lane_cent: 2500,         // toeslag voor Fast Lane (eerder aan de beurt)
+  // v2 (src/aanvraagberichten.js): berichten aan de klant rond een aanvraag.
+  aanvraag_berichten: 1,        // bevestiging, vraag van kantoor, afgewezen, fiets klaar, geannuleerd (0 = uit)
+  werkplaats_adres: '',         // waar de klant zijn fiets brengt en ophaalt; leeg = het adres van het depot
+  werkplaats_open: '',          // openingstijden in gewone woorden, bv. 'maandag tot en met vrijdag van 9 tot 17 uur'
 };
 
 export async function init() {

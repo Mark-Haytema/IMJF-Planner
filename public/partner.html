@@ -12,8 +12,10 @@
 <link rel="stylesheet" href="/stijl.css">
 </head>
 <body class="v2 partner">
-<!-- v2: de vaste kop hierboven; het scherm zelf bouwt /partner/app.js in <main> (docs/v2-bouwstenen.md). -->
-<main id="app" class="v2-pagina"></main>
+<!-- v2: het partnerportaal. De zwarte balk (logo, menu, bedrijf) en het scherm in <main> bouwt /partner/app.js. -->
+<a class="prt-overslaan" href="#app">Naar de inhoud</a>
+<header id="prt-balk" class="prt-balk" hidden></header>
+<main id="app" class="v2-pagina prt-pagina" tabindex="-1"><p class="prt-laden" role="status">Laden...</p></main>
 <script type="module" src="/partner/app.js"></script>
 </body>
 </html>

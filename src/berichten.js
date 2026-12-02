@@ -26,8 +26,8 @@ export function tekstOp(kleur) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? '#1F1F1F' : '#FFFFFF';
 }
 
-const KNOP_EN = { afgerond: 'Leave a rating', herinnering: 'Schedule appointment', gewijzigd: 'Follow the mechanic', vertraging: 'Follow the mechanic', afgezegd: 'Pick a new moment', planlink: 'Schedule appointment', plek: 'Pick a day', bevestiging: 'View or reschedule', tijdvak: 'Follow the mechanic', onderweg: 'Follow the mechanic' };
-const KNOP = { afgerond: 'Beoordeling geven', herinnering: 'Afspraak plannen', gewijzigd: 'Monteur volgen', plek: 'Dag kiezen', vertraging: 'Monteur volgen', afgezegd: 'Nieuw moment kiezen', planlink: 'Afspraak plannen', bevestiging: 'Afspraak bekijken of verzetten', tijdvak: 'Monteur volgen', onderweg: 'Monteur volgen' };
+const KNOP_EN = { aanvraag: 'View your request', account: 'Continue', afgerond: 'Leave a rating', herinnering: 'Schedule appointment', gewijzigd: 'Follow the mechanic', vertraging: 'Follow the mechanic', afgezegd: 'Pick a new moment', planlink: 'Schedule appointment', plek: 'Pick a day', bevestiging: 'View or reschedule', tijdvak: 'Follow the mechanic', onderweg: 'Follow the mechanic' };
+const KNOP = { aanvraag: 'Aanvraag bekijken', account: 'Verder gaan', afgerond: 'Beoordeling geven', herinnering: 'Afspraak plannen', gewijzigd: 'Monteur volgen', plek: 'Dag kiezen', vertraging: 'Monteur volgen', afgezegd: 'Nieuw moment kiezen', planlink: 'Afspraak plannen', bevestiging: 'Afspraak bekijken of verzetten', tijdvak: 'Monteur volgen', onderweg: 'Monteur volgen' };
 
 /** Dezelfde tekst als opgemaakte e-mail in de huisstijl van de schermen: een zwart blok met het logo en het
  *  onderwerp in kapitalen, de tekst in een witte kaart, en de link als oranje pilknop.
@@ -56,7 +56,7 @@ export function alsHtml(soort, onderwerp, tekst, o, taal = 'nl') {
 <div style="height:3px;width:44px;background:${kleur};border-radius:2px;margin:22px 0 14px;font-size:0;line-height:0">&nbsp;</div>
 <h1 style="margin:0;color:#FFFFFF;font-family:${kopletter};font-stretch:78%;font-size:30px;line-height:1.05;font-weight:900;text-transform:uppercase">${esc(onderwerp)}</h1></td></tr>
 <tr><td style="background:#FFFFFF;border:1px solid #E6E3DE;border-top:0;border-radius:0 0 24px 24px;padding:26px 28px 10px">${alineas}</td></tr>
-<tr><td style="padding:16px 8px 0;font-size:13px;line-height:1.5;color:#66635E">${taal === 'en' ? `You are receiving this message because you have an appointment with ${esc(o.naam)}.` : `Je krijgt dit bericht omdat je een afspraak hebt bij ${esc(o.naam)}.`}</td></tr>
+<tr><td style="padding:16px 8px 0;font-size:13px;line-height:1.5;color:#66635E">${soort === 'aanvraag' ? (taal === 'en' ? `You are receiving this message because of a repair request with ${esc(o.naam)}.` : `Je krijgt dit bericht vanwege een reparatieaanvraag bij ${esc(o.naam)}.`) : taal === 'en' ? `You are receiving this message because you have an appointment with ${esc(o.naam)}.` : `Je krijgt dit bericht omdat je een afspraak hebt bij ${esc(o.naam)}.`}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
