@@ -152,8 +152,12 @@ function tekenBalk() {
   }
 }
 
+// Volgnummer: komt er tijdens het opbouwen een nieuwe toon() (hashchange, klik), dan tekent alleen de laatste.
+let toonNr = 0, toonBezig = false;
 async function toon() {
   clearInterval(timer); timer = null;
+  const nr = ++toonNr;
+  toonBezig = true;
   try {
     if (!ik) { ik = await api('/beheer/ik'); haalTellers(); }
     await huisKlaar;
@@ -167,6 +171,7 @@ async function toon() {
       klanten: () => deelB('klanten'), partners: () => deelB('partners'), kortingscodes: () => deelB('kortingscodes'), garantie: () => deelB('garantie') })[tab]();
     // Knoppen met een vaste sleutel (data-fk) houden de focus als het scherm opnieuw wordt opgebouwd, zodat je met het toetsenbord kunt doorwerken.
     // Alleen als de focus in het werkvlak stond: wie in het gespreks-paneel of in het menu bezig is, blijft daar.
+    if (nr !== toonNr) return; // ingehaald door een nieuwere toon()
     const fk = app.contains(document.activeElement) ? document.activeElement.dataset?.fk : null;
     app.replaceChildren(...[melding, ...inhoud].filter(Boolean));
     // Is de knop zelf nu uitgeschakeld (de onderste regel kan niet verder omlaag), dan gaat de focus naar zijn tegenhanger.
@@ -176,12 +181,13 @@ async function toon() {
     if (naToon) { const fn = naToon; naToon = null; fn(); }
     if (tab === 'planning') { tekenKaart(); legTijdlijn(); licht(); timer = setInterval(() => { if (!document.hidden && !sleep && !document.querySelector('select:focus, input:focus, textarea:focus, dialog[open]')) toon(); }, 30000); }
   } catch (e) {
+    if (nr !== toonNr) return;
     if (e.status === 401) return toonLogin();
     // v2: een account met de rol werkplaats komt hier niet in; wijs de weg naar het werkplaatsbord.
     if (e.status === 403 && !ik) return app.replaceChildren(h('div', { class: 'smal inlog' }, h('div', { class: 'kaart' }, h('h2', {}, 'Alleen de werkplaats'), h('p', {}, e.message),
       h('div', { class: 'rij' }, h('a', { class: 'knop primair', href: '/werkplaats' }, 'Naar het werkplaatsbord'), h('button', { onclick: async () => { await api('/beheer/uitloggen', { method: 'POST' }).catch(() => {}); toonLogin(); } }, 'Uitloggen')))));
     app.replaceChildren(h('div', { class: 'melding fout' }, e.message));
-  }
+  } finally { if (nr === toonNr) toonBezig = false; }
 }
 
 function toonLogin() {
@@ -224,7 +230,7 @@ function zetAdres() {
   if (doel) { if (van !== doel) history.replaceState(null, '', doel); }
   else if (/^#(aanvraag\/|aanvragen|klanten|partners$|kortingscodes$|garantie$|account$)/.test(van)) history.replaceState(null, '', location.pathname + location.search);
 }
-addEventListener('hashchange', () => { if (ik && vanAdres()) { melding = null; zetMenu(false); toon(); } });
+addEventListener('hashchange', () => { if ((ik || toonBezig) && vanAdres()) { melding = null; zetMenu(false); toon(); } });
 
 function openAanvraag(sleutel) {
   const doel = `#aanvraag/${encodeURIComponent(String(sleutel))}`;

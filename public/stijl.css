@@ -2268,7 +2268,9 @@ body.beheer .balk .kant-wie.actief .kant-wie-rol { color: inherit; opacity: .85;
 }
 @media (max-width: 999px) {
   body.beheer .balk { overflow: visible; flex-wrap: nowrap; }
-  body.beheer .balk .zoekknop span, body.beheer .balk .zoekknop kbd { display: none; }
+  body.beheer .balk .zoekknop > span:not(.icoon), body.beheer .balk .zoekknop kbd { display: none; }
+  body.beheer .balk .kant-menuknop { flex: none; }
+  .kant-menu.open button, .kant-menu.open .knop { justify-content: flex-start; }
   body.beheer .balk .zoekknop { margin-left: auto; }
   .kant-snel { display: flex; gap: .15rem; overflow-x: auto; scrollbar-width: none; min-width: 0; }
   body.beheer .balk .kant-menuknop { display: inline-flex; }
@@ -2280,8 +2282,8 @@ body.beheer .balk .kant-wie.actief .kant-wie-rol { color: inherit; opacity: .85;
   .kant-menu.open .knop.portaal { align-self: flex-start; }
 }
 @media (max-width: 560px) {
-  body.beheer .balk .kant-snel button span { display: none; }
-  body.beheer .balk .kant-snel button.actief span { display: inline; }
+  body.beheer .balk .kant-snel button > span:not(.icoon):not(.telbol) { display: none; }
+  body.beheer .balk .kant-snel button.actief > span:not(.icoon):not(.telbol) { display: inline; }
 }
 
 /* Gedeeld in de kantoorschermen */
@@ -2358,7 +2360,7 @@ button.link:hover:not(:disabled) { border: 0; color: var(--inkt); }
   .kant-tabel td[data-kop="Status"] { grid-column: 2; grid-row: 1; justify-self: end; }
   .kant-tabel td.kant-klant { grid-column: 1 / -1; }
   .kant-tabel td[data-kop="Soort"], .kant-tabel td[data-kop="Fietsen"] { grid-column: 1 / -1; font-size: .9rem; }
-  .kant-tabel td[data-kop="Soort"] > span, .kant-tabel td[data-kop="Fietsen"] > span { display: inline; }
+  .kant-tabel td[data-kop="Soort"] > span:not(.label), .kant-tabel td[data-kop="Fietsen"] > span:not(.label) { display: inline; }
   .kant-tabel td[data-kop="Soort"] > span + span::before, .kant-tabel td[data-kop="Fietsen"] > span + span::before { content: " · "; }
   .kant-tabel td.kant-stand { grid-column: 1; font-size: .9rem; }
   .kant-tabel td.kant-wacht { grid-column: 2; justify-self: end; font-size: .85rem; }
