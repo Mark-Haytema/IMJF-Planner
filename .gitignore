@@ -5,3 +5,4 @@ deploy/osrm-data
 backups
 *.zip
 .DS_Store
+uploads

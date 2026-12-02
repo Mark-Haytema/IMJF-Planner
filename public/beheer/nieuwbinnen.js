@@ -415,7 +415,7 @@ export function maakNieuwBinnen({ icoon, details, ritKleur, naarPlanbord, bijGew
         else await beslis('afwijzen', { reden: toelichting }, (_u, tk) => ({ tekst: `${tk.klant.naam}: afgewezen (${toelichting}).` }));
       } },
       h('h2', { id: 'nb-venster-kop' }, wacht ? 'In afwachting zetten' : 'Werkorder afwijzen'),
-      h('p', { class: 'zacht' }, `Werkorder ${t.nummer} van ${t.klant.naam}: `, wacht ? 'het ticket gaat uit deze lijst en er wordt niets ingepland.' : 'het ticket gaat uit deze lijst en komt niet in de planning.', bron === 'nagebootst' ? ' Proef: er gaat geen bericht naar de klant.' : ' Het portaal voert het besluit uit.'),
+      h('p', { class: 'zacht' }, `Werkorder ${t.nummer} van ${t.klant.naam}: `, wacht ? 'het ticket gaat uit deze lijst en er wordt niets ingepland.' : 'het ticket gaat uit deze lijst en komt niet in de planning.', bron === 'nagebootst' ? ' Proef: er gaat geen bericht naar de klant.' : bron === 'portaal' ? ' Het portaal voert het besluit uit.' : ''),
       keuze,
       h('label', { for: 'nb-reden-tekst' }, wacht ? 'Toelichting (verplicht bij "Anders")' : 'Reden van afwijzen'), tekst, fout,
       h('div', { class: 'rij nb-venster-knoppen' }, knop, h('button', { type: 'button', onclick: () => dlg.close() }, 'Annuleren'))));

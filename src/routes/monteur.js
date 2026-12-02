@@ -8,6 +8,7 @@ import { stuurKlantbericht, meldPortaal, meldKantoor, waLink, klantVenster } fro
 import { nu, nuMoment, lokaal, datumPlus, minTekst, datumTekst } from '../tijd.js';
 import { log } from '../logboek.js';
 import { schoonHandtekening } from '../akkoord.js';
+import { werkorderAfgerond } from '../aanvragen.js';
 import { gesprek, plaatsBericht, telOngelezen, markeerGelezen, schoonBericht, eigenWerkorder, alsId } from '../monteurberichten.js';
 
 export const monteur = Router();
@@ -136,6 +137,7 @@ monteur.post('/stop/:id/:actie', veilig(async (req, res, next) => {
   await log(wo.id, `${wat} (${minTekst(n.min)})`, ik?.naam || 'monteur');
   if (req.params.actie === 'niet_gelukt') meldKantoor(`Bezoek niet gelukt: ${wo.klant_naam}`, `${ik?.naam || 'De monteur'} meldde om ${minTekst(n.min)} dat het bezoek bij ${wo.klant_naam} (${wo.extern_ref}) niet is gelukt.\nReden: ${String(req.body.reden || '').slice(0, 300)}\n\nOpen de werkorder om een nieuwe afspraak klaar te zetten.`);
   if (req.params.actie === 'klaar' && (await organisatie(rit.organisatie_id)).instellingen.bedankmail) await stuurKlantbericht(wo, 'afgerond');
+  if (req.params.actie === 'klaar') await werkorderAfgerond(wo.id); // v2: de aanvraag erboven afronden als dat kan (gooit nooit)
   await berekenEta(rit.id);
   meldPortaal(wo.id);
   res.json({ ok: true });

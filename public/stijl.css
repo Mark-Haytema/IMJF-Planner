@@ -1731,3 +1731,130 @@ body.beheer dialog.nb-fotovenster { width: min(58rem, 96vw); }
   .nb-melding button.mini { min-height: 2.5rem; padding: .4rem .9rem; }
   .nb-melding button.nb-sluit { width: 2.5rem; height: 2.5rem; padding: 0; top: .3rem; right: .3rem; }
 }
+
+/* == v2 gedeeld == */
+/* Portaal v2: de bouwstenen uit gedeeld.js (paginaKop, stappenbalk, veld, keuzekaarten, statuslijn, leeg, toast, bevestig,
+   bestandskiezer) in de huisstijl hierboven: oranje voor wat je kunt doen, zwarte .held-blokken, pilknoppen.
+   Klantpagina's (body.v2.klant) zijn eerst voor de telefoon gemaakt; invoer is minstens 16px (anders zoomt de iPhone in)
+   en alles wat je aantikt is minstens 44px hoog. Elke schermgroep zet eigen regels in haar eigen blok verderop. */
+body.v2 { min-height: 100vh; }
+.v2-pagina { max-width: 34rem; margin: 0 auto; padding: .9rem max(1rem, env(safe-area-inset-right)) calc(3rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+body.v2.werkplaats .v2-pagina, body.v2.partner .v2-pagina { max-width: 72rem; }
+@media (min-width: 700px) { .v2-pagina { padding-top: 2rem; } }
+.v2-icoon { display: inline-flex; width: 1.25em; height: 1.25em; flex: none; }
+.v2-icoon svg { width: 100%; height: 100%; }
+
+/* Paginakop: logo links, wie er is ingelogd en uitloggen rechts */
+.v2-kop { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .1rem 0 1rem; }
+.v2-kop-logo { display: inline-flex; min-height: 44px; align-items: center; }
+.v2-kop-logo img { height: 38px; width: auto; max-width: 11rem; display: block; }
+.v2-kop-rechts { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+.v2-kop-wie { display: inline-flex; align-items: center; gap: .35rem; font-weight: 600; font-size: .9rem; color: var(--zacht); min-width: 0; }
+.v2-kop-wie span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 12rem; }
+.v2-kop-uit { min-height: 44px; }
+@media (max-width: 420px) { .v2-kop-wie span:last-child { max-width: 7rem; } }
+
+/* Stappenbalk: genummerde bolletjes aan een lijn; gedaan krijgt een vinkje, de huidige stap is oranje */
+.v2-stappen { list-style: none; margin: 0 0 1.25rem; padding: 0; display: flex; gap: .25rem; counter-reset: stap; }
+.v2-stappen li { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: .35rem; position: relative; font-size: .78rem; font-weight: 600; color: var(--zacht); text-align: center; min-width: 0; }
+.v2-stappen li::before { content: ""; position: absolute; top: 1rem; right: 50%; width: 100%; height: 2px; background: var(--lijn); z-index: 0; }
+.v2-stappen li:first-child::before { display: none; }
+.v2-stappen li.klaar::before, .v2-stappen li.huidig::before { background: var(--merk); }
+.v2-stap-nr { position: relative; z-index: 1; width: 2rem; height: 2rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--kaart); border: 2px solid var(--lijn); font-weight: 800; color: var(--zacht); }
+.v2-stappen li.klaar .v2-stap-nr { background: var(--merk); border-color: var(--merk); color: var(--op-merk); }
+.v2-stappen li.huidig .v2-stap-nr { border-color: var(--merk); color: var(--inkt); box-shadow: 0 0 0 4px var(--merk-zacht); }
+.v2-stappen li.huidig { color: var(--inkt); }
+.v2-stap-tekst { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+@media (max-width: 420px) { .v2-stappen li:not(.huidig) .v2-stap-tekst { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+
+/* Formuliervelden: label boven het veld, hulptekst eronder in grijs, foutmelding in rood; 16px in het veld */
+.v2-veld { margin-bottom: 1.1rem; }
+.v2-veld > label { font-size: .95rem; font-weight: 700; color: var(--inkt); margin-bottom: .3rem; }
+.v2-optioneel { font-weight: 400; color: var(--zacht); }
+.v2-veld-hulp { font-size: .88rem; color: var(--zacht); margin: -.1rem 0 .35rem; }
+.v2-veld input, .v2-veld select, .v2-veld textarea { width: 100%; font-size: 1rem; min-height: 3rem; padding: .7rem .9rem; }
+.v2-veld textarea { min-height: 6rem; resize: vertical; }
+.v2-veld input:focus, .v2-veld select:focus, .v2-veld textarea:focus { border-color: var(--merk); outline: 3px solid color-mix(in srgb, var(--merk) 35%, transparent); outline-offset: 0; }
+.v2-veld-fout { margin: .35rem 0 0; font-size: .9rem; font-weight: 600; color: var(--fout); }
+.v2-veld-fout:empty { display: none; }
+.v2-veld.met-fout input, .v2-veld.met-fout select, .v2-veld.met-fout textarea { border-color: var(--fout); }
+
+/* Keuzekaarten: grote vlakken met een icoon; de gekozen kaart krijgt een oranje rand */
+.v2-keuzes { display: grid; gap: .65rem; margin-bottom: 1.1rem; }
+@media (min-width: 640px) { .v2-keuzes { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); } }
+.v2-keuze { display: flex; align-items: center; gap: .9rem; margin: 0; padding: 1rem 1.1rem; min-height: 4.5rem; background: var(--kaart); border: 2px solid var(--lijn); border-radius: var(--rond); cursor: pointer; color: var(--inkt); font-size: 1rem; font-weight: 400; transition: border-color .12s, background-color .12s; }
+.v2-keuze:hover { border-color: color-mix(in srgb, var(--inkt) 35%, var(--kaart)); }
+.v2-keuze input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.v2-keuze:has(input:checked) { border-color: var(--merk); background: var(--merk-zacht); }
+.v2-keuze:has(input:focus-visible) { outline: 3px solid color-mix(in srgb, var(--merk) 65%, transparent); outline-offset: 2px; }
+.v2-keuze.uit { opacity: .45; cursor: not-allowed; }
+.v2-keuze-icoon { width: 2.4rem; height: 2.4rem; padding: .45rem; border-radius: 50%; background: var(--verdiept); color: var(--inkt); }
+.v2-keuze:has(input:checked) .v2-keuze-icoon { background: var(--merk); color: var(--op-merk); }
+.v2-keuze-tekst { display: flex; flex-direction: column; gap: .1rem; flex: 1; min-width: 0; }
+.v2-keuze-tekst strong { font-weight: 800; }
+.v2-keuze-tekst span { color: var(--zacht); font-size: .9rem; }
+.v2-keuze-prijs { font-weight: 800; white-space: nowrap; }
+
+/* Statuslijn voor de klant: de stap van nu groot, de lijn eronder in de merkkleur tot waar het is */
+.v2-status { background: var(--held); color: var(--op-held); border-radius: 24px; padding: 1.4rem 1.5rem 1.5rem; margin-bottom: 1rem; }
+.v2-status-nu { font-family: var(--kop-letter); font-stretch: 70%; font-weight: 900; text-transform: uppercase; font-size: clamp(1.9rem, 9vw, 2.6rem); line-height: 1; margin: 0 0 .5rem; color: var(--op-held); }
+.v2-status.eind .v2-status-nu { color: var(--held-zacht); }
+.v2-status-afspraak { font-weight: 700; margin: 0 0 .3rem; }
+.v2-status-toelichting { color: var(--held-zacht); margin: 0 0 .3rem; }
+.v2-statuslijn { list-style: none; margin: 1.2rem 0 0; padding: 0; }
+.v2-statuslijn li { position: relative; padding: 0 0 .85rem 1.9rem; color: var(--held-zacht); font-size: .95rem; }
+.v2-statuslijn li::before { content: ""; position: absolute; left: .45rem; top: .9rem; bottom: -.1rem; width: 2px; background: var(--held-lijn); }
+.v2-statuslijn li:last-child::before { display: none; }
+.v2-statuslijn li::after { content: ""; position: absolute; left: 0; top: .2rem; width: .95rem; height: .95rem; border-radius: 50%; border: 2px solid var(--held-zacht); background: var(--held); box-sizing: border-box; }
+.v2-statuslijn li.klaar { color: var(--op-held); }
+.v2-statuslijn li.klaar::before, .v2-statuslijn li.huidig::before { background: var(--merk); }
+.v2-statuslijn li.klaar::after { background: var(--merk); border-color: var(--merk); }
+.v2-statuslijn li.huidig { color: var(--op-held); font-weight: 800; }
+.v2-statuslijn li.huidig::after { border-color: var(--merk); box-shadow: 0 0 0 4px color-mix(in srgb, var(--merk) 35%, transparent); }
+.v2-statuslijn li.huidig::before { background: var(--held-lijn); }
+
+/* Lege toestand */
+.v2-leeg { text-align: center; padding: 2rem 1.25rem; background: var(--kaart); border: 1px dashed var(--lijn); border-radius: var(--rond); margin-bottom: 1rem; }
+.v2-leeg-icoon { width: 3rem; height: 3rem; padding: .7rem; border-radius: 50%; background: var(--verdiept); color: var(--zacht); margin-bottom: .6rem; }
+.v2-leeg-titel { font-weight: 800; font-size: 1.1rem; margin: 0 0 .3rem; }
+.v2-leeg .knop, .v2-leeg button { margin-top: .6rem; min-height: 44px; }
+
+/* Korte meldingen onderaan het scherm, verdwijnen vanzelf */
+.v2-meldingen { position: fixed; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1000; display: flex; flex-direction: column; gap: .5rem; width: min(26rem, calc(100vw - 2rem)); pointer-events: none; }
+.v2-toast { display: flex; align-items: center; gap: .6rem; padding: .8rem 1rem; border-radius: var(--rond-klein); background: var(--held); color: var(--op-held); font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); transition: opacity .3s, transform .3s; }
+.v2-toast .v2-icoon { color: var(--oogje); }
+.v2-toast.fout .v2-icoon { color: #FF8A78; }
+.v2-toast.let-op .v2-icoon { color: var(--merk); }
+.v2-toast.weg { opacity: 0; transform: translateY(.5rem); }
+
+/* Bevestigvenster */
+.v2-venster { border: 0; border-radius: 24px; padding: 1.4rem 1.4rem 1.2rem; width: min(26rem, calc(100vw - 2rem)); background: var(--kaart); color: var(--inkt); box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
+.v2-venster::backdrop { background: rgba(0, 0, 0, .45); }
+.v2-venster h2 { font-size: 1.5rem; }
+.v2-venster-knoppen { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; margin-top: 1rem; }
+.v2-venster-knoppen button { min-height: 44px; flex: 1 1 8rem; }
+button.gevaar-vol { background: var(--fout); border-color: var(--fout); color: #fff; }
+
+/* Bestandskiezer: een grote knop en per bestand een regel met voorvertoning en voortgang */
+.v2-bestandskiezer { margin-bottom: 1.1rem; }
+.v2-bestand-knop { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3.5rem; margin: 0; padding: .8rem 1rem; border: 2px dashed color-mix(in srgb, var(--inkt) 25%, var(--kaart)); border-radius: var(--rond); background: var(--kaart); color: var(--inkt); font-size: 1rem; font-weight: 700; cursor: pointer; }
+.v2-bestand-knop:hover, .v2-bestand-knop:focus-within { border-color: var(--merk); background: var(--merk-zacht); }
+.v2-bestanden { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; gap: .45rem; }
+.v2-bestand { display: grid; grid-template-columns: 3.2rem 1fr auto; align-items: center; gap: .7rem; padding: .45rem .55rem; background: var(--kaart); border: 1px solid var(--lijn); border-radius: var(--rond-klein); }
+.v2-bestand-beeld { width: 3.2rem; height: 3.2rem; border-radius: 8px; background: var(--verdiept); display: flex; align-items: center; justify-content: center; overflow: hidden; color: var(--zacht); }
+.v2-bestand-beeld img { width: 100%; height: 100%; object-fit: cover; }
+.v2-bestand-naam { display: flex; flex-direction: column; min-width: 0; font-size: .9rem; font-weight: 600; overflow-wrap: anywhere; }
+.v2-bestand-status { font-weight: 400; color: var(--zacht); font-size: .82rem; }
+.v2-bestand.mislukt .v2-bestand-status { color: var(--fout); font-weight: 600; }
+.v2-bestand progress { grid-column: 2 / -1; width: 100%; height: .4rem; accent-color: var(--merk); }
+.v2-bestand-weg { width: 44px; height: 44px; padding: 0; }
+
+/* == v2 aanvraag == */
+
+/* == v2 account == */
+
+/* == v2 kantoor == */
+
+/* == v2 werkplaats == */
+
+/* == v2 partner == */

@@ -54,7 +54,9 @@ Nieuwe tabellen (namen vast; kolommen mogen groeien):
 
 Aanvullingen op bestaande tabellen: `werkorders.aanvraag_id`; `regios.voorrijkosten_cent`, `regios.fast_lane`, `regios.zichtbaar_voor_klant` (de regio's van de planner zijn ook het servicegebied: één bron); `gebruikers.totp_geheim`, `gebruikers.totp_actief`, `gebruikers.herstelcodes`; `monteurs.email`.
 
-**Status van een aanvraag**: `nieuw` → `afwachting` (met reden) of `goedgekeurd` → `afgerond`; daarnaast `afgewezen` en `geannuleerd`. Wat de klant ziet wordt daaruit en uit de werkorders en werkplaatsfases afgeleid door één functie (`klantStatus`): Aangemeld, In behandeling, Afspraak plannen, Ingepland, Monteur onderweg, Aan het werk, Klaar voor ophalen (werkplaats), Afgerond.
+**Status van een aanvraag**: `nieuw` → `afwachting` (met reden) of `goedgekeurd` → `afgerond`; daarnaast `afgewezen` en `geannuleerd`. Wat de klant ziet wordt daaruit en uit de werkorders en werkplaatsfases afgeleid door één functie (`klantStatus`): Aangemeld, In behandeling, Afspraak plannen, Ingepland, Monteur onderweg, Aan het werk, Klaar voor ophalen (werkplaats), We brengen je fiets terug (ophalen en brengen, toegevoegd in stap 1), Afgerond; en bij een afgewezen of geannuleerde aanvraag Niet aangenomen of Geannuleerd.
+
+**Ophalen en brengen** (stap 1): Nieuw binnen maakt de werkorder om op te halen (referentie = aanvraagnummer). De werkorder om terug te brengen (`<nummer>-T`) ontstaat vanzelf zodra alle fietsen in de werkplaats op `klaar` staan; de klant krijgt dan de planlink. De aanvraag is afgerond als het terugbrengen is afgerond.
 
 **Werkplaatsfases** per fiets: `verwacht`, `ingenomen`, `diagnose`, `wacht_op_onderdelen`, `in_reparatie`, `klaar`, `opgehaald`.
 
@@ -105,7 +107,7 @@ De geldstromen zijn het risico van een nieuwbouw. Daarom:
 
 Wat in het oude portaal misging, mag hier niet opnieuw gebeuren:
 
-- **Toegang:** een test leest alle routes en faalt bij een route zonder toegangscontrole die niet op de lijst van openbare routes staat.
+- **Toegang:** een test (`test/routes-toegang.test.js`) leest alle routes van de draaiende app en faalt bij een route zonder toegangscontrole die niet op de lijst van openbare routes staat. Nieuwe openbare routes krijgen op de route zelf `openbaar('reden')` (uit `src/auth.js`); niet toegestaan onder `/api/beheer`, `/api/werkplaats` en `/api/monteur`.
 - **Geen automatische rechten:** een account krijgt alleen rechten doordat een beheerder ze geeft.
 - **Uploads:** grootte, soort en aantal worden op de server gecontroleerd; een tempolimiet per bezoeker op alles wat openbaar is.
 - **Gegevens van een ander:** elke route van klant en partner haalt de eigenaar uit de sessie, nooit uit het verzoek.

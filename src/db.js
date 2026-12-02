@@ -71,6 +71,10 @@ export const STANDAARD_INSTELLINGEN = {
   logo_url: '',           // https-adres van het logo; leeg = bedrijfsnaam als tekst
   review_url: '',         // https-adres waar de klant een Google-review kan schrijven; leeg = geen uitnodiging
   review_min_sterren: 4,  // de uitnodiging verschijnt vanaf zoveel sterren (1-5)
+  // v2 (src/prijs.js): de prijsindicatie in het aanvraagformulier. Voorlopige bedragen; kantoor stelt ze in.
+  voorrijkosten_cent: 2995,     // voorrijkosten op locatie als de regio zelf geen bedrag heeft
+  ophalen_brengen_cent: 1500,   // bovenop de voorrijkosten bij ophalen en terugbrengen
+  fast_lane_cent: 2500,         // toeslag voor Fast Lane (eerder aan de beurt)
 };
 
 export async function init() {

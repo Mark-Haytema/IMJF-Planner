@@ -16,7 +16,7 @@ delete process.env.WHATSAPP_WEBHOOK_URL;
 delete process.env.WATI_API_URL;
 delete process.env.WATI_TOKEN;
 delete process.env.OSRM_URL;
-delete process.env.PORTAAL_BRON; // Nieuw binnen (0.16) staat hier uit; zie test/nieuwbinnen.test.js
+process.env.PORTAAL_BRON = 'uit'; // Nieuw binnen (0.16) staat hier uit; zie test/nieuwbinnen.test.js (zonder instelling is het sinds v2 'eigen')
 
 let server, basis, db, tijd, planning;
 const cookies = {};

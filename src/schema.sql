@@ -269,3 +269,255 @@ CREATE TABLE IF NOT EXISTS proeftickets (
 -- antwoord gekregen). Hij blijft staan zonder bericht aan de klant tot is nagegaan of het besluit is aangekomen
 -- (src/routes/beheer5.js, rondOnzekerAf). Altijd false zolang de koppeling niet wordt gebruikt.
 ALTER TABLE werkorders ADD COLUMN IF NOT EXISTS portaal_onzeker boolean NOT NULL DEFAULT false;
+
+-- ==== Portaal v2, stap 1: het fundament (zie docs/v2-ontwerp.md, hoofdstuk 3, en docs/v2-bouwstenen.md) ====
+-- Alles aanvullend: een bestaande installatie komt bij het starten vanzelf mee. Bedragen in hele centen.
+-- Geen verwijzingen naar tabellen die de tests van de planner weggooien en opnieuw maken (regios, gebruikers): die
+-- verwijzingen zouden bij elke testronde met CASCADE verdwijnen. Wie iets deed staat als tekst (`door`) in het logboek.
+
+CREATE TABLE IF NOT EXISTS klanten (
+  id serial PRIMARY KEY,
+  organisatie_id int NOT NULL DEFAULT 1,
+  naam text NOT NULL DEFAULT '',
+  email text NOT NULL CHECK (email = lower(email) AND email LIKE '%@%'),
+  telefoon text,
+  zakelijk boolean NOT NULL DEFAULT false,
+  bedrijfsnaam text,
+  straat text, huisnummer text, postcode text, plaats text,
+  lat double precision, lon double precision,
+  taal text NOT NULL DEFAULT 'nl' CHECK (taal IN ('nl', 'en')),
+  wachtwoord_hash text,                     -- leeg: (nog) geen wachtwoord, inloggen alleen per link
+  email_bevestigd_op timestamptz,
+  whatsapp_toestemming boolean NOT NULL DEFAULT false,
+  marketing_toestemming boolean NOT NULL DEFAULT false,
+  actief boolean NOT NULL DEFAULT true,
+  laatst_ingelogd timestamptz,
+  oud_id text,                              -- herkomst bij het overzetten uit het oude portaal
+  aangemaakt_op timestamptz NOT NULL DEFAULT now(),
+  bijgewerkt_op timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (organisatie_id, email)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS klanten_oud_id ON klanten(oud_id) WHERE oud_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS klanten_telefoon ON klanten(telefoon);
+
+CREATE TABLE IF NOT EXISTS fietsen (
+  id serial PRIMARY KEY,
+  klant_id int NOT NULL REFERENCES klanten(id) ON DELETE CASCADE,
+  merk text, model text, type text, framenummer text, kleur text, notitie text,
+  qr_token text UNIQUE,                     -- voor een sticker op de fiets (werkplaats); leeg tot er een is
+  actief boolean NOT NULL DEFAULT true,
+  oud_id text,
+  aangemaakt_op timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS fietsen_klant ON fietsen(klant_id);
+
+CREATE TABLE IF NOT EXISTS partners (
+  id serial PRIMARY KEY,
+  organisatie_id int NOT NULL DEFAULT 1,
+  naam text NOT NULL,
+  kvk text,
+  contact_naam text, contact_email text, contact_telefoon text,
+  straat text, huisnummer text, postcode text, plaats text,
+  status text NOT NULL DEFAULT 'aangevraagd' CHECK (status IN ('aangevraagd', 'actief', 'geblokkeerd')),
+  notitie text,                             -- intern
+  oud_id text,
+  aangemaakt_op timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS partner_gebruikers (
+  id serial PRIMARY KEY,
+  partner_id int NOT NULL REFERENCES partners(id) ON DELETE CASCADE,
+  naam text NOT NULL,
+  email text NOT NULL UNIQUE CHECK (email = lower(email) AND email LIKE '%@%'),
+  wachtwoord_hash text,
+  actief boolean NOT NULL DEFAULT true,     -- rechten komen alleen doordat kantoor de partner op actief zet
+  email_bevestigd_op timestamptz,
+  laatst_ingelogd timestamptz,
+  aangemaakt_op timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS partner_gebruikers_partner ON partner_gebruikers(partner_id);
+
+-- Leesbaar en oplopend aanvraagnummer: A-10001, A-10002, ...
+CREATE SEQUENCE IF NOT EXISTS aanvraag_nummer START 10001;
+CREATE TABLE IF NOT EXISTS aanvragen (
+  id serial PRIMARY KEY,
+  organisatie_id int NOT NULL DEFAULT 1,
+  nummer text NOT NULL UNIQUE DEFAULT ('A-' || nextval('aanvraag_nummer')),
+  klant_id int REFERENCES klanten(id) ON DELETE SET NULL,
+  bron text NOT NULL DEFAULT 'klant' CHECK (bron IN ('klant', 'partner', 'kantoor')),
+  partner_id int REFERENCES partners(id) ON DELETE SET NULL,
+  partner_gebruiker_id int REFERENCES partner_gebruikers(id) ON DELETE SET NULL,
+  soort text NOT NULL CHECK (soort IN ('op_locatie', 'ophalen_brengen', 'werkplaats')),
+  status text NOT NULL DEFAULT 'nieuw' CHECK (status IN ('nieuw', 'afwachting', 'goedgekeurd', 'afgewezen', 'geannuleerd', 'afgerond')),
+  -- De gegevens zoals ze bij deze aanvraag horen (de klant kan zijn account later wijzigen; de aanvraag blijft kloppen).
+  naam text NOT NULL DEFAULT '', email text, telefoon text, zakelijk boolean NOT NULL DEFAULT false, bedrijfsnaam text,
+  straat text, huisnummer text, postcode text, plaats text,
+  lat double precision, lon double precision,
+  klant_opmerking text,                     -- van de klant; zichtbaar voor iedereen
+  instructies text,                         -- intern, voor de monteur; nooit voor de klant
+  duur_min int CHECK (duur_min IS NULL OR duur_min BETWEEN 5 AND 600),
+  prijsindicatie_cent int CHECK (prijsindicatie_cent IS NULL OR prijsindicatie_cent >= 0),
+  voorrijkosten_cent int CHECK (voorrijkosten_cent IS NULL OR voorrijkosten_cent >= 0),
+  korting_cent int NOT NULL DEFAULT 0 CHECK (korting_cent >= 0),
+  kortingscode text,
+  fast_lane boolean NOT NULL DEFAULT false,
+  garantie boolean NOT NULL DEFAULT false,
+  whatsapp_toestemming boolean NOT NULL DEFAULT false,
+  taal text NOT NULL DEFAULT 'nl' CHECK (taal IN ('nl', 'en')),
+  token text NOT NULL UNIQUE,               -- voor /status/<token>
+  afwachting_reden text,                    -- code uit AFWACHTING_REDENEN (src/portaalbron.js)
+  reden text,                               -- toelichting bij afwachting, afwijzen of annuleren
+  beslist_op timestamptz,
+  beslist_door text,
+  afgerond_op timestamptz,
+  extra jsonb NOT NULL DEFAULT '{}',        -- vrije ruimte voor de schermen (bv. voorkeur voor een dag), zonder schemawijziging
+  oud_id text,
+  aangemaakt_op timestamptz NOT NULL DEFAULT now(),
+  bijgewerkt_op timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS aanvragen_status ON aanvragen(status, aangemaakt_op);
+CREATE INDEX IF NOT EXISTS aanvragen_klant ON aanvragen(klant_id);
+CREATE INDEX IF NOT EXISTS aanvragen_partner ON aanvragen(partner_id);
+CREATE INDEX IF NOT EXISTS aanvragen_email ON aanvragen(lower(email));
+
+CREATE TABLE IF NOT EXISTS aanvraag_fietsen (
+  id serial PRIMARY KEY,
+  aanvraag_id int NOT NULL REFERENCES aanvragen(id) ON DELETE CASCADE,
+  fiets_id int REFERENCES fietsen(id) ON DELETE SET NULL,
+  merk text, model text, type text,
+  klacht text,
+  werkplaats_fase text CHECK (werkplaats_fase IS NULL OR werkplaats_fase IN ('verwacht', 'ingenomen', 'diagnose', 'wacht_op_onderdelen', 'in_reparatie', 'klaar', 'opgehaald')),
+  fase_sinds timestamptz,
+  volgorde int NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS aanvraag_fietsen_aanvraag ON aanvraag_fietsen(aanvraag_id);
+CREATE INDEX IF NOT EXISTS aanvraag_fietsen_fase ON aanvraag_fietsen(werkplaats_fase) WHERE werkplaats_fase IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS garantieaanvragen (
+  id serial PRIMARY KEY,
+  organisatie_id int NOT NULL DEFAULT 1,
+  klant_id int NOT NULL REFERENCES klanten(id) ON DELETE CASCADE,
+  aanvraag_id int REFERENCES aanvragen(id) ON DELETE SET NULL,          -- de oorspronkelijke reparatie
+  fiets_id int REFERENCES fietsen(id) ON DELETE SET NULL,
+  omschrijving text NOT NULL,
+  status text NOT NULL DEFAULT 'nieuw' CHECK (status IN ('nieuw', 'in_behandeling', 'goedgekeurd', 'afgewezen')),
+  besluit text,
+  beslist_op timestamptz,
+  beslist_door text,
+  nieuwe_aanvraag_id int REFERENCES aanvragen(id) ON DELETE SET NULL,   -- de reparatie onder garantie, na goedkeuren
+  aangemaakt_op timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS garantieaanvragen_klant ON garantieaanvragen(klant_id);
+
+-- Bestanden: het bestand zelf staat in de opslag (src/opslag.js) onder `sleutel`. Een bijlage zonder aanvraag hoort bij
+-- een formulier dat nog niet is ingediend (`concept`); die worden na een dag opgeruimd.
+CREATE TABLE IF NOT EXISTS bijlagen (
+  id serial PRIMARY KEY,
+  aanvraag_id int REFERENCES aanvragen(id) ON DELETE CASCADE,
+  aanvraag_fiets_id int REFERENCES aanvraag_fietsen(id) ON DELETE SET NULL,
+  garantieaanvraag_id int REFERENCES garantieaanvragen(id) ON DELETE CASCADE,
+  concept text,
+  soort text NOT NULL CHECK (soort IN ('foto', 'video', 'aankoopnota')),
+  mime text NOT NULL,
+  grootte int NOT NULL CHECK (grootte > 0),
+  sleutel text NOT NULL UNIQUE,
+  naam text,                                -- oorspronkelijke bestandsnaam, alleen om te tonen
+  door text NOT NULL DEFAULT 'klant',
+  rol text NOT NULL DEFAULT 'klant',
+  aangemaakt_op timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS bijlagen_aanvraag ON bijlagen(aanvraag_id);
+CREATE INDEX IF NOT EXISTS bijlagen_concept ON bijlagen(concept) WHERE concept IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS aanvraag_logboek (
+  id serial PRIMARY KEY,
+  aanvraag_id int NOT NULL REFERENCES aanvragen(id) ON DELETE CASCADE,
+  op timestamptz NOT NULL DEFAULT now(),
+  door text NOT NULL DEFAULT 'systeem',
+  rol text NOT NULL DEFAULT 'systeem' CHECK (rol IN ('klant', 'partner', 'kantoor', 'werkplaats', 'monteur', 'systeem')),
+  soort text NOT NULL DEFAULT 'notitie',    -- aangemaakt, status, wijziging, fase, werkorder, bijlage, bericht, notitie
+  tekst text NOT NULL,
+  voor_klant boolean NOT NULL DEFAULT false -- mag de klant (en de partner) deze regel zien?
+);
+CREATE INDEX IF NOT EXISTS aanvraag_logboek_aanvraag ON aanvraag_logboek(aanvraag_id, id);
+
+CREATE TABLE IF NOT EXISTS memos (
+  id serial PRIMARY KEY,
+  aanvraag_id int NOT NULL REFERENCES aanvragen(id) ON DELETE CASCADE,
+  door text NOT NULL,
+  tekst text NOT NULL,
+  aangemaakt_op timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS memos_aanvraag ON memos(aanvraag_id);
+
+CREATE TABLE IF NOT EXISTS kortingscodes (
+  id serial PRIMARY KEY,
+  organisatie_id int NOT NULL DEFAULT 1,
+  code text NOT NULL CHECK (code = upper(code) AND code ~ '^[A-Z0-9_-]{3,40}$'),
+  omschrijving text,
+  soort text NOT NULL CHECK (soort IN ('procent', 'bedrag')),
+  waarde int NOT NULL CHECK (waarde > 0 AND (soort <> 'procent' OR waarde <= 100)),   -- procent, of een bedrag in centen
+  geldig_van date,
+  geldig_tot date,
+  maximum int CHECK (maximum IS NULL OR maximum > 0),                                  -- hoe vaak hij gebruikt mag worden; leeg = onbeperkt
+  gebruikt int NOT NULL DEFAULT 0 CHECK (gebruikt >= 0),
+  actief boolean NOT NULL DEFAULT true,
+  aangemaakt_op timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (organisatie_id, code)
+);
+
+CREATE TABLE IF NOT EXISTS abonnementen (
+  id serial PRIMARY KEY,
+  klant_id int NOT NULL REFERENCES klanten(id) ON DELETE CASCADE,
+  plan text NOT NULL,
+  status text NOT NULL DEFAULT 'actief' CHECK (status IN ('actief', 'gepauzeerd', 'opgezegd', 'verlopen')),
+  bron text NOT NULL DEFAULT 'kantoor' CHECK (bron IN ('plugandpay', 'kantoor', 'oud')),
+  extern_id text,
+  sinds date,
+  tot date,
+  aangemaakt_op timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS abonnementen_klant ON abonnementen(klant_id);
+CREATE UNIQUE INDEX IF NOT EXISTS abonnementen_extern ON abonnementen(bron, extern_id) WHERE extern_id IS NOT NULL;
+
+-- Eenmalige codes (e-mail bevestigen, wachtwoord vergeten, inloggen per link): alleen de hash van de code staat hier.
+CREATE TABLE IF NOT EXISTS eenmalige_codes (
+  id serial PRIMARY KEY,
+  doel text NOT NULL CHECK (doel IN ('email_bevestigen', 'wachtwoord_vergeten', 'inloggen')),
+  klant_id int REFERENCES klanten(id) ON DELETE CASCADE,
+  partner_gebruiker_id int REFERENCES partner_gebruikers(id) ON DELETE CASCADE,
+  code_hash text NOT NULL UNIQUE,
+  geldig_tot timestamptz NOT NULL,
+  gebruikt_op timestamptz,
+  aangemaakt_op timestamptz NOT NULL DEFAULT now(),
+  CHECK ((klant_id IS NULL) <> (partner_gebruiker_id IS NULL))
+);
+CREATE INDEX IF NOT EXISTS eenmalige_codes_geldig ON eenmalige_codes(geldig_tot);
+
+-- Elke aanroep naar een dienst buiten (src/integraties/): nooit geheimen of persoonsgegevens.
+CREATE TABLE IF NOT EXISTS integratie_log (
+  id serial PRIMARY KEY,
+  op timestamptz NOT NULL DEFAULT now(),
+  dienst text NOT NULL,
+  wat text NOT NULL,
+  stand text NOT NULL CHECK (stand IN ('nagebootst', 'echt')),
+  uitkomst text NOT NULL CHECK (uitkomst IN ('gelukt', 'mislukt')),
+  duur_ms int,
+  referentie text,                          -- bv. een aanvraagnummer; nooit een naam, e-mailadres of telefoonnummer
+  fout text
+);
+CREATE INDEX IF NOT EXISTS integratie_log_dienst ON integratie_log(dienst, op);
+
+-- Aanvullingen op bestaande tabellen.
+ALTER TABLE werkorders ADD COLUMN IF NOT EXISTS aanvraag_id int REFERENCES aanvragen(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS werkorders_aanvraag ON werkorders(aanvraag_id) WHERE aanvraag_id IS NOT NULL;
+-- De regio's van de planner zijn ook het servicegebied (één bron). Leeg = de standaard uit de instellingen.
+ALTER TABLE regios ADD COLUMN IF NOT EXISTS voorrijkosten_cent int;
+ALTER TABLE regios ADD COLUMN IF NOT EXISTS fast_lane boolean NOT NULL DEFAULT true;
+ALTER TABLE regios ADD COLUMN IF NOT EXISTS zichtbaar_voor_klant boolean NOT NULL DEFAULT true;
+-- Tweede stap voor kantoor (src/totp.js). Het geheim staat versleuteld; van de herstelcodes alleen de hashes.
+ALTER TABLE gebruikers ADD COLUMN IF NOT EXISTS totp_geheim text;
+ALTER TABLE gebruikers ADD COLUMN IF NOT EXISTS totp_actief boolean NOT NULL DEFAULT false;
+ALTER TABLE gebruikers ADD COLUMN IF NOT EXISTS totp_laatste_stap bigint;   -- dezelfde code werkt maar één keer
+ALTER TABLE gebruikers ADD COLUMN IF NOT EXISTS herstelcodes text[] NOT NULL DEFAULT '{}';
+ALTER TABLE monteurs ADD COLUMN IF NOT EXISTS email text;

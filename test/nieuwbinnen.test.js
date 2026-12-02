@@ -72,12 +72,13 @@ after(async () => {
 test('portaalbron: de bron volgt PORTAAL_BRON, en een ticket komt in de afgesproken vorm', async () => {
   const bron = await import('../src/portaalbron.js');
   const oud = process.env.PORTAAL_BRON;
-  for (const [waarde, naam] of [['', 'uit'], ['uit', 'uit'], ['iets anders', 'uit'], ['Nagebootst', 'nagebootst'], ['portaal', 'portaal']]) {
+  for (const [waarde, naam] of [['', 'eigen'], ['uit', 'uit'], ['iets anders', 'uit'], ['Nagebootst', 'nagebootst'], ['portaal', 'portaal'], ['eigen', 'eigen']]) {
     process.env.PORTAAL_BRON = waarde;
     assert.equal(bron.bronNaam(), naam, `PORTAAL_BRON="${waarde}"`);
   }
   delete process.env.PORTAAL_BRON;
-  assert.equal(bron.bronNaam(), 'uit', 'zonder instelling staat het onderdeel uit');
+  assert.equal(bron.bronNaam(), 'eigen', 'zonder instelling: de eigen aanvragen van v2');
+  process.env.PORTAAL_BRON = 'uit';
   assert.deepEqual(await bron.nieuweTickets(), []);
   assert.equal(await bron.aantalNieuw(), 0);
   process.env.PORTAAL_BRON = oud;

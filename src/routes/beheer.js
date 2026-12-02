@@ -13,6 +13,7 @@ import { planUrl, volgUrl, klantVenster, meldPortaal, stuurKlantbericht } from '
 import { nu, datumPlus, weekdag, minTekst, feestdag } from '../tijd.js';
 import { motorStatus } from '../rekenmotor.js';
 import { zonderHandtekening } from '../akkoord.js';
+import { tussenbewijs } from './kantoor-tweestap.js';
 
 export const beheer = Router();
 const ORG = 1;
@@ -23,6 +24,9 @@ beheer.post('/login', beperk(), veilig(async (req, res) => {
     // Inloggen met een eigen account.
     const [g] = await q('SELECT * FROM gebruikers WHERE lower(email)=$1 AND actief', [email]);
     if (!g || !klopWachtwoord(req.body.wachtwoord, g.wachtwoord_hash)) throw new Fout(401, 'E-mailadres of wachtwoord klopt niet');
+    // v2: met de tweede stap aan is het wachtwoord niet genoeg. Er komt een kort geldig tussenbewijs terug (geen sessie);
+    // daarmee en met een code uit de app gaat het verder via POST /api/beheer/login/code (src/routes/kantoor-tweestap.js).
+    if (g.totp_actief) return res.json({ ok: false, tweede_stap: true, bewijs: tussenbewijs(g) });
     await q('UPDATE gebruikers SET laatst_ingelogd=now() WHERE id=$1', [g.id]);
     zetCookie(req, res, 'beheer', teken({ rol: 'beheer', gid: g.id, naam: g.naam, niveau: g.rol }, 7), 7);
     return res.json({ ok: true, naam: g.naam, rol: g.rol });

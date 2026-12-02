@@ -11,6 +11,17 @@ import { beheer2 } from './routes/beheer2.js';
 import { beheer3 } from './routes/beheer3.js';
 import { beheer4 } from './routes/beheer4.js';
 import { beheer5 } from './routes/beheer5.js';
+// v2 (docs/v2-ontwerp.md): de nieuwe onderdelen. Elk routebestand zegt bovenaan wat erin komt en welke toegang erbij hoort.
+import { kantoorTweestap } from './routes/kantoor-tweestap.js';
+import { kantoorAanvragen } from './routes/kantoor-aanvragen.js';
+import { kantoorKlanten } from './routes/kantoor-klanten.js';
+import { kantoorPartners } from './routes/kantoor-partners.js';
+import { kantoorInstellingen } from './routes/kantoor-instellingen.js';
+import { aanvraag } from './routes/aanvraag.js';
+import { account } from './routes/account.js';
+import { partner } from './routes/partner.js';
+import { werkplaats } from './routes/werkplaats.js';
+import { ruimConceptenOp } from './opslag.js';
 import { stuurHerinneringen, dagoverzicht, legFoutVast } from './operatie.js';
 import { motorStatus } from './rekenmotor.js';
 import { werkPlanningBij } from './automaat.js';
@@ -51,16 +62,33 @@ export async function maakApp() {
 
   app.use('/api/v1', portaal);          // voor het bestaande portaal (API-sleutel)
   app.use('/api/bumbal', bumbal);       // dezelfde invoer als de Bumbal-API, voor een overstap met weinig wijzigingen
+  // v2: de tweede stap bij het inloggen van kantoor. Vóór `beheer`, want daar houdt eisBeheer alles zonder sessie tegen.
+  app.use('/api/beheer', kantoorTweestap);
   app.use('/api/beheer', beheer);       // planbord en beheer (wachtwoord)
   app.use('/api/beheer', beheer2);
   app.use('/api/beheer', beheer3);      // uitval, aandachtslijst, meldingen, systeem      // gebruikers, weekindeling, afwezigheid, details
   app.use('/api/beheer', beheer4);      // 0.15: berichten met monteurs, tellers voor het menu, zoeken overal
   app.use('/api/beheer', beheer5);      // 0.16 (proef): Nieuw binnen, tickets uit het portaal beoordelen en inplannen (PORTAAL_BRON)
+  app.use('/api/beheer', kantoorAanvragen);     // v2: kantoor (eisBeheer)
+  app.use('/api/beheer', kantoorKlanten);
+  app.use('/api/beheer', kantoorPartners);
+  app.use('/api/beheer', kantoorInstellingen);
+  app.use('/api/aanvraag', aanvraag);   // v2: aanvraagformulier en statuspagina (openbaar, met openbaar('reden') per route)
+  app.use('/api/account', account);     // v2: klantaccount (cookie `klant`)
+  app.use('/api/partner', partner);     // v2: partnerportaal (cookie `partner`)
+  app.use('/api/werkplaats', werkplaats); // v2: werkplaatsbord (kantoor met de rol beheerder, planner of werkplaats)
   app.use('/api/monteur', monteur);     // monteur-pagina (pincode)
   app.use('/api', klant);               // planportaal en track & trace (token in de link)
 
   const pagina = naam => (_req, res) => res.sendFile(path.join(PUBLIEK, naam));
-  app.get('/', (_req, res) => res.redirect('/beheer'));
+  // v2: `/` is het aanvraagformulier (kantoor blijft op /beheer). De pagina's van v2 laden elk een module uit hun eigen map;
+  // alles onder /account, /partner en /werkplaats zonder punt in het pad is dezelfde pagina (de module leest het pad),
+  // zodat /account/app.js en dergelijke gewoon als bestand uit public/ komen.
+  app.get('/', pagina('aanvraag.html'));
+  app.get('/status/:token', pagina('status.html'));
+  app.get(/^\/account(\/[^.]*)?$/, pagina('account.html'));
+  app.get(/^\/partner(\/[^.]*)?$/, pagina('partner.html'));
+  app.get(/^\/werkplaats(\/[^.]*)?$/, pagina('werkplaats.html'));
   app.get('/beheer', pagina('beheer.html'));
   app.get('/beheer/afdruk', pagina('afdruk.html'));
   app.get('/monteur', pagina('monteur.html'));
@@ -99,6 +127,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const opruimen = () => ruimOp().then(n => { if (n) console.log(`Bewaartermijn: klantgegevens van ${n} werkorders gewist.`); })
     .then(() => werkPlanningBij()).then(u => { if (u.ritten || u.seintjes) console.log(`Weekindeling: ${u.ritten} ritten opengezet, ${u.seintjes} seintjes verstuurd.`); })
     .then(() => stuurHerinneringen()).then(n => { if (n) console.log(`${n} herinneringen verstuurd.`); })
+    .then(() => ruimConceptenOp()).then(n => { if (n) console.log(`${n} bijlagen van niet ingediende formulieren opgeruimd.`); })
     .catch(e => { console.error('Uurronde mislukt:', e.message); legFoutVast('uurronde', e); });
   opruimen();
   setInterval(opruimen, 3_600_000);

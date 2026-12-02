@@ -43,7 +43,33 @@ export function zetCookie(req, res, naam, waarde, dagen) {
   res.append('Set-Cookie', `${naam}=${encodeURIComponent(waarde)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.round(dagen * 86400)}${veilig}`);
 }
 
-export async function eisBeheer(req, _res, next) {
+/**
+ * Merkt een middleware als toegangscontrole. De bewaker voor routes (test/routes-toegang.test.js) herkent een route als
+ * beschermd doordat er een functie met dit merk vóór staat. Elke nieuwe controle krijgt dit merk.
+ */
+export const TOEGANG = Symbol.for('imjf.toegang');
+export const merkToegang = (fn, wat) => Object.assign(fn, { [TOEGANG]: wat });
+
+/**
+ * Een route die bewust voor iedereen open staat, met de reden erbij: router.get('/postcode', openbaar('formulier: postcode
+ * controleren'), ...). De bewaker voor routes accepteert zo'n route alleen met een reden en somt ze allemaal op. Gebruik
+ * het niet onder /api/beheer, /api/werkplaats of /api/monteur (daar weigert de bewaker het), en zet er bij iets dat
+ * schrijft of zoekt een rem op (beperk). Doet zelf niets.
+ */
+export const OPENBAAR = Symbol.for('imjf.openbaar');
+export function openbaar(reden) {
+  if (!String(reden || '').trim()) throw new Error('openbaar(): geef de reden waarom deze route voor iedereen open staat');
+  return Object.assign(function openbareRoute(_req, _res, next) { next(); }, { [OPENBAAR]: String(reden).trim() });
+}
+
+/** De rollen van kantoorgebruikers. `werkplaats` mag alleen het werkplaatsbord en wat daarbij hoort. */
+export const KANTOORROLLEN = ['beheerder', 'planner', 'werkplaats'];
+
+/**
+ * Elke ingelogde kantoorgebruiker, welke rol ook (cookie `beheer`). Zet req.gebruiker = { id, naam, rol } (+ email,
+ * niet opsombaar). Gebruik dit alleen samen met eisRol(...) of voor wat iedere kantoorgebruiker mag (de eigen tweede stap).
+ */
+export const eisKantoor = merkToegang(async function eisKantoor(req, _res, next) {
   const s = lees(req.cookies.beheer);
   if (!s || s.rol !== 'beheer') return next(new Fout(401, 'Niet ingelogd'));
   // Een eigen account telt alleen zolang het bestaat en actief is; de rol komt uit de database, niet uit het cookie.
@@ -60,12 +86,34 @@ export async function eisBeheer(req, _res, next) {
   // wachtwoord is er geen. Niet opsombaar: wat de planner over de ingelogde gebruiker teruggeeft blijft zoals het was.
   Object.defineProperty(req.gebruiker, 'email', { value: s.gid != null ? s.email || null : null, enumerable: false });
   next();
+}, 'kantoor');
+
+/** Kantoor met de rol beheerder of planner: het planbord en het beheer (/api/beheer). De rol werkplaats komt hier niet in. */
+export const eisBeheer = merkToegang(function eisBeheer(req, res, next) {
+  eisKantoor(req, res, fout => {
+    if (fout) return next(fout);
+    if (req.gebruiker.rol === 'werkplaats') return next(new Fout(403, 'Dit account is alleen voor de werkplaats.'));
+    next();
+  });
+}, 'beheer');
+
+/**
+ * Eist een van de gegeven rollen van de ingelogde kantoorgebruiker. Zet eisKantoor of eisBeheer ervoor, bv.
+ * router.use(eisKantoor, eisRol('beheerder', 'planner', 'werkplaats')).
+ */
+export function eisRol(...rollen) {
+  if (!rollen.length || rollen.some(r => !KANTOORROLLEN.includes(r))) throw new Error(`eisRol: onbekende rol in ${rollen.join(', ')}`);
+  return merkToegang(function eisRolCheck(req, _res, next) {
+    if (!req.gebruiker) return next(new Fout(401, 'Niet ingelogd'));
+    if (!rollen.includes(req.gebruiker.rol)) return next(new Fout(403, 'Je hebt geen toegang tot dit onderdeel.'));
+    next();
+  }, `rol:${rollen.join(',')}`);
 }
 
-export function eisBeheerder(req, _res, next) {
+export const eisBeheerder = merkToegang(function eisBeheerder(req, _res, next) {
   if (req.gebruiker?.rol !== 'beheerder') return next(new Fout(403, 'Alleen een beheerder mag dit wijzigen.'));
   next();
-}
+}, 'rol:beheerder');
 
 /** Wachtwoord opslaan als scrypt-hash met een eigen zout per gebruiker. */
 export function hashWachtwoord(wachtwoord) {
@@ -80,7 +128,7 @@ export function klopWachtwoord(wachtwoord, opgeslagen) {
   return proef.length === echt.length && crypto.timingSafeEqual(proef, echt);
 }
 
-export async function eisMonteur(req, _res, next) {
+export const eisMonteur = merkToegang(async function eisMonteur(req, _res, next) {
   const s = lees(req.cookies.monteur);
   if (!s || s.rol !== 'monteur') return next(new Fout(401, 'Niet ingelogd'));
   try {
@@ -90,14 +138,14 @@ export async function eisMonteur(req, _res, next) {
   } catch (e) { return next(e); }
   req.monteurId = s.id;
   next();
-}
+}, 'monteur');
 
-export function eisPortaal(req, _res, next) {
+export const eisPortaal = merkToegang(function eisPortaal(req, _res, next) {
   const sleutel = process.env.PORTAL_API_KEY;
   const gegeven = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (!sleutel || !gegeven || !gelijk(gegeven, sleutel)) return next(new Fout(401, 'Ongeldige API-sleutel'));
   next();
-}
+}, 'api-sleutel');
 
 export const nieuwToken = () => crypto.randomBytes(16).toString('hex');
 

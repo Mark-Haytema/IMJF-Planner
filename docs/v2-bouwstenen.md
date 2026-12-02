@@ -1,0 +1,186 @@
+# Portaal v2: bouwstenen voor de schermbouwers
+
+Dit is wat stap 1 (het fundament) heeft neergezet. Lees eerst `docs/v2-ontwerp.md`. Hier staat per onderdeel wat je aanroept, wat erin gaat en wat eruit komt. De kopcommentaren in de bestanden zelf zijn de volledige uitleg; dit is het overzicht.
+
+## Spelregels
+
+1. **Eigen bestanden.** Elke schermgroep heeft een routebestand en een map in `public/`. Raak `src/schema.sql`, `src/server.js`, `src/auth.js`, `src/db.js` en de kernmodules (`aanvragen`, `klanten`, `accounts`, `totp`, `opslag`, `prijs`, `portaalbron`, `integraties/`) niet aan. Mist er iets in de kern, vraag het dan; bouw het niet zelf in een kernbestand.
+
+   | Schermgroep | Routebestand (al gemount) | Pagina en module | CSS-blok in `public/stijl.css` |
+   |---|---|---|---|
+   | Aanvraagformulier en statuspagina | `src/routes/aanvraag.js` → `/api/aanvraag` | `/` → `public/aanvraag.html` + `public/aanvraag/app.js`; `/status/:token` → `public/status.html` + `public/aanvraag/status.js` | `/* == v2 aanvraag == */` |
+   | Klantaccount | `src/routes/account.js` → `/api/account` | `/account` en alles eronder → `public/account.html` + `public/account/app.js` | `/* == v2 account == */` |
+   | Kantoor | `src/routes/kantoor-aanvragen.js`, `kantoor-klanten.js`, `kantoor-partners.js`, `kantoor-instellingen.js` → `/api/beheer` | `/beheer` (bestaat) + nieuwe modules in `public/beheer/` | `/* == v2 kantoor == */` |
+   | Werkplaats | `src/routes/werkplaats.js` → `/api/werkplaats` | `/werkplaats` en alles eronder → `public/werkplaats.html` + `public/werkplaats/app.js` | `/* == v2 werkplaats == */` |
+   | Partner | `src/routes/partner.js` → `/api/partner` | `/partner` en alles eronder → `public/partner.html` + `public/partner/app.js` | `/* == v2 partner == */` |
+
+   Onder `/account`, `/partner` en `/werkplaats` serveert de server dezelfde pagina voor elk pad zonder punt; je module leest `location.pathname`. Bestanden met een punt (`/account/app.js`) komen gewoon uit `public/`.
+2. **Eigen CSS-blok.** Zet je regels alleen onder je eigen kop, met het Edit-gereedschap, en begin klassen met je onderdeel (`.aanv-`, `.acc-`, `.kant-`, `.wp-`, `.prt-`). Gebruik de kleuren uit `:root` (`var(--merk)` enzovoort), niet zelf hexcodes.
+3. **Eigenaar uit de sessie.** Klant: `req.klant.id`. Partner: `req.partner.partner_id`. Kantoor: `req.gebruiker`. Nooit een id van een klant of partner uit `req.body`, `req.query` of `req.params` als eigenaar gebruiken. Een aanvraag of fiets die niet van de sessie is: 404 (niet 403, dan verraad je dat hij bestaat).
+4. **Bedragen in centen**, als heel getal (`_cent`). Op het scherm: `euro(cent)` uit `/gedeeld.js`.
+5. **Tijd** uit `src/tijd.js` (`nuMoment()`, `nu()`), niet `now()` in SQL en niet `new Date()` voor logica die getest wordt.
+6. **Elke route een toegangscontrole**, of `openbaar('reden')` op de route. `test/routes-toegang.test.js` faalt anders. Openbare routes die iets schrijven of zoeken krijgen ook een rem: `beperk(max, vensterMs)` uit `src/auth.js`.
+7. **Geen geheimen of persoonsgegevens in logregels** (`console.log`, `integratie_log`, foutmeldingen).
+8. Teksten in het Nederlands, klantteksten in de je-vorm, met een Engelse variant op klantschermen (`taal` van de klant of aanvraag).
+9. Tests: per scherm minstens één doorloop in de browser (Playwright, `.cjs`), en een `node --test`-bestand voor je routes (zie `test/v2-kern.test.js` voor de opzet).
+
+## Toegang (middleware)
+
+| Wat | Uit | Zet op `req` | Gebruik |
+|---|---|---|---|
+| `eisKantoor` | `src/auth.js` | `req.gebruiker = { id, naam, rol }` (+ `email`) | elke kantoorgebruiker, ook rol `werkplaats`; alleen samen met `eisRol` |
+| `eisBeheer` | `src/auth.js` | idem | kantoor met rol `beheerder` of `planner` (de rol `werkplaats` krijgt 403). Staat al op alle `kantoor-*.js` |
+| `eisRol('beheerder', 'planner', 'werkplaats')` | `src/auth.js` | – | na `eisKantoor`/`eisBeheer`; staat al op `werkplaats.js` |
+| `eisBeheerder` | `src/auth.js` | – | voor wijzigen van instellingen, gebruikers, kortingscodes |
+| `eisKlant` | `src/accounts.js` | `req.klant = { id, naam, email, taal }` | staat al op `account.js` (onder de openbare routes) |
+| `eisPartner` | `src/accounts.js` | `req.partner = { gebruiker_id, naam, email, partner_id, partner_naam }` | staat al op `partner.js`; een partner die niet `actief` is krijgt 403 |
+| `openbaar('reden')` | `src/auth.js` | – | voor routes die voor iedereen zijn (formulier, inloggen) |
+| `beperk(max, ms)` | `src/auth.js` | – | rem per IP-adres; maak per route een eigen exemplaar |
+
+```js
+// src/routes/account.js: openbaar staat BOVEN account.use(eisKlant)
+import { veilig, Fout, openbaar } from '../auth.js';
+import { controleerWachtwoord, logIn, beperkInloggen } from '../accounts.js';
+account.post('/inloggen', openbaar('klant logt in'), beperkInloggen(), veilig(async (req, res) => {
+  const wie = await controleerWachtwoord('klant', req.body.email, req.body.wachtwoord);
+  if (!wie) throw new Fout(401, 'E-mailadres of wachtwoord klopt niet');
+  await logIn(req, res, 'klant', wie.id);
+  res.json({ ok: true });
+}));
+// ... daaronder: account.use(eisKlant); en dan
+account.get('/aanvragen', veilig(async (req, res) => res.json(await lijstAanvragen({ klant_id: req.klant.id }))));
+```
+
+Fouten: `throw new Fout(status, 'tekst voor de gebruiker')` in een handler binnen `veilig(...)`. Een 5xx wordt "Er ging iets mis" op het scherm en komt in de tabel `fouten`.
+
+## De kern
+
+### `src/aanvragen.js`
+
+| Functie | In | Uit |
+|---|---|---|
+| `maakAanvraag(invoer, opties)` | zie hieronder | details (zoals `aanvraagDetails(id, { voor: 'kantoor' })`) |
+| `lijstAanvragen(filters)` | `{ status, soort, bron, partner_id, klant_id, fast_lane, fase, zoek, van, tot, sorteer: 'nieuwste'\|'oudste'\|'wachtend', limiet, vanaf }` (lijsten als array of `'a,b'`) | `{ totaal, aanvragen: [{ id, nummer, status, soort, naam, ..., aantal_fietsen, aantal_bijlagen, partner_naam, klant_status: { code, tekst } }] }` |
+| `aanvraagDetails(id, { voor, taal })` | `voor`: `'kantoor'` (alles), `'klant'`/`'partner'` (zonder `instructies`, memo's en interne logregels) | `{ ...aanvraag, fietsen, bijlagen, logboek, werkorders (met plan_url, volg_url), partner, klant_status, klant (kantoor), memos (kantoor) }` of `null` |
+| `aanvraagBijToken(token, taal)` | het token uit `/status/<token>` | details voor de klant, of `null` |
+| `zetStatus(id, status, { door, rol, reden, afwachting_reden })` | overgangen in `OVERGANGEN`; `afwachting` eist een code uit `AFWACHTING_REDENEN` (bij `anders` ook `reden`); `afgewezen` eist `reden` | aanvraag-rij; 409 bij een overgang die niet mag |
+| `wijzigAanvraag(id, velden, { door, rol })` | `rol: 'klant'` mag alleen `telefoon`, `klant_opmerking`, `whatsapp_toestemming`, `taal`; `'partner'` ook adres en `instructies`; beide alleen bij `nieuw`/`afwachting` | aanvraag-rij |
+| `voegMemoToe(id, tekst, { door })`, `memosVan(id)` | intern | memo-rij(en) |
+| `schrijfLog(id, tekst, { door, rol, soort, voor_klant })` | `voor_klant: true` = de klant en partner zien de regel | logboekregel |
+| `zetFase(aanvraagFietsId, fase, { door, rol })` | `FASES`, volgorde in `FASE_OVERGANGEN` | aanvraagfiets met `fase_tekst`; alle fietsen `opgehaald` → aanvraag `afgerond`; ophalen en brengen: alle `klaar` → werkorder om terug te brengen |
+| `maakWerkorderVoorAanvraag(id, { soort, werksoort, duur_min, stuur_planlink }, door)` | alleen bij `goedgekeurd` | werkorder-rij (met `aanvraag_id`) |
+| `koppelWerkorder(id, werkorderId, { door })` | | `{ id, extern_ref }` |
+| `klantStatus(aanvraag, { werkorders, fietsen, taal })`, `klantStatusVan(id, taal)` | | `{ code, tekst, toelichting, stappen: [{ code, tekst, klaar, huidig }], afspraak: { datum, datum_tekst, van, tot } \| null }` |
+
+Constanten: `STATUSSEN`, `OVERGANGEN`, `AFWACHTING_REDENEN`, `FASES`, `FASE_TEKST`, `FASE_OVERGANGEN`, `KLANTSTAPPEN`, `SOORTEN`.
+
+```js
+// Het formulier dient in (src/routes/aanvraag.js)
+const a = await maakAanvraag({
+  soort: 'op_locatie',                                  // of 'ophalen_brengen', 'werkplaats'
+  klant: { naam: 'Sanne de Vries', email: 'sanne@example.com', telefoon: '0612345678', zakelijk: false },
+  adres: { straat: 'Javaplein', huisnummer: '21', postcode: '1095 CJ', plaats: 'Amsterdam' },   // lat/lon mag; anders PDOK
+  fietsen: [{ merk: 'Gazelle', model: 'Orange', type: 'stadsfiets', klacht: 'Achterrem piept' }],
+  klant_opmerking: 'Bel even aan', fast_lane: true, kortingscode: 'WELKOM10', whatsapp_toestemming: true,
+  concept: req.body.concept,                            // bijlagen die al met dit formulier zijn geüpload
+  extra: { voorkeur: 'liefst dinsdag' },                // vrije gegevens van je scherm (≤ 4 kB), kolom aanvragen.extra
+}, { bron: 'klant', klantId: req.klant?.id ?? null });  // klantId ALLEEN uit de sessie
+// a.nummer = 'A-10020', a.token, a.prijsindicatie_cent, a.klant_status ...
+```
+
+Partner: `maakAanvraag(invoer, { bron: 'partner', rol: 'partner', door: req.partner.naam, partner: { partner_id: req.partner.partner_id, gebruiker_id: req.partner.gebruiker_id } })`. Kantoor: `{ bron: 'kantoor', rol: 'kantoor', door: req.gebruiker.naam }` (mag buiten het servicegebied, zonder e-mail, met `instructies` en `duur_min`).
+
+Afronden gaat vanzelf: als de monteur een werkorder van een aanvraag op klaar zet (`src/routes/monteur.js` roept `werkorderAfgerond` aan), of als alle fietsen in de werkplaats `opgehaald` zijn.
+
+### `src/klanten.js`
+
+`vindOfMaakKlant(gegevens)` → klant-rij met `nieuw: true/false` (bestaande velden blijven staan; een gegeven toestemming blijft gegeven). `klantBijId`, `klantBijEmail`, `wijzigKlant(id, velden)`, `fietsenVan(klantId)`, `maakFiets(klantId, { merk, model, type, framenummer, kleur, notitie })`, `wijzigFiets(klantId, fietsId, velden)` (404 als de fiets niet van die klant is), `qrTokenVoor(fietsId)`, `hangFietsAanKlant(aanvraagFietsId)`. Samenvoegen van dubbele klanten is nog niet gebouwd.
+
+### `src/accounts.js`
+
+`zetWachtwoord(soort, id, ww)` (≥ 10 tekens), `controleerWachtwoord(soort, email, ww)` → `{ soort, id }` of `null`, `accountBijEmail(soort, email)`, `maakCode(soort, id, doel)` → code voor in een link (geldig: `email_bevestigen` 48 uur, `wachtwoord_vergeten` 60 min, `inloggen` 15 min; een nieuwe code maakt de vorige ongeldig), `gebruikCode(doel, code)` → `{ soort, id }` of `null` (één keer; zet ook `email_bevestigd_op`), `logIn(req, res, soort, id)`, `logUit(req, res, soort)`, `stuurAccountMail({ aan, onderwerp, tekst, taal })`. `soort` is `'klant'` of `'partner'`. Een nieuw wachtwoord maakt alle oude sessies ongeldig.
+
+```js
+// Wachtwoord vergeten: altijd hetzelfde antwoord, of het adres nu bestaat of niet.
+const wie = await accountBijEmail('klant', req.body.email);
+if (wie) await stuurAccountMail({ aan: req.body.email, onderwerp: 'Nieuw wachtwoord kiezen',
+  tekst: `Kies een nieuw wachtwoord via deze link:\n\n${basisUrl()}/account/nieuw-wachtwoord?code=${await maakCode('klant', wie.id, 'wachtwoord_vergeten')}` });
+res.json({ ok: true });
+```
+
+### `src/totp.js` en de tweede stap van kantoor (al gebouwd, server)
+
+`POST /api/beheer/login` met de tweede stap aan → `{ ok: false, tweede_stap: true, bewijs }` (geen cookie). Daarna `POST /api/beheer/login/code` met `{ bewijs, code }` of `{ bewijs, herstelcode }` → cookie. Instellen: `GET /api/beheer/tweestap`, `POST .../tweestap/start` → `{ geheim, otpauth }` (toon `otpauth` als QR-code of het geheim om over te tikken), `POST .../tweestap/bevestig { code }` → `{ herstelcodes }` (één keer tonen!), `POST .../tweestap/herstelcodes { wachtwoord }`, `POST .../tweestap/uit { wachtwoord }`, `POST /api/beheer/gebruikers/:id/tweestap-herstel` (beheerder). **Het inlogscherm in `public/beheer.js` kent de tweede stap nog niet**: dat is werk voor de kantoorbouwer. De lijst `GET /api/beheer/gebruikers` geeft nu ook `tweede_stap: true/false`, en de rol `werkplaats` is te kiezen.
+
+### `src/opslag.js`
+
+`bewaarBijlage(buffer, { concept | aanvraagId | garantieaanvraagId, aanvraagFietsId, naam, door, rol })` → `{ id, soort, mime, grootte, naam }` (415 verkeerde soort, 413 te groot, 409 te veel), `haalBijlage(id)` → `{ mime, grootte, naam, data }`, `verwijderBijlage(id)`, `koppelConcept(concept, aanvraagId)` (doet `maakAanvraag` al), `ontvangUpload(maxBytes)` (middleware: het ruwe bestand in `req.body`). Toegestaan: jpeg, png, webp, heic (15 MB), mp4, mov (100 MB, hooguit 2), pdf (10 MB); hooguit 12 per aanvraag. Concepten worden na een dag opgeruimd (uurronde).
+
+```js
+// src/routes/aanvraag.js
+aanvraag.post('/upload', openbaar('formulier: bestand bij een aanvraag die nog niet is ingediend'), beperk(60), ontvangUpload(), veilig(async (req, res) => {
+  res.status(201).json(await bewaarBijlage(req.body, { concept: String(req.query.concept || ''), naam: decodeURIComponent(req.get('X-Bestandsnaam') || ''), door: 'klant', rol: 'klant' }));
+}));
+// Een bijlage tonen (kantoor): ALTIJD het opgeslagen mime-type en nosniff meesturen.
+const b = await haalBijlage(id); res.set({ 'Content-Type': b.mime, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=300' }).send(b.data);
+```
+
+Het concept-token maakt het formulier zelf (bv. `crypto.randomUUID()` in de browser, 16 tot 64 tekens `A-Za-z0-9_-`). Controleer bij het tonen van een bijlage aan een klant of partner eerst dat de aanvraag van hem is.
+
+### `src/prijs.js`
+
+`servicegebied({ postcode, lat, lon })` → `{ in_gebied, regio }`. `berekenIndicatie({ soort, postcode, lat, lon, fast_lane, kortingscode })` → `{ in_gebied, uitkomst: 'indicatie'|'buiten_gebied', regio, regels: [{ code, omschrijving, bedrag_cent }], subtotaal_cent, korting_cent, totaal_cent, fast_lane_mogelijk, kortingscode: { code, geldig, reden }, melding: { nl, en } }`. `controleerKortingscode(code)`, `boekKortingscode(code)` (doet `maakAanvraag`). Bedragen: `regios.voorrijkosten_cent` (leeg = instelling `voorrijkosten_cent`), instellingen `ophalen_brengen_cent`, `fast_lane_cent`. Alleen regio's met `zichtbaar_voor_klant`; geen regio's = overal.
+
+### `src/portaalbron.js` (Nieuw binnen)
+
+`PORTAAL_BRON` niet gezet of leeg → `eigen`: Nieuw binnen toont de aanvragen met status `nieuw`; besluiten lopen via `src/aanvragen.js`; de werkorder krijgt `aanvraag_id`. Let op: `docker-compose.yml` zet `PORTAAL_BRON` daar standaard op `uit`.
+
+### `src/integraties/`
+
+`import { wilmar, moneybird, paynl, plugandpay, aircall, ga4, stand } from '../integraties/index.js'`. Stand per dienst via `INTEGRATIE_WILMAR` enz.: `uit` (standaard; elke functie geeft `null`), `nagebootst` (geloofwaardig antwoord + regel in `integratie_log`), `echt` (fout "nog niet gebouwd"). Behandel `null` als "staat uit". Functies staan bovenaan elk bestand. `ga4.meldGebeurtenis` wordt al aangeroepen bij indienen en goedkeuren.
+
+## Bouwstenen voor schermen (`/gedeeld.js`)
+
+Bestaand: `api(pad, { method, body })`, `h(tag, attrs, ...kinderen)`, `merk()`, `logoVan()`, `tokenUitPad()`. Nieuw (opmaak onder `/* == v2 gedeeld == */`):
+
+| Bouwsteen | Voorbeeld |
+|---|---|
+| `paginaKop({ merk, wie, opUitloggen, extra, thuis })` | `paginaKop({ merk: await merk(), wie: ik.naam, opUitloggen: async () => { await api('/account/uitloggen', { body: {} }); location.href = '/account'; } })` |
+| `stappenbalk(stappen, huidig)` | `stappenbalk(['Fiets', 'Adres', 'Gegevens', 'Controleren'], 1)` |
+| `veld({ label, naam, type, waarde, hulp, fout, verplicht, opties, ...attrs })` | `const pc = veld({ label: 'Postcode', naam: 'postcode', hulp: 'Bijvoorbeeld 1012 AB', verplicht: true, autocomplete: 'postal-code' }); pc.invoer.value; pc.zetFout('Onbekende postcode')` |
+| `keuzekaarten({ naam, opties: [{ waarde, titel, tekst, icoon, prijs, uit }], waarde, opKeuze, label })` | `keuzekaarten({ naam: 'soort', waarde, opKeuze: w => (soort = w), opties: [{ waarde: 'op_locatie', titel: 'Bij jou thuis', tekst: 'De monteur komt langs', icoon: 'locatie', prijs: euro(2495) }] })` |
+| `statuslijn(klantStatus)` | `statuslijn(aanvraag.klant_status)` |
+| `leeg({ icoon, titel, tekst, knop })` | `leeg({ icoon: 'fiets', titel: 'Nog geen fietsen', tekst: 'Voeg je eerste fiets toe.' })` |
+| `toast(tekst, { soort, ms })` | `toast('Opgeslagen')`, `toast(e.message, { soort: 'fout' })` |
+| `bevestig({ titel, tekst, ja, nee, gevaarlijk })` → Promise<boolean> | `if (await bevestig({ titel: 'Aanvraag annuleren?', ja: 'Annuleren', nee: 'Terug', gevaarlijk: true })) ...` |
+| `bestandskiezer({ uploadUrl, accept, max, maxMb, tekst, opGeupload, opVerwijder })` | `const k = bestandskiezer({ uploadUrl: '/api/aanvraag/upload?concept=' + concept }); k.bijlagen()` |
+| `icoon(naam)`, `ICONEN` | fiets, locatie, bus, werkplaats, foto, video, document, vink, kruis, info, persoon, uitloggen, bliksem, schild, upload |
+| `euro(cent)` | `euro(2495)` → `€ 24,95` |
+| `inAanbouw(titel)` | wat de lege modules nu tonen; haal het weg als je scherm er staat |
+
+Een pagina: `<main id="app" class="v2-pagina">` (smal, voor de telefoon; `body.v2.werkplaats` en `body.v2.partner` zijn breder). Het zwarte blok bovenaan is de bestaande `.held` (`<p class="oogje">`, `<h1>`).
+
+## Voorbeeldgegevens en inloggen in de demo
+
+```
+DATABASE_URL=postgresql://planner:lokaal@127.0.0.1:5432/planner_demo SESSION_SECRET=lokaal npm run demo2
+DATABASE_URL=postgresql://planner:lokaal@127.0.0.1:5432/planner_demo BASE_URL=http://localhost:3000 ADMIN_PASSWORD=test SESSION_SECRET=lokaal PORTAL_API_KEY=test-sleutel PORTAAL_BRON=eigen node src/server.js
+```
+
+Het script draait alleen op een database met `demo` of `test` in de naam, geeft bij opnieuw draaien geen dubbelen, en moet dezelfde `SESSION_SECRET` hebben als de planner (anders werkt de tweede stap van Tom niet; opnieuw draaien met de goede herstelt dat).
+
+| Wie | Waar | Inloggen |
+|---|---|---|
+| Kantoor (noodingang) | `/beheer` | alleen het wachtwoord `test` (ADMIN_PASSWORD) |
+| Kantoor, planner | `/beheer` | `karin@example.com` / `demo-kantoor-1` |
+| Kantoor met tweede stap | `/beheer` (API; scherm volgt) | `tom@example.com` / `demo-kantoor-2`, code: `node -e "import('./src/totp.js').then(t => console.log(t.code('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP')))"` |
+| Werkplaats | `/werkplaats` (via `POST /api/beheer/login`) | `wim@example.com` / `demo-werkplaats` |
+| Klant | `/account` | `sanne@example.com` / `demo-klant-1`; `emily@example.com` / `demo-klant-2` (Engels) |
+| Partner | `/partner` | `petra@example.com` / `demo-partner-1` (De Ketting); `lars@example.com` / `demo-partner-2` (Leasefiets Noord); `bo@example.com` / `demo-partner-3` (aangemeld: 403) |
+| Statuspagina | `/status/<token>` | `SELECT nummer, token FROM aanvragen WHERE oud_id LIKE 'demo2-%'` |
+
+Inhoud: 11 klanten met 13 fietsen, 2 abonnementen, 19 aanvragen (6 nieuw, 2 in afwachting, 7 goedgekeurd waarvan 4 in de werkplaats in verschillende fases, 1 afgewezen, 1 geannuleerd, 2 afgerond), 5 bijlagen (plaatjes en een pdf), 3 partners, 4 kortingscodes (`WELKOM10` geldig, `VOORJAAR` geldig, `ZOMER2026` verlopen, `BIJNAOP` bijna op), 1 garantieaanvraag. Bestanden staan in `uploads/` (of `UPLOAD_MAP`).
+
+## Tests
+
+`DATABASE_URL=postgresql://planner:lokaal@127.0.0.1:5432/planner_test npm test`. Voor v2: `test/v2-kern.test.js` (kern), `test/totp.test.js` (tweede stap), `test/routes-toegang.test.js` (de bewaker; drukt alle openbare routes met reden af).

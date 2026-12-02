@@ -11,9 +11,12 @@
 // `door` is wie er in de planner handelt: { naam, email } van de ingelogde kantoorgebruiker (een losse naam mag ook).
 //
 // Welke uitvoering erachter zit bepaalt de omgevingsvariabele PORTAAL_BRON:
-//   uit         (standaard) het onderdeel bestaat niet: geen blok op het startscherm, tellers op 0
+//   eigen       (standaard sinds v2, als PORTAAL_BRON niet of leeg is gezet) de eigen aanvragen van Portaal v2 (tabel
+//               `aanvragen`, src/aanvragen.js) met status 'nieuw'; besluiten lopen via src/aanvragen.js (zie verderop)
+//   uit         het onderdeel bestaat niet: geen blok op het startscherm, tellers op 0
 //   nagebootst  een eigen tabel `proeftickets`, gevuld met verzonnen tickets door `npm run proeftickets`
-//   portaal     het echte portaal, via de API onder <PORTAAL_API_URL>/api/planner (zie verderop)
+//   portaal     het echte (oude) portaal, via de API onder <PORTAAL_API_URL>/api/planner (zie verderop)
+// Let op: docker-compose.yml zet PORTAAL_BRON op `uit` zolang daar niets anders is ingesteld.
 //
 // Een ticket heeft deze vorm; dit is de afspraak tussen de twee programma's:
 //   { id, nummer, binnen: ISO-tijd, bron: 'klant'|'partner'|'kantoor', partner: tekst|null,
@@ -55,15 +58,11 @@
 import { q } from './db.js';
 import { Fout } from './auth.js';
 import { nuMoment } from './tijd.js';
+import { AFWACHTING_REDENEN, haalAanvraag, zetStatus, schrijfLog } from './aanvragen.js';
+import { haalBijlage } from './opslag.js';
 
-/** De redenen voor "In afwachting": een vaste lijst, met vrije toelichting erbij. */
-export const AFWACHTING_REDENEN = [
-  { code: 'onderdelen', tekst: 'Wacht op onderdelen' },
-  { code: 'akkoord_klant', tekst: 'Wacht op akkoord van de klant' },
-  { code: 'betaling', tekst: 'Wacht op betaling' },
-  { code: 'informatie', tekst: 'Wacht op informatie' },
-  { code: 'anders', tekst: 'Anders' },
-];
+/** De redenen voor "In afwachting": een vaste lijst, met vrije toelichting erbij (staat sinds v2 in src/aanvragen.js). */
+export { AFWACHTING_REDENEN };
 
 const SOORTEN = ['op_locatie', 'ophalen', 'afleveren', 'werkplaats'];
 const tekst = (v, max = 500) => (v == null || String(v).trim() === '' ? null : String(v).trim().slice(0, max));
@@ -71,8 +70,9 @@ const getal = v => (v == null || v === '' || !Number.isFinite(Number(v)) ? null 
 
 /** Welke bron staat aan? Alles wat geen bekende waarde is telt als 'uit'. */
 export function bronNaam() {
-  const b = String(process.env.PORTAAL_BRON || 'uit').trim().toLowerCase();
-  return ['nagebootst', 'portaal'].includes(b) ? b : 'uit';
+  const b = String(process.env.PORTAAL_BRON ?? '').trim().toLowerCase();
+  if (!b) return 'eigen';
+  return ['eigen', 'nagebootst', 'portaal'].includes(b) ? b : 'uit';
 }
 
 /** Brengt een ticket van welke bron ook in de afgesproken vorm, zodat de rest van de planner op de velden kan rekenen. */
@@ -235,11 +235,83 @@ const portaal = {
   },
 };
 
+// ---- Uitvoering: eigen (v2) -------------------------------------------------------------------------
+// De aanvragen van Portaal v2 zelf. Een ticket is een aanvraag met status 'nieuw'; `id` is het id van de aanvraag,
+// `nummer` het aanvraagnummer (A-10001), dat ook de referentie van de werkorder in de planner wordt.
+//
+// Ophalen en brengen: Nieuw binnen maakt de EERSTE werkorder (ophalen; het ticket heeft soort 'ophalen'). De tweede
+// (afleveren, referentie <nummer>-T) ontstaat vanzelf zodra alle fietsen van de aanvraag in de werkplaats op 'klaar'
+// staan (zetFase -> naFase in src/aanvragen.js); de klant krijgt dan de link om een moment voor het terugbrengen te
+// kiezen. Zo hoeft kantoor bij het beoordelen nog niet te weten wanneer de fiets klaar is.
+const TICKETSOORT = { op_locatie: 'op_locatie', ophalen_brengen: 'ophalen', werkplaats: 'werkplaats' };
+const TICKETSTATUS = { nieuw: 'nieuw', afwachting: 'afwachting', goedgekeurd: 'goedgekeurd', afgerond: 'goedgekeurd', afgewezen: 'afgewezen', geannuleerd: 'afgewezen' };
+const FOTO_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/heic'];
+
+async function alsTicket(a) {
+  const [fietsen, fotos, [partner], [abo]] = await Promise.all([
+    q('SELECT merk, model, type, klacht FROM aanvraag_fietsen WHERE aanvraag_id=$1 ORDER BY volgorde, id', [a.id]),
+    q(`SELECT id FROM bijlagen WHERE aanvraag_id=$1 AND soort='foto' ORDER BY id`, [a.id]),
+    a.partner_id ? q('SELECT naam FROM partners WHERE id=$1', [a.partner_id]) : [],
+    a.klant_id ? q(`SELECT plan FROM abonnementen WHERE klant_id=$1 AND status='actief' ORDER BY id DESC LIMIT 1`, [a.klant_id]) : [],
+  ]);
+  return normaliseer({
+    nummer: a.nummer, binnen: a.aangemaakt_op, bron: a.bron, partner: partner?.naam ?? null, soort: TICKETSOORT[a.soort],
+    klant: { naam: a.naam, email: a.email, telefoon: a.telefoon, zakelijk: a.zakelijk },
+    adres: { straat: a.straat, huisnummer: a.huisnummer, postcode: a.postcode, plaats: a.plaats, lat: a.lat, lon: a.lon },
+    fietsen, fotos: fotos.map((_f, i) => `/api/beheer/nieuw/${a.id}/foto/${i}`), instructies: a.instructies, duur_min: a.duur_min,
+    prijsindicatie_cent: a.prijsindicatie_cent, abonnement: abo?.plan ?? null, fast_lane: a.fast_lane,
+    whatsapp_toestemming: a.whatsapp_toestemming, taal: a.taal,
+  }, a.id, TICKETSTATUS[a.status]);
+}
+
+async function nogNieuw(id) {
+  const a = await haalAanvraag(id);
+  if (!a) throw new Fout(404, 'Ticket niet gevonden');
+  if (a.status !== 'nieuw') throw new Fout(409, 'Dit ticket is al beoordeeld.');
+  return a;
+}
+
+const eigen = {
+  async nieuweTickets() {
+    const rijen = await q(`SELECT * FROM aanvragen WHERE organisatie_id=1 AND status='nieuw' ORDER BY id`);
+    return Promise.all(rijen.map(alsTicket));
+  },
+  async ticket(id) {
+    const a = await haalAanvraag(id);
+    return a ? alsTicket(a) : null;
+  },
+  async keurGoed(id, besluit, door) {
+    const a = await nogNieuw(id);
+    const wie = naamVan(door);
+    if (besluit.wijze === 'afwachting') {
+      await zetStatus(a.id, 'afwachting', { door: wie, rol: 'kantoor', afwachting_reden: besluit.reden, reden: besluit.toelichting });
+      return { ok: true };
+    }
+    // Eerst de werkorder aan de aanvraag hangen, dan de status: gaat dat laatste mis, dan haalt Nieuw binnen de werkorder weer weg.
+    if (besluit.werkorder?.id) await q('UPDATE werkorders SET aanvraag_id=$2 WHERE id=$1', [besluit.werkorder.id, a.id]);
+    await zetStatus(a.id, 'goedgekeurd', { door: wie, rol: 'kantoor' });
+    const hoe = { inplannen: `ingepland op ${besluit.datum} (${besluit.tijdvak})`, klant_kiest: 'de klant kiest zelf een moment', zonder_planning: 'zonder planning (werkplaats)' }[besluit.wijze];
+    await schrijfLog(a.id, `Goedgekeurd in Nieuw binnen: ${hoe}${besluit.werkorder ? `, werkorder ${besluit.werkorder.extern_ref}` : ''}`, { door: wie, rol: 'kantoor', soort: 'werkorder' });
+    return { ok: true };
+  },
+  async wijsAf(id, reden, door) {
+    const a = await nogNieuw(id);
+    await zetStatus(a.id, 'afgewezen', { door: naamVan(door), rol: 'kantoor', reden });
+    return { ok: true };
+  },
+  async foto(id, nr) {
+    if (!/^\d{1,9}$/.test(String(id)) || !/^\d{1,2}$/.test(String(nr))) return null;
+    const [b] = await q(`SELECT id FROM bijlagen WHERE aanvraag_id=$1 AND soort='foto' ORDER BY id OFFSET $2 LIMIT 1`, [Number(id), Number(nr)]);
+    const f = b ? await haalBijlage(b.id) : null;
+    return f && FOTO_MIME.includes(f.mime) ? { type: f.mime, data: f.data } : null;
+  },
+};
+
 // ---- Uitvoering: uit --------------------------------------------------------------------------------
 const bestaatNiet = async () => { throw new Fout(404, 'Nieuw binnen staat uit.'); };
 const uit = { nieuweTickets: async () => [], ticket: async () => null, keurGoed: bestaatNiet, wijsAf: bestaatNiet, foto: async () => null };
 
-const bron = () => ({ uit, nagebootst, portaal })[bronNaam()];
+const bron = () => ({ uit, eigen, nagebootst, portaal })[bronNaam()];
 
 // De teller in het menu wordt elke halve minuut per open scherm opgevraagd. Bij het echte portaal is dat telkens een
 // aanroep over het netwerk; daarom wordt het aantal kort onthouden (ook als het portaal niet antwoordt, zodat het menu
