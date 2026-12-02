@@ -103,7 +103,7 @@ export async function scherm(ctx) {
   function inAfwachting() {
     const reden = h('select', { required: true }, h('option', { value: '' }, 'Kies een reden'), keuzes.afwachting_redenen.map(r => h('option', { value: r.code }, r.tekst)));
     const toel = h('textarea', { rows: 3, maxlength: 1000, placeholder: 'Bijvoorbeeld: remschijf besteld, komt donderdag binnen' });
-    const vR = veldje('Reden', reden), vT = veldje('Toelichting', toel, 'Intern; bij "Anders" verplicht. De klant ziet alleen de reden.');
+    const vR = veldje('Reden', reden), vT = veldje('Toelichting', toel, 'Bij "Anders" verplicht. Let op: de klant krijgt de reden én deze toelichting in de e-mail.');
     venster({ titel: 'In afwachting zetten', uitleg: `${a.nummer} van ${a.naam}. Er wordt niets ingepland; de klant ziet "In behandeling".`, inhoud: [vR, vT], ja: 'In afwachting zetten',
       doe: async () => {
         vR.zetFout(null); vT.zetFout(null);

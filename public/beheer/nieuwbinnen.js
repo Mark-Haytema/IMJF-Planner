@@ -417,7 +417,8 @@ export function maakNieuwBinnen({ icoon, details, ritKleur, naarPlanbord, bijGew
       h('h2', { id: 'nb-venster-kop' }, wacht ? 'In afwachting zetten' : 'Werkorder afwijzen'),
       h('p', { class: 'zacht' }, `Werkorder ${t.nummer} van ${t.klant.naam}: `, wacht ? 'het ticket gaat uit deze lijst en er wordt niets ingepland.' : 'het ticket gaat uit deze lijst en komt niet in de planning.', bron === 'nagebootst' ? ' Proef: er gaat geen bericht naar de klant.' : bron === 'portaal' ? ' Het portaal voert het besluit uit.' : ''),
       keuze,
-      h('label', { for: 'nb-reden-tekst' }, wacht ? 'Toelichting (verplicht bij "Anders")' : 'Reden van afwijzen'), tekst, fout,
+      h('label', { for: 'nb-reden-tekst' }, wacht ? 'Toelichting (verplicht bij "Anders")' : 'Reden van afwijzen'), tekst,
+      bron === 'eigen' ? h('p', { class: 'zacht klein' }, wacht ? 'De klant krijgt de reden en deze toelichting in de e-mail.' : 'De klant krijgt deze reden in de e-mail en ziet hem op de statuspagina.') : null, fout,
       h('div', { class: 'rij nb-venster-knoppen' }, knop, h('button', { type: 'button', onclick: () => dlg.close() }, 'Annuleren'))));
     // Zodra er iets wordt gekozen of getypt verdwijnt de foutmelding van de vorige poging.
     dlg.addEventListener('input', () => { fout.textContent = ''; });
