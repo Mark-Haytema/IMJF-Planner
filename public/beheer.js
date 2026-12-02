@@ -2,11 +2,23 @@ import { api, h, statusLabel, statusTekst, maakKaart, speld, merk, logoVan } fro
 import { maakZoek } from '/beheer/zoek.js';
 import { maakChat } from '/beheer/gesprek.js';
 import { maakNieuwBinnen } from '/beheer/nieuwbinnen.js';
+import { toast } from '/gedeeld.js';
+import { inlogScherm, mijnAccount } from '/beheer/inloggen.js';
 let huis = null; // huisstijl uit Instellingen (naam, kleur, logo); komt binnen terwijl het scherm al wordt opgebouwd
 const huisKlaar = merk().then(m => { huis = m; });
 
 const app = document.getElementById('app'), balk = document.getElementById('balk');
-const TABS = [['vandaag', 'Vandaag'], ['planning', 'Planning'], ['ritten', 'Ritten'], ['werkorders', 'Werkorders'], ['regios', "Regio's"], ['monteurs', 'Monteurs'], ['werksoorten', 'Werksoorten'], ['rapport', 'Rapportage'], ['gesprekken', 'Gesprekken'], ['berichten', 'Klantberichten'], ['meldingen', 'Meldingen'], ['gebruikers', 'Gebruikers'], ['instellingen', 'Instellingen'], ['systeem', 'Systeem']];
+const TABS = [['vandaag', 'Vandaag'], ['aanvragen', 'Aanvragen'], ['planning', 'Planning'], ['ritten', 'Ritten'], ['werkorders', 'Werkorders'],
+  ['klanten', 'Klanten'], ['partners', 'Partners'], ['gesprekken', 'Gesprekken'], ['berichten', 'Klantberichten'],
+  ['regios', "Regio's"], ['monteurs', 'Monteurs'], ['werksoorten', 'Werksoorten'], ['kortingscodes', 'Kortingscodes'], ['garantie', 'Garantie'], ['rapport', 'Rapportage'], ['meldingen', 'Meldingen'], ['gebruikers', 'Gebruikers'], ['instellingen', 'Instellingen'], ['systeem', 'Systeem'],
+  ['account', 'Mijn account']];
+// v2: het menu in drie groepen. Werkplaats is een eigen pagina (/werkplaats) en staat als link in de groep Werk.
+// Mijn account staat onderaan bij de naam van wie is ingelogd, niet in een groep.
+const GROEPEN = [['werk', 'Werk', ['vandaag', 'aanvragen', 'planning', 'ritten', 'werkorders', '/werkplaats']],
+  ['relaties', 'Relaties', ['klanten', 'partners', 'gesprekken', 'berichten']],
+  ['beheer', 'Beheer', ['regios', 'monteurs', 'werksoorten', 'kortingscodes', 'garantie', 'rapport', 'meldingen', 'gebruikers', 'instellingen', 'systeem']]];
+// Op de telefoon staan deze in de strook bovenaan; de rest zit achter de knop Menu.
+const SNEL = ['vandaag', 'aanvragen', 'planning'];
 let ik = null, portaalUrl, ticketUrl = ''; // wie is er ingelogd: { naam, rol }
 let tab = 'vandaag', datum = vandaag(), timer = null, kaart = null, laag = null, melding = null;
 // Het kaartvlak blijft bestaan tussen verversingen; alleen de spelden worden opnieuw getekend.
@@ -41,6 +53,15 @@ const ICOON = {
   vorige: '<path d="M14.5 6l-6 6 6 6"/>', volgende: '<path d="M9.5 6l6 6-6 6"/>', omhoog: '<path d="M6 14.5l6-6 6 6"/>', omlaag: '<path d="M6 9.5l6 6 6-6"/>', kruis: '<path d="M7 7l10 10M17 7L7 17"/>',
   zoek: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', vink: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   verstuur: '<path d="M20.5 3.5L10 14M20.5 3.5l-6.3 17-4.2-6.5-6.5-4.2z"/>',
+  // v2
+  aanvragen: '<path d="M4 13.5l2.2-7.2A1.5 1.5 0 0 1 7.6 5.2h8.8a1.5 1.5 0 0 1 1.4 1.1L20 13.5V18a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18z"/><path d="M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20"/>',
+  klanten: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><circle cx="12" cy="10" r="2.5"/><path d="M8.5 16.5c.6-1.7 1.9-2.6 3.5-2.6s2.9.9 3.5 2.6M3 8h2M3 12h2M3 16h2"/>',
+  partners: '<path d="M3.5 20V8l5-3 5 3v12M13.5 20v-9l4-2.5 3 2V20M2.5 20h19M6.5 11h2M6.5 14.5h2M16.5 13h1.5M16.5 16h1.5"/>',
+  kortingscodes: '<path d="M3.5 12.2V5.5a2 2 0 0 1 2-2h6.7l8.3 8.3a1.6 1.6 0 0 1 0 2.2l-6.5 6.5a1.6 1.6 0 0 1-2.2 0z"/><circle cx="8.2" cy="8.2" r="1.3"/>',
+  garantie: '<path d="M12 3.5l7 2.8v5.4c0 4.3-2.9 7.3-7 8.8-4.1-1.5-7-4.5-7-8.8V6.3z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.4"/>',
+  '/werkplaats': '<path d="M3 10.5h18M5 10.5V20M19 10.5V20M8 10.5v-4h3v4M13.5 10.5V5H17v5.5"/>',
+  account: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="10" r="2.8"/><path d="M6.6 18.2c1.1-2 3-3.1 5.4-3.1s4.3 1.1 5.4 3.1"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', plus: '<path d="M12 5v14M5 12h14"/>',
 };
 function icoon(naam) {
   const el = h('span', { class: 'icoon', 'aria-hidden': 'true' });
@@ -64,22 +85,64 @@ async function doe(fn, klaar) {
 const mag = id => ik?.rol === 'beheerder' || !['gebruikers', 'instellingen', 'systeem'].includes(id);
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
 
+// v2: het menu. Op een breed scherm een zijbalk met groepen; op de telefoon een strook met de vaakst gebruikte schermen
+// en een knop Menu die de rest als paneel opent. menuDicht: welke groepen zijn ingeklapt (standaard alleen Beheer).
+let menuOpen = false;
+const menuDicht = (() => { try { return JSON.parse(localStorage.getItem('kant-menu-dicht') || 'null') || { beheer: true }; } catch { return { beheer: true }; } })();
+function zetMenu(open) {
+  menuOpen = open;
+  balk.querySelector('.kant-menu')?.classList.toggle('open', open);
+  const k = balk.querySelector('.kant-menuknop');
+  if (k) { k.setAttribute('aria-expanded', String(open)); k.querySelector('.icoon')?.replaceWith(icoon(open ? 'kruis' : 'menu')); }
+  if (open) balk.querySelector('.kant-menu [aria-current="page"], .kant-menu button')?.focus({ preventScroll: true });
+}
+addEventListener('keydown', e => { if (e.key === 'Escape' && menuOpen) { zetMenu(false); balk.querySelector('.kant-menuknop')?.focus(); } });
+addEventListener('pointerdown', e => { if (menuOpen && !balk.contains(e.target)) zetMenu(false); });
+
 function tekenBalk() {
   balk.classList.remove('verborgen');
   document.body.classList.remove('uitgelogd');
   const schuif = balk.scrollLeft;
   // Stond de focus op een knop in het menu, dan staat hij daar na het opnieuw tekenen weer.
   const metFocus = balk.contains(document.activeElement) ? document.activeElement.dataset : null;
+  balk.setAttribute('aria-label', 'Hoofdmenu');
+  const naamVan = id => TABS.find(t => t[0] === id)?.[1] || id;
+  const kies = id => {
+    zetMenu(false);
+    // Via het menu begin je een scherm altijd bij het begin: Aanvragen bij de lijst, Klanten zonder klant open.
+    if (id === 'aanvragen') aanv = { weergave: 'lijst' };
+    if (id === 'klanten') klantOpen = null;
+    tab = id; melding = null; toon();
+  };
+  const knop = id => (id === '/werkplaats'
+    ? h('a', { class: 'knop', href: '/werkplaats', target: '_blank', rel: 'noopener', title: 'Het werkplaatsbord opent in een nieuw tabblad' }, icoon(id), h('span', {}, 'Werkplaats'))
+    : h('button', { class: id === tab ? 'actief' : '', 'data-tab': id, 'aria-current': id === tab ? 'page' : null, onclick: () => kies(id) }, icoon(id), h('span', {}, naamVan(id))));
+  // Een groep is in te klappen (onthouden in deze browser); de groep met het scherm van nu staat altijd open.
+  const groepen = GROEPEN.map(([gid, kop, ids]) => {
+    const zichtbaar = ids.filter(id => id.startsWith('/') || mag(id));
+    if (!zichtbaar.length) return null;
+    const open = !menuDicht[gid] || zichtbaar.includes(tab);
+    const lijst = h('div', { class: 'kant-groep-lijst', id: `kant-groep-${gid}`, hidden: !open }, zichtbaar.map(knop));
+    return h('div', { class: 'kant-groep' }, h('button', { class: 'kant-groep-kop', 'aria-expanded': String(open), 'aria-controls': `kant-groep-${gid}`, 'data-fk': `groep-${gid}`,
+      onclick: e => { const nu = lijst.hidden; lijst.hidden = !nu; e.currentTarget.setAttribute('aria-expanded', String(nu)); menuDicht[gid] = !nu; try { localStorage.setItem('kant-menu-dicht', JSON.stringify(menuDicht)); } catch { /* geen opslag */ } } },
+      h('span', {}, kop), icoon('omlaag')), lijst);
+  });
+  const menuKnop = h('button', { class: 'kant-menuknop', 'data-fk': 'menu', 'aria-expanded': String(menuOpen), 'aria-controls': 'kant-menu', onclick: () => zetMenu(!menuOpen) }, icoon(menuOpen ? 'kruis' : 'menu'), h('span', {}, 'Menu'));
   balk.replaceChildren(merkBlok(),
-    h('button', { class: 'zoekknop', 'data-fk': 'zoek', 'aria-haspopup': 'dialog', 'aria-keyshortcuts': MAC ? 'Meta+K' : 'Control+K', title: 'Zoek een klant, werkorder, rit, monteur of scherm (ook met de toets /)', onclick: () => zoek.open() }, icoon('zoek'), h('span', {}, 'Zoek overal'), h('kbd', { 'aria-hidden': 'true' }, MAC ? '⌘K' : 'Ctrl K')),
-    portaalUrl ? h('a', { class: 'knop portaal', href: portaalUrl, target: '_blank', rel: 'noopener', title: 'Werkbonnen beoordelen in het portaal' }, icoon('portaal'), 'Naar het portaal') : null,
-    ...TABS.filter(([id]) => mag(id)).map(([id, naam]) => h('button', { class: id === tab ? 'actief' : '', 'data-tab': id, 'aria-current': id === tab ? 'page' : null, onclick: () => { tab = id; melding = null; toon(); } }, icoon(id), h('span', {}, naam))),
-    h('span', { class: 'balk-rek' }),
-    ik ? h('div', { class: 'zacht klein balk-wie' }, ik.naam, ik.rol === 'planner' ? ' (planner)' : '') : null,
-    h('a', { class: 'knop', href: '/monteur', target: '_blank' }, icoon('telefoon'), 'Monteur-pagina'),
-    h('button', { onclick: async () => { await api('/beheer/uitloggen', { method: 'POST' }); ik = null; toonLogin(); } }, icoon('uit'), 'Uitloggen'));
+    h('button', { class: 'zoekknop', 'data-fk': 'zoek', 'aria-haspopup': 'dialog', 'aria-keyshortcuts': MAC ? 'Meta+K' : 'Control+K', title: 'Zoek een aanvraag, klant, werkorder, rit, monteur of scherm (ook met de toets /)', 'aria-label': 'Zoek overal', onclick: () => zoek.open() }, icoon('zoek'), h('span', {}, 'Zoek overal'), h('kbd', { 'aria-hidden': 'true' }, MAC ? '⌘K' : 'Ctrl K')),
+    // Telefoon: de drie schermen die het meest worden gebruikt, en de knop Menu voor de rest.
+    h('div', { class: 'kant-snel' }, SNEL.filter(mag).map(id => h('button', { class: id === tab ? 'actief' : '', 'data-snel': id, 'aria-current': id === tab ? 'page' : null, onclick: () => kies(id) }, icoon(id), h('span', {}, naamVan(id))))),
+    menuKnop,
+    h('div', { class: 'kant-menu' + (menuOpen ? ' open' : ''), id: 'kant-menu' },
+      portaalUrl ? h('a', { class: 'knop portaal', href: portaalUrl, target: '_blank', rel: 'noopener', title: 'Werkbonnen beoordelen in het portaal' }, icoon('portaal'), 'Naar het portaal') : null,
+      groepen,
+      h('span', { class: 'balk-rek' }),
+      ik ? h('button', { class: 'kant-wie' + (tab === 'account' ? ' actief' : ''), 'data-tab': 'account', 'aria-current': tab === 'account' ? 'page' : null, title: 'Mijn account en de tweede stap bij het inloggen', onclick: () => kies('account') },
+        icoon('account'), h('span', {}, h('span', { class: 'kant-wie-naam' }, ik.naam), h('span', { class: 'kant-wie-rol' }, { beheerder: 'Beheerder', planner: 'Planner' }[ik.rol] || ik.rol))) : null,
+      h('a', { class: 'knop', href: '/monteur', target: '_blank' }, icoon('telefoon'), 'Monteur-pagina'),
+      h('button', { onclick: async () => { await api('/beheer/uitloggen', { method: 'POST' }); ik = null; toonLogin(); } }, icoon('uit'), 'Uitloggen')));
   toonTellers();
-  if (metFocus?.tab || metFocus?.fk) balk.querySelector(metFocus.tab ? `[data-tab="${metFocus.tab}"]` : `[data-fk="${metFocus.fk}"]`)?.focus({ preventScroll: true });
+  if (metFocus?.tab || metFocus?.fk || metFocus?.snel) balk.querySelector(metFocus.tab ? `[data-tab="${metFocus.tab}"]` : metFocus.snel ? `[data-snel="${metFocus.snel}"]` : `[data-fk="${metFocus.fk}"]`)?.focus({ preventScroll: true });
   // Op een smal scherm is het menu een strook die opzij schuift: houd de plek vast en zorg dat de actieve keuze in beeld staat.
   balk.scrollLeft = schuif;
   const actief = balk.querySelector('.actief');
@@ -96,7 +159,12 @@ async function toon() {
     await huisKlaar;
     if (portaalUrl === undefined) { const o = await api('/beheer/instellingen'); portaalUrl = o.instellingen.portaal_url || ''; ticketUrl = o.instellingen.portaal_ticket_url || ''; }
     tekenBalk();
-    const inhoud = await ({ planning, ritten, werkorders, berichten, gesprekken: chat.scherm, vandaag: vandaagScherm, instellingen, rapport, gebruikers, meldingen, systeem, regios: regioScherm, monteurs: async () => [...await stam('monteurs'), ...await stam('voertuigen')], werksoorten: () => stam('werksoorten') })[tab]();
+    if (!mag(tab)) tab = 'vandaag';
+    zetAdres();
+    const inhoud = await ({ planning, ritten, werkorders, berichten, gesprekken: chat.scherm, vandaag: vandaagScherm, instellingen, rapport, gebruikers, meldingen, systeem,
+      regios: async () => [...await regioScherm(), ...await deelB('servicegebied', { binnen: true })], monteurs: async () => [...await stam('monteurs'), ...await stam('voertuigen')], werksoorten: () => stam('werksoorten'),
+      aanvragen: aanvragenScherm, account: () => mijnAccount(schermCtx()),
+      klanten: () => deelB('klanten'), partners: () => deelB('partners'), kortingscodes: () => deelB('kortingscodes'), garantie: () => deelB('garantie') })[tab]();
     // Knoppen met een vaste sleutel (data-fk) houden de focus als het scherm opnieuw wordt opgebouwd, zodat je met het toetsenbord kunt doorwerken.
     // Alleen als de focus in het werkvlak stond: wie in het gespreks-paneel of in het menu bezig is, blijft daar.
     const fk = app.contains(document.activeElement) ? document.activeElement.dataset?.fk : null;
@@ -109,6 +177,9 @@ async function toon() {
     if (tab === 'planning') { tekenKaart(); legTijdlijn(); licht(); timer = setInterval(() => { if (!document.hidden && !sleep && !document.querySelector('select:focus, input:focus, textarea:focus, dialog[open]')) toon(); }, 30000); }
   } catch (e) {
     if (e.status === 401) return toonLogin();
+    // v2: een account met de rol werkplaats komt hier niet in; wijs de weg naar het werkplaatsbord.
+    if (e.status === 403 && !ik) return app.replaceChildren(h('div', { class: 'smal inlog' }, h('div', { class: 'kaart' }, h('h2', {}, 'Alleen de werkplaats'), h('p', {}, e.message),
+      h('div', { class: 'rij' }, h('a', { class: 'knop primair', href: '/werkplaats' }, 'Naar het werkplaatsbord'), h('button', { onclick: async () => { await api('/beheer/uitloggen', { method: 'POST' }).catch(() => {}); toonLogin(); } }, 'Uitloggen')))));
     app.replaceChildren(h('div', { class: 'melding fout' }, e.message));
   }
 }
@@ -116,19 +187,106 @@ async function toon() {
 function toonLogin() {
   clearInterval(timer);
   ik = null;
-  zoek.dicht(); chat.sluitPaneel(false);
+  zoek.dicht(); chat.sluitPaneel(false); zetMenu(false);
   document.title = 'Inloggen - IMJF planner';
   balk.classList.add('verborgen');
   document.body.classList.add('uitgelogd');
-  const ww = h('input', { type: 'password', autocomplete: 'current-password' }), mail = h('input', { type: 'email', autocomplete: 'username', placeholder: 'leeg bij het algemene wachtwoord' });
-  const fout = h('div', {});
   const kop = h('header', { class: 'inlog-kop' }, merkBlok());
   huisKlaar.then(() => kop.replaceChildren(merkBlok()));
-  app.replaceChildren(h('div', { class: 'smal inlog' }, kop, h('h1', {}, 'Inloggen'), h('form', { class: 'kaart', onsubmit: async e => {
-    e.preventDefault();
-    try { await api('/beheer/login', { body: { wachtwoord: ww.value, email: mail.value.trim() || undefined } }); ik = null; toon(); }
-    catch (err) { fout.replaceChildren(h('div', { class: 'melding fout' }, err.message)); }
-  } }, fout, veld('E-mailadres', mail), veld('Wachtwoord', ww), h('button', { class: 'primair' }, 'Inloggen'))));
+  // v2: het inlogscherm met de tweede stap staat in public/beheer/inloggen.js. Daarna verder waar je was (ook het adres).
+  inlogScherm({ app, kop, klaar: () => { ik = null; vanAdres(); toon(); } });
+}
+
+// ================= v2: aanvragen, deel B (klanten, partners, ...) en het adres in de balk ==========
+// Aanvragen: de lijst (public/beheer/aanvragen.js), één aanvraag (aanvraag.js) en aanmaken (aanvraag-nieuw.js).
+// Het adres volgt het scherm, zodat een link werkt: #aanvragen (met filters: #aanvragen?status=nieuw), #aanvragen/nieuw,
+// #aanvraag/A-10012, #klanten, #klanten/<id>, #partners, #kortingscodes, #garantie, #account.
+let aanv = { weergave: 'lijst' }, klantOpen = null;
+const EIGEN_TABS = ['partners', 'kortingscodes', 'garantie', 'account'];
+/** Leest het adres; true als het een scherm van hier is (dan staan tab en de keuze goed). */
+function vanAdres() {
+  let a = location.hash.slice(1), m;
+  try { a = decodeURIComponent(a); } catch { return false; }
+  if ((m = /^aanvraag\/([A-Za-z0-9-]{1,20})$/.exec(a))) { tab = 'aanvragen'; aanv = { weergave: 'detail', sleutel: m[1] }; return true; }
+  if (a === 'aanvragen/nieuw') { tab = 'aanvragen'; aanv = { weergave: 'nieuw', voorinvullen: aanv.voorinvullen }; return true; }
+  if (/^aanvragen(\?.*)?$/.test(a)) { tab = 'aanvragen'; aanv = { weergave: 'lijst' }; return true; }
+  if ((m = /^klanten(?:\/(\d{1,9}))?$/.exec(a))) { tab = 'klanten'; klantOpen = m[1] ? Number(m[1]) : null; return true; }
+  if (EIGEN_TABS.includes(a)) { tab = a; return true; }
+  return false;
+}
+/** Zet het adres bij het scherm dat nu open is (zonder nieuwe stap in de geschiedenis); ruimt het op bij andere schermen. */
+function zetAdres() {
+  const van = location.hash;
+  let doel = null;
+  if (tab === 'aanvragen') doel = aanv.weergave === 'detail' ? `#aanvraag/${aanv.sleutel}` : aanv.weergave === 'nieuw' ? '#aanvragen/nieuw' : (van.startsWith('#aanvragen?') ? van : '#aanvragen');
+  else if (tab === 'klanten') doel = klantOpen ? `#klanten/${klantOpen}` : '#klanten';
+  else if (EIGEN_TABS.includes(tab)) doel = `#${tab}`;
+  if (doel) { if (van !== doel) history.replaceState(null, '', doel); }
+  else if (/^#(aanvraag\/|aanvragen|klanten|partners$|kortingscodes$|garantie$|account$)/.test(van)) history.replaceState(null, '', location.pathname + location.search);
+}
+addEventListener('hashchange', () => { if (ik && vanAdres()) { melding = null; zetMenu(false); toon(); } });
+
+function openAanvraag(sleutel) {
+  const doel = `#aanvraag/${encodeURIComponent(String(sleutel))}`;
+  if (location.hash === doel) { vanAdres(); toon(); } else location.hash = doel; // een nieuwe stap: de knop Terug van de browser gaat terug naar de lijst
+}
+function openKlant(id) {
+  klantOpen = id ? Number(id) : null;
+  const doel = klantOpen ? `#klanten/${klantOpen}` : '#klanten';
+  if (location.hash === doel) { tab = 'klanten'; toon(); } else location.hash = doel;
+}
+function nieuweAanvraag(voorinvullen = null) {
+  aanv = { weergave: 'nieuw', voorinvullen };
+  if (location.hash === '#aanvragen/nieuw') { tab = 'aanvragen'; toon(); } else location.hash = '#aanvragen/nieuw';
+}
+/** Naar Nieuw binnen op Vandaag met deze aanvraag gekozen. Staat Nieuw binnen niet op de eigen aanvragen, dan de aanvraag zelf. */
+async function naarNieuwBinnen(id) {
+  try {
+    const nb = await api('/beheer/nieuw');
+    if (nb.bron !== 'eigen' || !(nb.tickets || []).some(t => String(t.id) === String(id))) return openAanvraag(id);
+  } catch (e) { if (e.status === 401) return toonLogin(); return openAanvraag(id); }
+  naToon = () => {
+    const k = app.querySelector(`.nb-kaartje[data-id="${id}"]`);
+    if (!k) return;
+    if (k.getAttribute('aria-selected') !== 'true') k.click();
+    app.querySelector('.nb')?.scrollIntoView({ block: 'start' });
+    k.focus({ preventScroll: true });
+  };
+  tab = 'vandaag'; melding = null; toon();
+}
+/** Wat de modules van v2 meekrijgen. Zie het eindverslag van deel A voor de afspraak met deel B. */
+function schermCtx(extra = {}) {
+  return {
+    api, h, ik, icoon,
+    ververs: () => toon(),
+    meld: (tekst, soort = 'goed') => toast(tekst, { soort: ['fout', 'let-op', 'goed'].includes(soort) ? soort : 'goed' }),
+    openAanvraag, openKlant, nieuweAanvraag, naarNieuwBinnen,
+    klantId: klantOpen,
+    zetKlant: id => { klantOpen = id ? Number(id) : null; zetAdres(); },
+    openWerkorder: id => details(id),
+    naarPlanbord: d => { datum = d; tab = 'planning'; melding = null; toon(); },
+    uitgelogd: toonLogin,
+    ...extra,
+  };
+}
+async function aanvragenScherm() {
+  const ctx = schermCtx();
+  if (aanv.weergave === 'detail') return (await import('/beheer/aanvraag.js')).scherm({ ...ctx, aanvraagId: aanv.sleutel });
+  if (aanv.weergave === 'nieuw') return (await import('/beheer/aanvraag-nieuw.js')).scherm({ ...ctx, voorinvullen: aanv.voorinvullen });
+  return (await import('/beheer/aanvragen.js')).scherm(ctx);
+}
+/**
+ * Een scherm van deel B (public/beheer/<naam>.js, export async function scherm(ctx) -> DOM-knopen). Bestaat het bestand
+ * (nog) niet of laadt het niet, dan een nette melding: de rest van het kantoor werkt gewoon door.
+ */
+async function deelB(naam, { binnen = false } = {}) {
+  const titel = { servicegebied: 'Servicegebied' }[naam] || TABS.find(t => t[0] === naam)?.[1] || naam;
+  const nogNiet = () => [h('section', { class: 'kaart kant-aanbouw' }, binnen ? h('h2', {}, titel) : h('h1', {}, titel), h('p', { class: 'zacht' }, 'Dit onderdeel wordt nog gebouwd.'))];
+  let mod;
+  try { mod = await import(`/beheer/${naam}.js`); } catch (e) { console.warn(`Onderdeel ${naam} niet geladen:`, e.message); return nogNiet(); }
+  if (typeof mod.scherm !== 'function') return nogNiet();
+  const uit = await mod.scherm(schermCtx());
+  return (Array.isArray(uit) ? uit : [uit]).filter(Boolean);
 }
 
 // ---- Planning (planbord) ----------------------------------------------------------------------
@@ -882,15 +1040,18 @@ async function gebruikers() {
     // De kolomkop staat alleen boven de tabel; elk veld krijgt daarom een eigen omschrijving voor schermlezers.
     const van = g ? ` van ${g.naam}` : ' van de nieuwe gebruiker';
     const naam = h('input', { value: g?.naam || '', 'aria-label': `Naam${van}` }), email = h('input', { type: 'email', value: g?.email || '', 'aria-label': `E-mailadres${van}` }), ww = h('input', { type: 'password', autocomplete: 'new-password', placeholder: g ? 'ongewijzigd' : 'minstens 10 tekens', 'aria-label': `Nieuw wachtwoord${van}` });
-    const rol = h('select', { 'aria-label': `Rol${van}` }, h('option', { value: 'planner' }, 'Planner'), h('option', { value: 'beheerder', selected: g?.rol === 'beheerder' }, 'Beheerder')), actief = h('input', { type: 'checkbox', checked: g?.actief ?? true, 'aria-label': `Actief${van}` });
+    const rol = h('select', { 'aria-label': `Rol${van}` }, h('option', { value: 'planner' }, 'Planner'), h('option', { value: 'beheerder', selected: g?.rol === 'beheerder' }, 'Beheerder'), h('option', { value: 'werkplaats', selected: g?.rol === 'werkplaats' }, 'Werkplaats')), actief = h('input', { type: 'checkbox', checked: g?.actief ?? true, 'aria-label': `Actief${van}` });
     const body = () => ({ naam: naam.value, email: email.value, rol: rol.value, actief: actief.checked, wachtwoord: ww.value || undefined });
-    return h('tr', {}, h('td', {}, naam), h('td', {}, email), h('td', {}, rol), h('td', {}, ww), h('td', {}, actief), h('td', { class: 'zacht klein' }, g?.laatst_ingelogd ? moment(g.laatst_ingelogd) : ''),
+    return h('tr', {}, h('td', {}, naam), h('td', {}, email), h('td', {}, rol), h('td', {}, ww), h('td', {}, actief),
+      // v2: de tweede stap. Zet een gebruiker hem zelf aan (Mijn account); een beheerder kan hem hier uitzetten als iemand zijn telefoon kwijt is.
+      h('td', { class: 'klein' }, !g ? '' : g.tweede_stap ? [h('span', { class: 'label goed' }, 'Aan'), ' ', h('button', { class: 'mini', title: 'Zet de tweede stap uit, bijvoorbeeld als de telefoon kwijt is. De gebruiker logt daarna in met alleen het wachtwoord en kan hem opnieuw aanzetten.', onclick: () => { if (confirm(`De tweede stap van ${g.naam} uitzetten? Daarna is alleen het wachtwoord nodig, tot ${g.naam} hem opnieuw aanzet.`)) doe(() => api(`/beheer/gebruikers/${g.id}/tweestap-herstel`, { method: 'POST', body: {} }), `De tweede stap van ${g.naam} staat uit.`); } }, 'Uitzetten')] : h('span', { class: 'zacht' }, 'Uit')),
+      h('td', { class: 'zacht klein' }, g?.laatst_ingelogd ? moment(g.laatst_ingelogd) : ''),
       h('td', { style: 'white-space:nowrap' }, g ? [h('button', { class: 'mini', onclick: () => doe(() => api(`/beheer/gebruikers/${g.id}`, { method: 'PUT', body: body() }), 'Opgeslagen.') }, 'Bewaar'), ' ', h('button', { class: 'mini gevaar', onclick: () => { if (confirm(`${g.naam} verwijderen?`)) doe(() => api(`/beheer/gebruikers/${g.id}`, { method: 'DELETE' })); } }, 'Verwijder')]
         : h('button', { class: 'mini primair', onclick: () => doe(() => api('/beheer/gebruikers', { body: body() }), 'Gebruiker toegevoegd.') }, 'Voeg toe')));
   };
   return [h('div', { class: 'kaart' }, h('h2', {}, 'Gebruikers'),
-    h('p', { class: 'zacht klein' }, 'Geef iedereen op kantoor een eigen account; in de geschiedenis van een werkorder staat dan wie wat deed. Een planner kan alles behalve instellingen en gebruikers wijzigen. Het algemene wachtwoord van de server blijft werken als noodingang.'),
-    h('div', { class: 'tabel-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, ['Naam', 'E-mail', 'Rol', 'Nieuw wachtwoord', 'Actief', 'Laatst ingelogd', ''].map(k => h('th', {}, k)))), h('tbody', {}, lijst.map(regel), regel(null)))))];
+    h('p', { class: 'zacht klein' }, 'Geef iedereen op kantoor een eigen account; in de geschiedenis van een werkorder staat dan wie wat deed. Een planner kan alles behalve instellingen en gebruikers wijzigen; de rol werkplaats ziet alleen het werkplaatsbord. Het algemene wachtwoord van de server blijft werken als noodingang. De tweede stap bij het inloggen zet ieder zelf aan onder Mijn account.'),
+    h('div', { class: 'tabel-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, ['Naam', 'E-mail', 'Rol', 'Nieuw wachtwoord', 'Actief', 'Tweede stap', 'Laatst ingelogd', ''].map(k => h('th', {}, k)))), h('tbody', {}, lijst.map(regel), regel(null)))))];
 }
 
 
@@ -1179,9 +1340,10 @@ function zetTeller(knop, n, label) {
 function toonTellers() {
   if (!ik) return;
   const m = tellers.meldingen || 0, b = tellers.berichten || 0, n = tellers.nieuw || 0;
-  const knopM = balk.querySelector('[data-tab="meldingen"]'), knopG = balk.querySelector('[data-tab="gesprekken"]'), knopV = balk.querySelector('[data-tab="vandaag"]');
+  const knopM = balk.querySelector('[data-tab="meldingen"]'), knopG = balk.querySelector('[data-tab="gesprekken"]');
   // Nieuwe werkorders uit het portaal die op beoordeling wachten staan op Vandaag (0.16); 0 zolang dat onderdeel uit staat.
-  if (knopV) zetTeller(knopV, n, n ? `Vandaag, ${n} ${n === 1 ? 'nieuwe werkorder' : 'nieuwe werkorders'} te beoordelen` : null);
+  // Vandaag staat er twee keer: in het menu en (op de telefoon) in de strook bovenaan.
+  for (const knopV of balk.querySelectorAll('[data-tab="vandaag"], [data-snel="vandaag"]')) zetTeller(knopV, n, n ? `Vandaag, ${n} ${n === 1 ? 'nieuwe werkorder' : 'nieuwe werkorders'} te beoordelen` : null);
   if (knopM) zetTeller(knopM, m, m ? `Meldingen, ${m} niet afgehandeld` : null);
   if (knopG) zetTeller(knopG, b, b ? `Gesprekken, ${b} ${b === 1 ? 'ongelezen bericht' : 'ongelezen berichten'}` : null);
   for (const knop of app.querySelectorAll('[data-chat]')) { const n = ongelezenPer.get(Number(knop.dataset.chat)) || 0; zetTeller(knop, n, `Bericht aan ${knop.dataset.naam}${n ? `, ${n} ongelezen` : ''}`); }
@@ -1234,15 +1396,47 @@ const chat = maakChat({ icoon, details, vandaag, bijGewijzigd: haalTellers, uitg
 const nieuwBinnen = maakNieuwBinnen({ icoon, details, ritKleur, uitgelogd: toonLogin,
   naarPlanbord: d => { datum = d; gaNaar('planning'); },
   bijGewijzigd: () => { haalTellers(); if (tab === 'vandaag') toon(); } });
+// v2: in Nieuw binnen (bron eigen: het ticket is een aanvraag) een link naar de hele aanvraag, naast het nummer.
+new MutationObserver(() => {
+  const nr = nieuwBinnen.el.querySelector('.nb-ticket .nb-nummer');
+  const m = nr && /Werkorder (A-\d+)/.exec(nr.textContent);
+  if (!m || nr.querySelector('.kant-nb-link')?.dataset.nummer === m[1]) return;
+  nr.querySelector('.kant-nb-link')?.remove();
+  nr.append(h('a', { class: 'kant-nb-link', href: `#aanvraag/${m[1]}`, 'data-nummer': m[1], 'data-fk': 'nb-aanvraag' }, 'Hele aanvraag'));
+}).observe(nieuwBinnen.el, { childList: true, subtree: true });
 
 // Zoek overal. De namen van de zes tabbladen van Instellingen staan hier nog een keer (zie instellingen()); de woorden erachter helpen bij het vinden.
-const VAAK = ['vandaag', 'planning', 'werkorders', 'gesprekken', 'meldingen', 'ritten'];
-const TREFWOORD = { vandaag: 'dashboard overzicht start nieuw binnen beoordelen goedkeuren', planning: 'planbord dag kaart route', ritten: 'vaste week afwezigheid openzetten', regios: 'postcodes werkgebied', monteurs: 'voertuigen bussen pincode', werksoorten: 'klussen duur boekregels',
-  rapport: 'cijfers beoordelingen csv', gesprekken: 'chat berichten monteurs team', berichten: 'e-mail mail logboek portaal', meldingen: 'team feedback', gebruikers: 'accounts wachtwoord', systeem: 'fouten versie rekenmotor testbericht' };
+const VAAK = ['vandaag', 'aanvragen', 'planning', 'werkorders', 'gesprekken', 'meldingen', 'ritten'];
+const TREFWOORD = { vandaag: 'dashboard overzicht start nieuw binnen beoordelen goedkeuren', planning: 'planbord dag kaart route', ritten: 'vaste week afwezigheid openzetten', regios: 'postcodes werkgebied servicegebied', monteurs: 'voertuigen bussen pincode', werksoorten: 'klussen duur boekregels',
+  rapport: 'cijfers beoordelingen csv', gesprekken: 'chat berichten monteurs team', berichten: 'e-mail mail logboek portaal', meldingen: 'team feedback', gebruikers: 'accounts wachtwoord tweede stap', systeem: 'fouten versie rekenmotor testbericht',
+  aanvragen: 'reparaties tickets overzicht nieuwe aanvraag telefoon aanmaken', klanten: 'klantenbestand fietsen', partners: 'fietsenzaken lease zakelijk', kortingscodes: 'korting actie code', garantie: 'garantieaanvragen klacht',
+  account: 'mijn account tweede stap authenticator code herstelcodes wachtwoord' };
 const INST_DELEN = [['bedrijf', 'Bedrijf en huisstijl', 'naam depot kleur logo'], ['boeken', 'Tijdvakken en boekregels', 'sluittijd dagen vooruit'], ['ritten', 'Ritten en route', 'pauze reistijd laden optimaliseren vastzetten'],
   ['klant', 'Klant en berichten', 'herinnering akkoord bedankmail review google sterren vertraging'], ['whatsapp', 'WhatsApp', 'wati sjablonen nummer'], ['portaal', 'Portaal en kantoor', 'koppeling ticket e-mailadres']];
+// v2: aanvragen in "Zoek overal". zoek.js vraagt de server alleen naar werkorders, ritten en monteurs; hier zoekt beheer.js
+// zelf mee in de aanvragen (zelfde tekst, kort na de laatste toets) en geeft de treffers via schermen() door. Zijn ze binnen,
+// dan laat een nieuw input-event het venster opnieuw tekenen.
+const zoekAanv = { vraag: '', voor: '', lijst: [], timer: null };
+document.addEventListener('input', e => {
+  if (e.target?.id !== 'zoek-overal') return;
+  const tekst = e.target.value.trim();
+  if (tekst === zoekAanv.vraag) return;
+  zoekAanv.vraag = tekst; clearTimeout(zoekAanv.timer);
+  if (tekst.length < 2) { zoekAanv.lijst = []; zoekAanv.voor = ''; return; }
+  zoekAanv.timer = setTimeout(async () => {
+    try {
+      const uit = await api(`/beheer/aanvragen?zoek=${encodeURIComponent(tekst)}&limiet=5&tellers=0`);
+      if (zoekAanv.vraag !== tekst) return;
+      zoekAanv.lijst = uit.aanvragen; zoekAanv.voor = tekst;
+      const invoer = document.getElementById('zoek-overal');
+      if (invoer && invoer.value.trim() === tekst) invoer.dispatchEvent(new Event('input'));
+    } catch { /* stil: de rest van het zoeken werkt gewoon */ }
+  }, 160);
+});
+const AANV_STATUS = { nieuw: 'Nieuw', afwachting: 'In afwachting', goedgekeurd: 'Goedgekeurd', afgewezen: 'Afgewezen', geannuleerd: 'Geannuleerd', afgerond: 'Afgerond' };
 const zoek = maakZoek({ icoon, vandaag,
-  schermen: () => [...TABS.filter(([id]) => mag(id)).map(([id, naam]) => ({ id, naam, icoon: id, vaak: VAAK.includes(id), extra: TREFWOORD[id] })),
+  schermen: () => [...(zoekAanv.voor ? zoekAanv.lijst.map(a => ({ id: 'aanvragen', deel: a.nummer, aanvraag: a, naam: `Aanvraag ${a.nummer}`, sub: `${a.naam || 'Zonder naam'} · ${AANV_STATUS[a.status] || a.status}`, icoon: 'aanvragen', extra: `${zoekAanv.voor} ${a.email || ''} ${a.postcode || ''}` })) : []),
+    ...TABS.filter(([id]) => mag(id)).map(([id, naam]) => ({ id, naam, icoon: id, vaak: VAAK.includes(id), extra: TREFWOORD[id] })),
     ...(mag('instellingen') ? INST_DELEN.map(([deel, sub, extra]) => ({ id: 'instellingen', deel, naam: 'Instellingen', sub, extra, icoon: 'instellingen' })) : [])],
   open: {
     werkorder: w => details(w.id),
@@ -1252,6 +1446,8 @@ const zoek = maakZoek({ icoon, vandaag,
     monteur: m => { naToon = () => { const veld_ = tab === 'monteurs' ? [...app.querySelectorAll('input')].find(el => el.getAttribute('aria-label') === `Naam van ${m.naam}`) : null; wijsAan(veld_?.closest('tr'), veld_); }; gaNaar('monteurs'); },
     // Een tabblad van Instellingen gaat via het adres (#instellingen/<tabblad>); staat dat adres er al, dan is het tabblad alleen nog te kiezen.
     scherm: s => {
+      if (s.aanvraag) return openAanvraag(s.aanvraag.nummer);
+      if (s.id === 'account') { tab = 'account'; melding = null; return toon(); }
       if (!s.deel) return gaNaar(s.id);
       if (location.hash !== `#instellingen/${s.deel}`) location.hash = `#instellingen/${s.deel}`;
       else if (tab === 'instellingen') instKies?.(s.deel, true);
@@ -1463,6 +1659,6 @@ addEventListener('hashchange', () => {
   if (tab === 'instellingen') return instKies?.(deel);
   instDeel = deel; tab = 'instellingen'; melding = null; toon();
 });
-if (instUitAdres()) { instDeel = instUitAdres(); tab = 'instellingen'; }
+if (instUitAdres()) { instDeel = instUitAdres(); tab = 'instellingen'; } else vanAdres();
 
 toon();
