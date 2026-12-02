@@ -48,6 +48,7 @@ Het oude portaal wordt niet verder verbouwd. In deze repository staat nu een nie
 
 **Voor kantoor** (`/beheer`)
 - Menu in drie groepen (Werk, Relaties, Beheer). **Aanvragen**: lijst met tellers, zoeken en filters; één aanvraag met fietsen, bijlagen, afspraak en werkorders, berichten, logboek en interne memo's; beoordelen via Nieuw binnen; zelf een aanvraag aanmaken voor een klant.
+- Een aanvraag **in afwachting** zet je met "Verder: beoordelen en inplannen" terug in Nieuw binnen zodra het wachten voorbij is; de klant merkt daar niets van.
 - **Klanten** (zoeken, klantkaart, fietsen, samenvoegen, een link sturen om een wachtwoord te kiezen), **Partners** (aanmeldingen beoordelen, gebruikers), **Kortingscodes**, **Garantie**, **Servicegebied** (per regio voorrijkosten, Fast Lane, zichtbaar voor de klant; adres en openingstijden van de werkplaats).
 - **Eigen account met een tweede stap**: code uit een app (TOTP), herstelcodes, door een beheerder uit te zetten.
 

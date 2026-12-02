@@ -92,6 +92,8 @@ Portaal v2, bouwstap 1 (fundament) en 2 (schermen), plus een veiligheidscontrole
 - **Veiligheidscontrole (02-12-2026):** veertien punten, alle verwerkt, elk met een test in `test/v2-veiligheid.test.js`. De belangrijkste: een account dat een ander op jouw e-mailadres begon kan nooit met diens wachtwoord worden gebruikt; alleen links naar de eigen site worden een knop in een mail en een webadres als naam wordt geweigerd; uploads gaan door een poort (grootte vooraf, niet te veel tegelijk, budget per adres) en niet ingediende formulieren hebben samen een plafond; remmen tellen per adres of IPv6-netwerk, per account en per ontvanger; wijzigende verzoeken moeten van de eigen pagina's komen; het openbare formulier neemt niets over van een bestaande klant. In orde bevonden: toegang per eigenaar en rol, eenmalige codes, sessies na een nieuw wachtwoord, geen injectie in schermen, database of CSV.
 - **Besluit, vastgelegd na de controle:** wie de statuslink van een aanvraag heeft, ziet daar ook de planlink en daarmee naam en adres van die aanvraag. Dat is bewust: de statuslink staat alleen in de mail aan de klant zelf en is een geheim van 24 tekens. Wil Mark dat strenger (adres pas na inloggen), dan is dat een kleine wijziging.
 - **Opstelling:** `PORTAAL_BRON=eigen` is de standaard. `docker-compose` heeft een volume voor bijlagen; back-up en herstel nemen de bijlagen mee. `start-lokaal.command` vult ook de v2-voorbeeldgegevens en noemt de adressen en logins.
+- **Doorloop van begin tot eind (02-12-2026, in de browser):** een aanvraag via het formulier, de mail, kantoor (in afwachting, goedkeuren, inplannen, planbord), het account via de link van kantoor, de werkplaats met de mails per fase, het partnerportaal, een aanvraag die kantoor zelf maakt, en de rechten per rol; 23 schermen ook in donker en op 390 breed. Alles sloot op elkaar aan, op één gat na: een aanvraag in afwachting kwam niet meer in Nieuw binnen en was dus niet in te plannen. Dat is gedicht (zie hieronder).
+- **Na de doorloop toegevoegd:** kantoor kan een aanvraag in afwachting terugzetten naar beoordelen (knop "Verder: beoordelen en inplannen"); hij staat dan weer in Nieuw binnen. De klant krijgt daar geen bericht en geen logregel van. De mail bij "wacht op onderdelen" zegt dat de klant niets hoeft te doen. Links uit accountmails openen in de taal van de mail. In Instellingen, onder Klant en berichten, staat een schakelaar "E-mails over aanvragen versturen" (alleen een beheerder komt bij Instellingen). Zoeken in Aanvragen vindt ook op merk, model, kenmerk en een halve postcode. Deze onderdelen zijn daarna los in de browser nagelopen.
 - Tests: 230 (229 geslaagd, 1 overgeslagen zonder VROOM).
 
 ### Keuzes van de bouwers waar Mark iets van moet vinden
@@ -99,7 +101,7 @@ Portaal v2, bouwstap 1 (fundament) en 2 (schermen), plus een veiligheidscontrole
 Gemaakt om door te kunnen bouwen; elk is klein te wijzigen.
 
 - Een aanvraag zonder inloggen met het e-mailadres van een bestaande klant komt bij die klant te staan (en dus in zijn account), maar verandert zijn klantkaart niet en neemt niets van hem over. Zo wil je het waarschijnlijk (één klant, één dossier); het betekent wel dat iemand een aanvraag in andermans dossier kan zetten.
-- Annuleren: een klant mag zelf annuleren zolang de monteur niet onderweg is en er geen fiets is ingenomen (dus ook nog als er al een afspraak staat); een partner alleen bij nieuw of in afwachting. Heropenen van een afgesloten aanvraag bestaat niet; kantoor maakt dan een nieuwe met dezelfde gegevens.
+- Annuleren: een klant mag zelf annuleren zolang de monteur niet onderweg is en er geen fiets is ingenomen (dus ook nog als er al een afspraak staat); een partner alleen bij nieuw of in afwachting. Heropenen van een afgesloten aanvraag (afgewezen, geannuleerd, afgerond) bestaat niet; kantoor maakt dan een nieuwe met dezelfde gegevens. Alleen van in afwachting kan kantoor terug naar beoordelen.
 - Partners: een afgewezen aanmelding krijgt de status geblokkeerd (er is geen aparte status afgewezen). Soort bedrijf, verwachte aantallen en facturatiegegevens van een aanmelding staan in de notitie, niet in eigen velden. Een bericht van een partner aan kantoor is een regel in het logboek plus een melding aan kantoor.
 - Links die kantoor stuurt (wachtwoord kiezen, uitnodiging) zijn 72 uur geldig. Klanten samenvoegen mag alleen een beheerder en is niet terug te draaien.
 - Inloggen kan pas als het e-mailadres is bevestigd. Voor het overzetten van oude accounts betekent dat: iedereen kiest één keer een nieuw wachtwoord via een link.
@@ -109,6 +111,8 @@ Gemaakt om door te kunnen bouwen; elk is klein te wijzigen.
 - Ophalen en brengen: de terugrit is nog geen eigen werksoort ("afleveren") in v2.
 - Het werkplaatsbord en het logboek zijn alleen Nederlands.
 - Voor de tweede stap staat de sleutel als tekst en als link op het scherm; een QR-code vraagt een kleine bibliotheek erbij.
+- Bij in afwachting gaat de toelichting van kantoor mee in de mail aan de klant (het scherm zegt dat erbij). Wil Mark dat de toelichting intern blijft, dan is dat één regel.
+- De mail met de planlink begroet met de volledige naam ("Hoi Nina Nieuw,"), de mails van v2 met de voornaam. Gelijktrekken is klein, maar raakt de mails van de planner.
 
 ### Uit 0.17 (30-11-2026, pull request 1)
 
@@ -228,6 +232,7 @@ Gemaakt om door te kunnen bouwen; elk is klein te wijzigen.
 - De uploadpoort onder echte drukte (veel grote video's tegelijk); de grenzen zijn met kleine bestanden en één groot bestand getest.
 - De koppelingen van v2 naar buiten (Wilmar, Moneybird, Pay.nl, Plug&Pay, Aircall, GA4): alleen het geraamte bestaat, alles staat uit.
 - Het overzetten van gegevens uit het oude portaal: nog niet gebouwd.
+- In de doorloop niet aan bod gekomen (wel in de tests op de server, niet in de browser): Fast Lane, kortingscodes, ophalen en brengen van begin tot eind, meer dan één fiets in een aanvraag, de Engelse schermen (alleen het scherm "wachtwoord kiezen" is in het Engels bekeken), inloggen met de tweede stap, en bedienen met alleen het toetsenbord.
 
 - Het installatiescript op een echte server; `npm ci` binnen de Docker-build; de uitrolstap van de GitHub-workflow (de tests op GitHub draaien wel).
 - De monteur-pagina op een echte iPhone.

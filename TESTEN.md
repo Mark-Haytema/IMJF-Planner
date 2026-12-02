@@ -159,7 +159,7 @@ Starten gaat het makkelijkst met `start-lokaal.command` (dubbelklikken op de Mac
 Alle mails staan in de testmailbox (http://localhost:8025).
 
 1. **Aanvragen als klant.** Open het formulier op je telefoonformaat (of maak het venster smal). Kies "op locatie", vul een adres in Amsterdam in, voeg een foto toe en verstuur. Je komt op de statuspagina; in de testmailbox staat de bevestiging met dezelfde link.
-2. **Beoordelen.** Log in als Karin. De aanvraag staat bij **Aanvragen** en op het startscherm onder **Nieuw binnen**. Zet hem in afwachting met een reden (mail, en de statuspagina toont het), keur hem daarna goed en plan hem in. De werkorder staat op het planbord; de klant krijgt de planlink.
+2. **Beoordelen.** Log in als Karin. De aanvraag staat bij **Aanvragen** en op het startscherm onder **Nieuw binnen**. Zet hem in afwachting met een reden (mail, en de statuspagina toont het). Open hem daarna bij Aanvragen en kies **Verder: beoordelen en inplannen**: hij staat weer onder Nieuw binnen, waar je hem goedkeurt en inplant. De werkorder staat op het planbord; de klant krijgt de planlink.
 3. **Een account voor de klant.** Open de klant bij **Klanten** en stuur een link om een wachtwoord te kiezen. Volg de link uit de testmailbox, kies een wachtwoord: je bent ingelogd en ziet de aanvraag.
 4. **Werkplaats.** Doe als Sanne een aanvraag "in de werkplaats". Keur hem goed als Karin (mail "je kunt je fiets brengen"). Log in als Wim op het werkplaatsbord en sleep de fiets door de kolommen tot **klaar** (mail "je fiets staat klaar") en **opgehaald**.
 5. **Partner.** Log in als Petra, maak een werkorder. Wijs hem als Karin af met een reden; Petra ziet de reden in het portaal.
