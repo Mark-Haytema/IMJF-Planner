@@ -39,10 +39,14 @@ const TEKST = {
           ? 'We kijken je aanvraag na. Daarna krijg je een link om zelf te kiezen wanneer we je fiets ophalen.'
           : 'We kijken je aanvraag na. Daarna krijg je een link om zelf een dag en tijdvak te kiezen.',
       'Je kunt je aanvraag hier volgen:']],
-    afwachting: ({ a, redenTekst }) => ['We hebben nog een vraag over je aanvraag', [
+    // Wachten op onderdelen is geen vraag aan de klant: dan een eigen onderwerp en "je hoeft niets te doen".
+    afwachting: ({ a, redenTekst }) => (a.afwachting_reden === 'onderdelen' ? ['Je aanvraag wacht op onderdelen', [
+      `We zijn bezig met je aanvraag ${a.nummer}, maar we wachten nog op onderdelen. Je hoeft niets te doen: zodra ze binnen zijn, gaan we verder en hoor je van ons.`,
+      a.reden || null,
+      'Je kunt je aanvraag hier volgen:']] : ['We hebben nog een vraag over je aanvraag', [
       `We zijn bezig met je aanvraag ${a.nummer}, maar we hebben nog iets van je nodig${redenTekst ? `: ${redenTekst}` : '.'}`,
       a.reden || null,
-      'Via de link hieronder kun je een opmerking of een foto toevoegen. Daarna gaan we verder.']],
+      'Via de link hieronder kun je een opmerking of een foto toevoegen. Daarna gaan we verder.']]),
     afgewezen: ({ a }) => ['We kunnen je aanvraag helaas niet aannemen', [
       `We hebben je aanvraag ${a.nummer} bekeken en kunnen hem helaas niet aannemen.`,
       a.reden ? `De reden: ${a.reden}` : null,
@@ -71,10 +75,13 @@ const TEKST = {
           ? 'We will review your request. After that you will get a link to choose when we collect your bike.'
           : 'We will review your request. After that you will get a link to choose a day and time slot.',
       'You can follow your request here:']],
-    afwachting: ({ a }) => ['We have a question about your request', [
+    afwachting: ({ a }) => (a.afwachting_reden === 'onderdelen' ? ['Your request is waiting for parts', [
+      `We are working on your request ${a.nummer}, but we are still waiting for parts. You do not need to do anything: as soon as they arrive we will continue and let you know.`,
+      a.reden || null,
+      'You can follow your request here:']] : ['We have a question about your request', [
       `We are working on your request ${a.nummer}, but we need something from you first.`,
       a.reden || null,
-      'Use the link below to add a note or a photo. We will then continue.']],
+      'Use the link below to add a note or a photo. We will then continue.']]),
     afgewezen: ({ a }) => ['Unfortunately we cannot accept your request', [
       `We have looked at your request ${a.nummer} and unfortunately we cannot accept it.`,
       a.reden ? `The reason: ${a.reden}` : null,

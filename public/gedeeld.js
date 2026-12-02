@@ -131,7 +131,11 @@ export function icoon(naam, { klasse = '' } = {}) {
  */
 export function paginaKop({ merk: m = null, wie = null, opUitloggen = null, extra = null, thuis = '/' } = {}) {
   return h('header', { class: 'v2-kop' },
-    h('a', { class: 'v2-kop-logo', href: thuis }, h('img', { src: logoVan(m), alt: m?.naam || 'IkMaakJeFiets' })),
+    // In de donkere modus het logo met lichte ondertitel (het gewone heeft donkergrijze letters, onleesbaar op zwart).
+    // Een eigen logo uit de huisstijl blijft altijd staan: daar is geen donkere versie van.
+    h('a', { class: 'v2-kop-logo', href: thuis }, m?.logo
+      ? h('img', { src: logoVan(m), alt: m?.naam || 'IkMaakJeFiets' })
+      : h('picture', {}, h('source', { srcset: logoVan(m, true), media: '(prefers-color-scheme: dark)' }), h('img', { src: logoVan(m), alt: m?.naam || 'IkMaakJeFiets' }))),
     h('div', { class: 'v2-kop-rechts' },
       extra,
       wie ? h('span', { class: 'v2-kop-wie' }, icoon('persoon'), h('span', {}, wie)) : null,

@@ -53,6 +53,8 @@ function geleden(min) {
  */
 export function maakNieuwBinnen({ icoon, details, ritKleur, naarPlanbord, bijGewijzigd, uitgelogd }) {
   let bron = 'uit', bronFout = null, tickets = [], redenen = [], werksoorten = null;
+  // Bij de eigen aanvragen van Portaal v2 heet een ticket een aanvraag; uit het oude portaal komen werkorders.
+  const ding = () => (bron === 'eigen' ? 'Aanvraag' : 'Werkorder');
   let gekozen = null;          // id van het gekozen ticket
   let detail = null;           // { id, data, opties, meerVanaf, op } zodra de server heeft geantwoord; null tijdens het laden
   let detailFout = null, vraagNr = 0, ladenVoor = null, wachtTimer = null, bezig = false, meerBezig = false;
@@ -177,7 +179,7 @@ export function maakNieuwBinnen({ icoon, details, ritKleur, naarPlanbord, bijGew
     const t = huidig();
     if (!t) { ticketEl.replaceChildren(); return; }
     const d = detail?.data, werkplaats = t.soort === 'werkplaats', k = keuzeVan(t.id);
-    ticketEl.setAttribute('aria-label', `Werkorder ${t.nummer}, ${t.klant.naam}`);
+    ticketEl.setAttribute('aria-label', `${ding()} ${t.nummer}, ${t.klant.naam}`);
     const kenmerken = [t.fast_lane ? h('span', { class: 'nb-pil snel' }, 'Fast Lane') : null,
       t.bron === 'partner' ? h('span', { class: 'nb-pil vlak' }, `Via partner${t.partner ? ` ${t.partner}` : ''}`) : t.bron === 'kantoor' ? h('span', { class: 'nb-pil vlak' }, 'Aangemaakt door kantoor') : null,
       t.klant.zakelijk ? h('span', { class: 'nb-pil vlak' }, 'Zakelijk') : null, t.taal === 'en' ? h('span', { class: 'nb-pil vlak' }, 'Engelstalig') : null,
@@ -213,7 +215,7 @@ export function maakNieuwBinnen({ icoon, details, ritKleur, naarPlanbord, bijGew
       h('button', { class: 'nb-afwijzen', 'data-fk': 'nb-af', disabled: bezig, onclick: e => vraagReden('afwijzen', e.currentTarget) }, 'Afwijzen'));
 
     vul(ticketEl,
-      h('div', { class: 'nb-nummer' }, h('span', {}, `Werkorder ${t.nummer}`), h('span', { class: 'nb-binnen' }, geleden(t.wachtend_min))),
+      h('div', { class: 'nb-nummer' }, h('span', {}, `${ding()} ${t.nummer}`), h('span', { class: 'nb-binnen' }, geleden(t.wachtend_min))),
       h('h3', { class: 'nb-klant kopletter' }, t.klant.naam || 'Zonder naam'),
       kenmerken.length ? h('div', { class: 'nb-pillen' }, kenmerken) : null,
       h('div', { class: 'nb-contact' },
@@ -401,7 +403,7 @@ export function maakNieuwBinnen({ icoon, details, ritKleur, naarPlanbord, bijGew
     const tekst = h('textarea', { rows: 3, maxlength: 1000, id: 'nb-reden-tekst', placeholder: wacht ? 'Bijvoorbeeld: remschijf besteld, komt donderdag binnen' : 'Bijvoorbeeld: buiten ons werkgebied, of een dubbele aanvraag' });
     const keuze = wacht ? h('fieldset', { class: 'nb-redenen' }, h('legend', {}, 'Waar wacht het op?'),
       redenen.map(r => h('label', { class: 'vink' }, h('input', { type: 'radio', name: 'nb-reden', value: r.code }), r.tekst))) : null;
-    const knop = h('button', { class: wacht ? 'primair' : 'primair nb-rood', type: 'submit' }, wacht ? 'In afwachting zetten' : 'Werkorder afwijzen');
+    const knop = h('button', { class: wacht ? 'primair' : 'primair nb-rood', type: 'submit' }, wacht ? 'In afwachting zetten' : `${ding()} afwijzen`);
     const dlg = h('dialog', { class: 'nb-venster', 'aria-labelledby': 'nb-venster-kop' },
       h('form', { method: 'dialog', novalidate: true, onsubmit: async e => {
         e.preventDefault();
@@ -414,8 +416,8 @@ export function maakNieuwBinnen({ icoon, details, ritKleur, naarPlanbord, bijGew
         if (wacht) await beslis('goedkeuren', { wijze: 'afwachting', reden: code, toelichting: toelichting || undefined }, (_u, tk) => ({ tekst: `${tk.klant.naam}: in afwachting gezet (${naam.toLowerCase()}${toelichting ? `: ${toelichting}` : ''}). Er is niets ingepland.` }));
         else await beslis('afwijzen', { reden: toelichting }, (_u, tk) => ({ tekst: `${tk.klant.naam}: afgewezen (${toelichting}).` }));
       } },
-      h('h2', { id: 'nb-venster-kop' }, wacht ? 'In afwachting zetten' : 'Werkorder afwijzen'),
-      h('p', { class: 'zacht' }, `Werkorder ${t.nummer} van ${t.klant.naam}: `, wacht ? 'het ticket gaat uit deze lijst en er wordt niets ingepland.' : 'het ticket gaat uit deze lijst en komt niet in de planning.', bron === 'nagebootst' ? ' Proef: er gaat geen bericht naar de klant.' : bron === 'portaal' ? ' Het portaal voert het besluit uit.' : ''),
+      h('h2', { id: 'nb-venster-kop' }, wacht ? 'In afwachting zetten' : `${ding()} afwijzen`),
+      h('p', { class: 'zacht' }, `${ding()} ${t.nummer} van ${t.klant.naam}: `, wacht ? 'het ticket gaat uit deze lijst en er wordt niets ingepland.' : 'het ticket gaat uit deze lijst en komt niet in de planning.', bron === 'nagebootst' ? ' Proef: er gaat geen bericht naar de klant.' : bron === 'portaal' ? ' Het portaal voert het besluit uit.' : ''),
       keuze,
       h('label', { for: 'nb-reden-tekst' }, wacht ? 'Toelichting (verplicht bij "Anders")' : 'Reden van afwijzen'), tekst,
       bron === 'eigen' ? h('p', { class: 'zacht klein' }, wacht ? 'De klant krijgt de reden en deze toelichting in de e-mail.' : 'De klant krijgt deze reden in de e-mail en ziet hem op de statuspagina.') : null, fout,
@@ -450,7 +452,7 @@ export function maakNieuwBinnen({ icoon, details, ritKleur, naarPlanbord, bijGew
   function tekenRand() {
     proefEl.hidden = bron !== 'nagebootst';
     const n = tickets.length;
-    telEl.textContent = bronFout ? '' : n ? `${meervoud(n, 'werkorder wacht', 'werkorders wachten')} op beoordeling` : '';
+    telEl.textContent = bronFout ? '' : n ? `${bron === 'eigen' ? meervoud(n, 'aanvraag wacht', 'aanvragen wachten') : meervoud(n, 'werkorder wacht', 'werkorders wachten')} op beoordeling` : '';
     leegEl.hidden = n > 0;
     leegEl.className = 'nb-leeg' + (bronFout ? ' fout' : '');
     leegEl.textContent = bronFout ? `De nieuwe werkorders konden niet worden opgehaald: ${bronFout}` : 'Niets nieuws: alle werkorders zijn beoordeeld';

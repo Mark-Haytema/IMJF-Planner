@@ -171,7 +171,7 @@ export function bevestigen(code) {
 }
 
 // ---- Een wachtwoord kiezen met een code (klant van eerder, of wachtwoord vergeten) ----
-export function wachtwoordKiezen(code, soort) {
+export function wachtwoordKiezen(code, soort, eersteKeer = false) {
   if (!code) return geenCode();
   const ww = wachtwoordVeld({ label: t('ww_nieuw'), nieuw: true, hulp: t('ww_hulp') });
   const melding = formMelding();
@@ -180,11 +180,11 @@ export function wachtwoordKiezen(code, soort) {
     if (!checkNieuwWw(ww)) return ww.invoer.focus();
     return verzend(k, async () => {
       await vraag('/account/wachtwoord-kiezen', { body: { code, wachtwoord: ww.invoer.value, soort } });
-      toast(soort === 'vergeten' ? t('opgeslagen') : t('welkom'));
+      toast(soort === 'vergeten' && !eersteKeer ? t('opgeslagen') : t('welkom'));
       await naInloggen();
     }, { opFout: e => toonFout(e, melding, { ww }) });
   };
-  const [titel, intro] = soort === 'vergeten' ? [t('nieuw_ww_titel'), t('nieuw_ww_intro')] : [t('kiezen_titel'), t('kiezen_intro')];
+  const [titel, intro] = soort === 'vergeten' && !eersteKeer ? [t('nieuw_ww_titel'), t('nieuw_ww_intro')] : [t('kiezen_titel'), t('kiezen_intro')];
   return {
     titel, taalknop: true,
     inhoud: [held(titel, intro), formulier(verstuur, melding, ww, knop(t('ww_opslaan')),

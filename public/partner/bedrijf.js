@@ -44,7 +44,8 @@ export async function bedrijf(ik) {
   } }, h('input', { type: 'text', name: 'username', autocomplete: 'username', value: ik.email, hidden: true, readonly: true }), huidig, nieuw, h('div', { class: 'rij' }, wwKnop));
 
   const rij = (t, w) => [h('dt', {}, t), h('dd', {}, w || h('span', { class: 'zacht' }, '–'))];
-  return h('div', { class: 'prt-scherm prt-bedrijf' },
+  // Niet 'prt-bedrijf': die klasse is het bedrijfslabel in de balk (inline-flex) en zette deze pagina naast elkaar.
+  return h('div', { class: 'prt-scherm prt-bedrijfscherm' },
     h('div', { class: 'prt-paginakop' }, h('div', {}, h('h1', {}, b.naam), h('p', { class: 'zacht' }, `Partner sinds ${datum(b.aangemaakt_op)}`))),
     h('div', { class: 'prt-detail-raster' },
       h('div', { class: 'prt-kolom' },

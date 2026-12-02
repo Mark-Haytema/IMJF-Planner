@@ -85,7 +85,8 @@ async function toon() {
     if (nr !== teller) return;
     titel('Er ging iets mis');
     vervang(nr, h('div', { class: 'prt-scherm' }, leeg({ icoon: 'info', titel: e.status === 404 ? 'Niet gevonden' : 'Dit lukte niet', tekst: e.message,
-      knop: h('button', { type: 'button', class: 'primair', onclick: () => toon() }, 'Opnieuw proberen') })));
+      knop: e.status === 404 ? h('a', { class: 'knop primair', href: '/partner/werkorders' }, 'Naar de werkorders')
+        : h('button', { type: 'button', class: 'primair', onclick: () => toon() }, 'Opnieuw proberen') })));
   }
 }
 function vervang(nr, el) {

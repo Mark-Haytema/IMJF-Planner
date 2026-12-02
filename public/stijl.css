@@ -2045,7 +2045,9 @@ body.acc-ingelogd .v2-pagina { padding-bottom: calc(6.5rem + env(safe-area-inset
 .acc-inhoud { min-height: 50vh; }
 .acc-inhoud > .kaart, .acc-inhoud > section { margin-bottom: 1rem; }
 .acc-inhoud h1:focus { outline: none; }
-.acc-inhoud h1:focus-visible { outline: 3px solid color-mix(in srgb, var(--merk) 65%, transparent); outline-offset: 4px; }
+/* Doorloop: de kop krijgt bij elk scherm de focus (voor schermlezers) en Chrome toonde dan bij het laden een oranje kader
+   om "Hoi ...". Een kop is geen knop: geen kader, zoals bij de andere v2-schermen (h1[tabindex="-1"]:focus). */
+.acc-inhoud h1:focus-visible { outline: none; }
 
 /* Tabbladen: onderaan vast op de telefoon, bovenaan als pilrij op een groot scherm */
 .acc-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--kaart); border-top: 1px solid var(--lijn); padding: .35rem max(.5rem, env(safe-area-inset-left)) calc(.35rem + env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-right)); box-shadow: 0 -6px 20px rgba(0, 0, 0, .06); }
@@ -2281,9 +2283,16 @@ body.beheer .balk .kant-wie.actief .kant-wie-rol { color: inherit; opacity: .85;
   .kant-menu.open .balk-rek { flex: 0 0 .75rem; }
   .kant-menu.open .knop.portaal { align-self: flex-start; }
 }
+/* Woorden die wegvallen blijven voor schermlezers (anders heeft de knop geen naam): verborgen met clip, niet display:none. */
 @media (max-width: 560px) {
-  body.beheer .balk .kant-snel button > span:not(.icoon):not(.telbol) { display: none; }
-  body.beheer .balk .kant-snel button.actief > span:not(.icoon):not(.telbol) { display: inline; }
+  body.beheer .balk .kant-snel button:not(.actief) > span:not(.icoon):not(.telbol) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+/* Doorloop: op 390 px viel de strook (Vandaag, Aanvragen, Planning) half achter de menuknop. Op de smalste schermen
+   alleen iconen (ook bij het gekozen scherm, dat oranje blijft) en ook het woord "Menu" alleen voor schermlezers. */
+@media (max-width: 440px) {
+  body.beheer .balk .kant-snel button > span:not(.icoon):not(.telbol),
+  body.beheer .balk .kant-menuknop > span:not(.icoon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  body.beheer .balk .kant-snel button { padding: .55rem .65rem; gap: .35rem; }
 }
 
 /* Gedeeld in de kantoorschermen */

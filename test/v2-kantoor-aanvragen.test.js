@@ -110,7 +110,7 @@ test('kantoor, aanvragen', { skip: !heeftDb && 'geen DATABASE_URL' }, async t =>
     assert.deepEqual(await ids('0611112222'), [a3.id]);
     assert.ok((await ids('1102 ct')).includes(a1.id), 'hele postcode, met of zonder spatie');
     const merk = await haal('/api/beheer/aanvragen?zoek=cortina');
-    assert.deepEqual([merk.data.op_merk, merk.data.aanvragen.map(a => a.id)], [true, [a3.id]]);
+    assert.deepEqual(merk.data.aanvragen.map(a => a.id), [a3.id]);
     assert.deepEqual(await ids('Bestaatniet'), []);
   });
 

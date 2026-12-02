@@ -176,7 +176,7 @@ export async function scherm(ctx) {
       if (!d.aanvragen.length && staat.vanaf > 0) { staat.vanaf = 0; return laad(); }
       tekenStatus(d.tellers); tekenLijst(d); tekenBlader(d);
       const n = d.totaal;
-      telStand.textContent = `${getal(n)} ${n === 1 ? 'aanvraag' : 'aanvragen'}${filtersAan() ? ' gevonden' : ''}${d.op_merk ? ' (gevonden op merk of model)' : ''}`;
+      telStand.textContent = `${getal(n)} ${n === 1 ? 'aanvraag' : 'aanvragen'}${filtersAan() ? ' gevonden' : ''}`;
       wis.hidden = !filtersAan();
       if (naarBoven) kop.scrollIntoView({ block: 'start' });
     } catch (e) {

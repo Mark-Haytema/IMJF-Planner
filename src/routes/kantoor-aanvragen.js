@@ -26,7 +26,7 @@ import { eisBeheer, veilig, Fout, beperk } from '../auth.js';
 import { nuMoment, datumTekst, minTekst } from '../tijd.js';
 import {
   lijstAanvragen, aanvraagDetails, zetStatus, wijzigAanvraag, voegMemoToe, maakAanvraag, maakWerkorderVoorAanvraag,
-  koppelWerkorder, werkordersVan, klantStatus, STATUSSEN, OVERGANGEN, AFWACHTING_REDENEN, FASE_TEKST, SOORTEN,
+  koppelWerkorder, werkordersVan, STATUSSEN, OVERGANGEN, AFWACHTING_REDENEN, FASE_TEKST, SOORTEN,
 } from '../aanvragen.js';
 import { haalBijlage, bewaarBijlage, ontvangUpload, stuurBestand, bestandsnaamUit } from '../opslag.js';
 import { berichtenVanAanvraag } from '../aanvraagberichten.js';
@@ -82,49 +82,15 @@ async function verrijk(rijen) {
   });
 }
 
-/**
- * Zoeken op merk of model staat (nog) niet in lijstAanvragen. Vindt de kern niets, dan zoekt dit op het merk of model
- * van de fietsen, met dezelfde filters op status, soort, bron, partner en Fast Lane. Zie het eindverslag: dit hoort in de kern.
- */
-async function zoekOpMerk(f) {
-  const zoek = String(f.zoek || '').trim().slice(0, 100);
-  if (zoek.length < 2) return null;
-  const w = [`%${zoek.replace(/[%_\\]/g, m => `\\${m}`)}%`];
-  const waar = ['a.organisatie_id=1', `EXISTS (SELECT 1 FROM aanvraag_fietsen x WHERE x.aanvraag_id=a.id AND (x.merk ILIKE $1 OR x.model ILIKE $1 OR (coalesce(x.merk,'') || ' ' || coalesce(x.model,'')) ILIKE $1))`];
-  const lijst = v => String(v).split(',').filter(Boolean);
-  if (f.status) { w.push(lijst(f.status)); waar.push(`a.status = ANY($${w.length})`); }
-  if (f.soort) { w.push(lijst(f.soort)); waar.push(`a.soort = ANY($${w.length})`); }
-  if (f.bron) { w.push(lijst(f.bron)); waar.push(`a.bron = ANY($${w.length})`); }
-  if (f.partner_id) { w.push(Number(f.partner_id)); waar.push(`a.partner_id = $${w.length}`); }
-  if (['true', '1'].includes(String(f.fast_lane))) waar.push('a.fast_lane');
-  const volgorde = { oudste: 'a.aangemaakt_op ASC, a.id ASC', wachtend: 'a.fast_lane DESC, a.aangemaakt_op ASC, a.id ASC' }[f.sorteer] || 'a.aangemaakt_op DESC, a.id DESC';
-  const limiet = Math.min(200, Math.max(1, Number(f.limiet) || 50)), vanaf = Math.max(0, Number(f.vanaf) || 0);
-  const [{ totaal }] = await q(`SELECT count(*)::int AS totaal FROM aanvragen a WHERE ${waar.join(' AND ')}`, w);
-  if (!totaal) return null;
-  const rijen = await q(
-    `SELECT a.id, a.nummer, a.status, a.soort, a.bron, a.naam, a.email, a.telefoon, a.zakelijk, a.bedrijfsnaam, a.postcode, a.plaats, a.straat, a.huisnummer,
-            a.fast_lane, a.garantie, a.prijsindicatie_cent, a.klant_id, a.partner_id, p.naam AS partner_naam, a.afwachting_reden, a.aangemaakt_op, a.bijgewerkt_op, a.taal,
-            (SELECT count(*)::int FROM aanvraag_fietsen x WHERE x.aanvraag_id=a.id) AS aantal_fietsen,
-            (SELECT count(*)::int FROM bijlagen b WHERE b.aanvraag_id=a.id) AS aantal_bijlagen
-       FROM aanvragen a LEFT JOIN partners p ON p.id=a.partner_id WHERE ${waar.join(' AND ')} ORDER BY ${volgorde} LIMIT ${limiet} OFFSET ${vanaf}`, w);
-  const ids = rijen.map(r => r.id);
-  const [wos, fts] = await Promise.all([werkordersVan(ids), q('SELECT * FROM aanvraag_fietsen WHERE aanvraag_id = ANY($1)', [ids])]);
-  return { totaal, op_merk: true, aanvragen: rijen.map(r => {
-    const ks = klantStatus(r, { werkorders: wos.filter(x => x.aanvraag_id === r.id), fietsen: fts.filter(x => x.aanvraag_id === r.id) });
-    return { ...r, klant_status: { code: ks.code, tekst: ks.tekst } };
-  }) };
-}
-
 kantoorAanvragen.get('/aanvragen', lijstRem, veilig(async (req, res) => {
   const f = filtersUit(req.query);
-  let uit = await lijstAanvragen(f);
-  if (!uit.totaal && f.zoek) uit = (await zoekOpMerk(f)) || uit;
+  const uit = await lijstAanvragen(f); // zoekt ook op merk, model, kenmerk en een halve postcode
   // Tellers per status met dezelfde filters (behalve de status zelf), zodat de knoppen laten zien wat er achter zit.
   // Met ?tellers=0 (Zoek overal) blijven ze weg.
   const zonderStatus = { ...f, status: undefined, limiet: 1, vanaf: 0 };
   const tellers = req.query.tellers === '0' ? null
     : Object.fromEntries(await Promise.all(STATUSSEN.map(async s => [s, (await lijstAanvragen({ ...zonderStatus, status: s })).totaal])));
-  res.json({ totaal: uit.totaal, op_merk: !!uit.op_merk, aanvragen: await verrijk(uit.aanvragen), tellers, nu: nuMoment() });
+  res.json({ totaal: uit.totaal, aanvragen: await verrijk(uit.aanvragen), tellers, nu: nuMoment() });
 }));
 
 kantoorAanvragen.get('/aanvragen/keuzes', veilig(async (_req, res) => {

@@ -282,8 +282,10 @@ export async function scherm(ctx) {
       hoofd.push(h('button', { class: 'kant-afwijzen', 'data-fk': 'afwijzen', onclick: afwijzen }, 'Afwijzen'));
       meer.push(['Goedkeuren zonder in te plannen', goedkeuren]);
     } else if (a.status === 'afwachting') {
-      hoofd.push(h('button', { class: 'primair', 'data-fk': 'goed', onclick: goedkeuren }, 'Goedkeuren'));
+      // Waar op gewacht werd is er: terug naar Nieuw binnen, waar je hem beoordeelt en inplant. De klant krijgt hier geen bericht van.
+      if (mag('nieuw')) hoofd.push(h('button', { class: 'primair', 'data-fk': 'verder', onclick: async () => { try { await doe(() => zet('nieuw')); ctx.naarNieuwBinnen(a.id); } catch { /* de melding staat er al */ } } }, 'Verder: beoordelen en inplannen'));
       hoofd.push(h('button', { class: 'kant-afwijzen', 'data-fk': 'afwijzen', onclick: afwijzen }, 'Afwijzen'));
+      meer.push(['Goedkeuren zonder in te plannen', goedkeuren]);
     } else if (a.status === 'goedgekeurd') {
       if (kanWerkorder) hoofd.push(h('button', { class: 'primair', 'data-fk': 'werkorder', onclick: werkorderMaken }, 'Werkorder maken'));
       if (a.soort !== 'werkplaats') meer.push(['Bestaande werkorder koppelen', werkorderKoppelen]);

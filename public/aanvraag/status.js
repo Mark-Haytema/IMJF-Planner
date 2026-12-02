@@ -57,7 +57,7 @@ function afspraak() {
   if (!w || (!w.plan_url && !w.volg_url)) return null;
   const st = a.klant_status;
   return h('section', { class: 'kaart aanv-st-afspraak' }, h('h2', {}, T('st_afspraak')),
-    st?.afspraak ? h('p', { class: 'aanv-st-datum' }, icoon('locatie'), h('strong', {}, st.afspraak.datum_tekst), st.afspraak.van ? ` · ${st.afspraak.van} – ${st.afspraak.tot}` : '') : null,
+    st?.afspraak ? h('p', { class: 'aanv-st-datum' }, icoon('locatie'), h('span', {}, h('strong', {}, st.afspraak.datum_tekst), st.afspraak.van ? ` · ${st.afspraak.van} – ${st.afspraak.tot}` : '')) : null, // één span: in de flexrij werd de tijd anders een eigen kolom
     w.status === 'planbaar' ? h('p', { class: 'zacht' }, T('st_plan_tekst')) : null,
     h('div', { class: 'aanv-st-knoppen' },
       w.status === 'planbaar' && w.plan_url ? h('a', { class: 'knop primair groot', href: w.plan_url }, T('st_plan'), h('span', { 'aria-hidden': 'true' }, '→')) : null,

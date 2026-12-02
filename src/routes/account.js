@@ -87,7 +87,8 @@ async function mail(aan, taal, soort, ...arg) {
   if (!magMailNaar(`account-${soort}`, aan)) return 'niet verzonden (te veel mails naar dit adres)';
   const [onderwerp, inhoud] = MAILS[soort](taal, ...arg);
   const extra = ['emailGewijzigd'].includes(soort) ? '' : NIET_JIJ[taal];
-  return stuurAccountMail({ aan, onderwerp, tekst: inhoud + extra + ONDER[taal], taal });
+  const metTaal = inhoud.replace(/(\/account\/[a-z-]+\?code=[A-Za-z0-9_%-]+)/g, `$1&taal=${taal === 'en' ? 'en' : 'nl'}`);
+  return stuurAccountMail({ aan, onderwerp, tekst: metTaal + extra + ONDER[taal], taal });
 }
 
 // ---- Openbaar: inloggen en alles eromheen -------------------------------------------------------------

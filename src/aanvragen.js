@@ -36,7 +36,8 @@ export const STATUSSEN = ['nieuw', 'afwachting', 'goedgekeurd', 'afgewezen', 'ge
 /** Welke status mag waarheen. Afgewezen, geannuleerd en afgerond zijn eindstations. */
 export const OVERGANGEN = {
   nieuw: ['afwachting', 'goedgekeurd', 'afgewezen', 'geannuleerd'],
-  afwachting: ['goedgekeurd', 'afgewezen', 'geannuleerd'],
+  // Terug naar 'nieuw' (alleen kantoor): waar op gewacht werd is er, de aanvraag komt weer in Nieuw binnen om in te plannen.
+  afwachting: ['nieuw', 'goedgekeurd', 'afgewezen', 'geannuleerd'],
   goedgekeurd: ['afgerond', 'geannuleerd'],
   afgewezen: [], geannuleerd: [], afgerond: [],
 };
@@ -313,7 +314,7 @@ export async function aanvraagBijToken(token, taal = null) {
 }
 
 // ---- Status -----------------------------------------------------------------------------------------
-const STATUS_LOG = { goedgekeurd: 'Goedgekeurd', afgewezen: 'Afgewezen', geannuleerd: 'Geannuleerd', afgerond: 'Afgerond', afwachting: 'In afwachting' };
+const STATUS_LOG = { nieuw: 'Terug naar beoordelen', goedgekeurd: 'Goedgekeurd', afgewezen: 'Afgewezen', geannuleerd: 'Geannuleerd', afgerond: 'Afgerond', afwachting: 'In afwachting' };
 
 export async function zetStatus(id, nieuw, { door = 'systeem', rol = 'kantoor', reden = null, afwachting_reden = null } = {}) {
   if (!STATUSSEN.includes(nieuw)) throw new Fout(400, `Onbekende status: ${nieuw}`);
@@ -326,6 +327,7 @@ export async function zetStatus(id, nieuw, { door = 'systeem', rol = 'kantoor', 
     const [a] = await vraag('SELECT * FROM aanvragen WHERE id=$1 FOR UPDATE', [isId(id) ? Number(id) : 0]);
     if (!a) throw new Fout(404, 'Aanvraag niet gevonden');
     if (!OVERGANGEN[a.status].includes(nieuw)) throw new Fout(409, `Een aanvraag die ${a.status} is kan niet naar ${nieuw}.`);
+    if (nieuw === 'nieuw' && rol !== 'kantoor') throw new Fout(403, 'Alleen kantoor kan een aanvraag opnieuw laten beoordelen.');
     if (nieuw === 'geannuleerd') {
       // Werkorders die al lopen houden het annuleren tegen; de rest gaat mee uit de planning.
       const [bezig] = await vraag(`SELECT extern_ref, status FROM werkorders WHERE aanvraag_id=$1 AND status IN ('onderweg','aangekomen') LIMIT 1`, [a.id]);
@@ -336,15 +338,15 @@ export async function zetStatus(id, nieuw, { door = 'systeem', rol = 'kantoor', 
     const beslist = ['goedgekeurd', 'afgewezen', 'afwachting'].includes(nieuw);
     const [r] = await vraag(
       `UPDATE aanvragen SET status=$2, bijgewerkt_op=$3,
-              reden = CASE WHEN $4::boolean THEN $5 ELSE reden END,
-              afwachting_reden = CASE WHEN $2='afwachting' THEN $6 ELSE afwachting_reden END,
+              reden = CASE WHEN $4::boolean THEN $5 WHEN $2='nieuw' THEN NULL ELSE reden END,
+              afwachting_reden = CASE WHEN $2='afwachting' THEN $6 WHEN $2='nieuw' THEN NULL ELSE afwachting_reden END,
               beslist_op = CASE WHEN $7::boolean THEN $3 ELSE beslist_op END,
               beslist_door = CASE WHEN $7::boolean THEN $8 ELSE beslist_door END,
               afgerond_op = CASE WHEN $2='afgerond' THEN $3 ELSE afgerond_op END
         WHERE id=$1 RETURNING *`,
       [a.id, nieuw, nuMoment(), ['afwachting', 'afgewezen', 'geannuleerd'].includes(nieuw), toelichting, wachtReden?.code ?? null, beslist, naamVan(door)]);
     const regel = nieuw === 'afwachting' ? `In afwachting: ${wachtReden.tekst}` : STATUS_LOG[nieuw];
-    await schrijfLog(a.id, regel, { door, rol, soort: 'status', voor_klant: true }, vraag);
+    await schrijfLog(a.id, regel, { door, rol, soort: 'status', voor_klant: nieuw !== 'nieuw' }, vraag);
     if (toelichting && nieuw !== 'afgewezen') await schrijfLog(a.id, `Toelichting: ${toelichting}`, { door, rol, soort: 'status' }, vraag);
     if (toelichting && nieuw === 'afgewezen') await schrijfLog(a.id, `Reden: ${toelichting}`, { door, rol, soort: 'status', voor_klant: true }, vraag);
     return r;

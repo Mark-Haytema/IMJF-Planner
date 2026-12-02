@@ -25,7 +25,10 @@ const codes = {};
   const p = new URLSearchParams(location.search);
   const pad = location.pathname.replace(/\/+$/, '');
   if (p.get('code')) {
-    codes[pad] = { code: p.get('code'), t: p.get('t') };
+    // nieuw=1: de link van kantoor voor een klant die nog geen wachtwoord had (zelfde code, andere uitleg op het scherm).
+    codes[pad] = { code: p.get('code'), t: p.get('t'), nieuw: p.get('nieuw') === '1' };
+    // taal: de taal van de mail; het scherm opent in dezelfde taal (beginTaal leest deze keuze).
+    if (['nl', 'en'].includes(p.get('taal'))) { try { localStorage.setItem('acc-taal', p.get('taal')); } catch { /* geen opslag */ } }
     try { sessionStorage.setItem(`acc-code:${pad}`, JSON.stringify(codes[pad])); } catch { /* geen opslag */ }
     history.replaceState(null, '', pad);
   }
@@ -77,7 +80,7 @@ async function teken() {
       inloglink: () => toegang.linkAanvragen(),
       bevestigen: () => toegang.bevestigen(c.code),
       'wachtwoord-kiezen': () => toegang.wachtwoordKiezen(c.code, 'nieuw'),
-      'nieuw-wachtwoord': () => toegang.wachtwoordKiezen(c.code, 'vergeten'),
+      'nieuw-wachtwoord': () => toegang.wachtwoordKiezen(c.code, 'vergeten', !!c.nieuw),
       'inloggen-link': () => toegang.linkGebruiken(c.code),
       'email-bevestigen': () => toegang.emailBevestigen(c.code, c.t),
     }[eerste] || (() => ({ titel: t('niet_gevonden'), inhoud: [foutVlak(new Error(t('niet_gevonden')))] })))();

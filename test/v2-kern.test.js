@@ -348,7 +348,11 @@ test('v2: het fundament', { skip: !heeftDb && 'DATABASE_URL niet gezet' }, async
     await assert.rejects(kan(a.id, 'zomaar'), e => e.status === 400);
     const w = await kan(a.id, 'afwachting', { afwachting_reden: 'onderdelen', reden: 'Remschijf besteld' });
     assert.deepEqual([w.status, w.afwachting_reden, w.reden, w.beslist_door], ['afwachting', 'onderdelen', 'Remschijf besteld', 'Karin']);
-    await assert.rejects(kan(a.id, 'nieuw'), e => e.status === 409, 'terug naar nieuw kan niet');
+    // Terug naar beoordelen (om alsnog via Nieuw binnen in te plannen): alleen kantoor, en de klant ziet er niets van.
+    for (const rol of ['klant', 'partner', 'monteur']) await assert.rejects(kan(a.id, 'nieuw', { rol }), e => e.status === 403, `${rol} mag niet terug naar beoordelen`);
+    const terug = await kan(a.id, 'nieuw');
+    assert.deepEqual([terug.status, terug.afwachting_reden, terug.reden], ['nieuw', null, null]);
+    await assert.rejects(kan(a.id, 'nieuw'), e => e.status === 409, 'nieuw -> nieuw kan niet');
     assert.equal((await kan(a.id, 'goedgekeurd')).status, 'goedgekeurd');
     await assert.rejects(kan(a.id, 'afgewezen', { reden: 'x' }), e => e.status === 409);
     assert.equal((await kan(a.id, 'afgerond')).afgerond_op instanceof Date, true);
@@ -358,6 +362,7 @@ test('v2: het fundament', { skip: !heeftDb && 'DATABASE_URL niet gezet' }, async
       [`Aanvraag ${a.nummer} ingediend door kantoor`, 'kantoor', 'Karin', true],
       ['In afwachting: Wacht op onderdelen', 'kantoor', 'Karin', true],
       ['Toelichting: Remschijf besteld', 'kantoor', 'Karin', false],
+      ['Terug naar beoordelen', 'kantoor', 'Karin', false],
       ['Goedgekeurd', 'kantoor', 'Karin', true],
       ['Afgerond', 'kantoor', 'Karin', true]]);
     // Elke toegestane overgang uit de tabel werkt; elke andere geeft 409.

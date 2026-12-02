@@ -224,8 +224,8 @@ kantoorKlanten.post('/klanten/:id/wachtwoordlink', mailRem, veilig(async (req, r
     aan: k.email, taal: k.taal,
     onderwerp: en ? 'Set a password for your IkMaakJeFiets account' : (k.heeft_account ? 'Kies een nieuw wachtwoord' : 'Maak je account bij IkMaakJeFiets af'),
     tekst: en
-      ? `Hi ${k.naam || ''},\n\nWith this link you can set a password and log in to see your repairs and bikes:\n\n${basisUrl()}/account/nieuw-wachtwoord?code=${code}\n\nThe link works once and is valid for ${LINK_UREN} hours. Didn't ask for this? Then you can ignore this email.`
-      : `Hoi ${k.naam || ''},\n\nMet deze link kies je een wachtwoord. Daarna zie je in je account je reparaties en fietsen:\n\n${basisUrl()}/account/nieuw-wachtwoord?code=${code}\n\nDe link werkt één keer en is ${LINK_UREN} uur geldig. Niet om gevraagd? Dan kun je deze mail negeren.`,
+      ? `Hi ${k.naam || ''},\n\nWith this link you can set a password and log in to see your repairs and bikes:\n\n${basisUrl()}/account/nieuw-wachtwoord?code=${code}&taal=${en ? 'en' : 'nl'}${k.heeft_account ? '' : '&nieuw=1'}\n\nThe link works once and is valid for ${LINK_UREN} hours. Didn't ask for this? Then you can ignore this email.`
+      : `Hoi ${k.naam || ''},\n\nMet deze link kies je een wachtwoord. Daarna zie je in je account je reparaties en fietsen:\n\n${basisUrl()}/account/nieuw-wachtwoord?code=${code}&taal=${en ? 'en' : 'nl'}${k.heeft_account ? '' : '&nieuw=1'}\n\nDe link werkt één keer en is ${LINK_UREN} uur geldig. Niet om gevraagd? Dan kun je deze mail negeren.`,
   });
   res.json({ ok: true, status, geldig_uren: LINK_UREN });
 }));
