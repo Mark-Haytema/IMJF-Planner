@@ -16,7 +16,7 @@
 //   uit         het onderdeel bestaat niet: geen blok op het startscherm, tellers op 0
 //   nagebootst  een eigen tabel `proeftickets`, gevuld met verzonnen tickets door `npm run proeftickets`
 //   portaal     het echte (oude) portaal, via de API onder <PORTAAL_API_URL>/api/planner (zie verderop)
-// Let op: docker-compose.yml zet PORTAAL_BRON op `uit` zolang daar niets anders is ingesteld.
+// docker-compose.yml en docker-compose.lokaal.yml zetten PORTAAL_BRON op `eigen` zolang daar niets anders is ingesteld.
 //
 // Een ticket heeft deze vorm; dit is de afspraak tussen de twee programma's:
 //   { id, nummer, binnen: ISO-tijd, bron: 'klant'|'partner'|'kantoor', partner: tekst|null,

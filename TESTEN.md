@@ -143,12 +143,37 @@ Zet eerst de inrichting klaar: `docker compose -f docker-compose.lokaal.yml exec
 5. **WhatsApp.** Vul onder Instellingen een WhatsApp-nummer in: op de klantpagina verschijnt de knop. In het venster van een werkorder met telefoonnummer staat "WhatsApp de klant".
 6. **Geblokkeerde dag.** Voeg onder Ritten een geblokkeerde dag toe; de dag verdwijnt uit de keuzes van de klant.
 
+## 12. Portaal v2 (sinds 0.18): van aanvraag tot afgehaalde fiets
+
+Starten gaat het makkelijkst met `start-lokaal.command` (dubbelklikken op de Mac); dat vult ook de voorbeeldgegevens van v2. Met de hand: na het starten van Docker `docker compose -f docker-compose.lokaal.yml exec planner node scripts/demo-v2.js`.
+
+| Wat | Adres | Inloggen |
+| --- | --- | --- |
+| Aanvraagformulier | http://localhost:3000/ | geen |
+| Mijn account (klant) | http://localhost:3000/account | `sanne@example.com` / `demo-klant-1`; Engels: `emily@example.com` / `demo-klant-2` |
+| Kantoor | http://localhost:3000/beheer | `karin@example.com` / `demo-kantoor-1` (of alleen het wachtwoord `test`) |
+| Kantoor met tweede stap | http://localhost:3000/beheer | `tom@example.com` / `demo-kantoor-2`; de code komt uit een app waarin je de sleutel `JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP` zet |
+| Werkplaatsbord | http://localhost:3000/werkplaats | `wim@example.com` / `demo-werkplaats` |
+| Partnerportaal | http://localhost:3000/partner | `petra@example.com` / `demo-partner-1` |
+
+Alle mails staan in de testmailbox (http://localhost:8025).
+
+1. **Aanvragen als klant.** Open het formulier op je telefoonformaat (of maak het venster smal). Kies "op locatie", vul een adres in Amsterdam in, voeg een foto toe en verstuur. Je komt op de statuspagina; in de testmailbox staat de bevestiging met dezelfde link.
+2. **Beoordelen.** Log in als Karin. De aanvraag staat bij **Aanvragen** en op het startscherm onder **Nieuw binnen**. Zet hem in afwachting met een reden (mail, en de statuspagina toont het), keur hem daarna goed en plan hem in. De werkorder staat op het planbord; de klant krijgt de planlink.
+3. **Een account voor de klant.** Open de klant bij **Klanten** en stuur een link om een wachtwoord te kiezen. Volg de link uit de testmailbox, kies een wachtwoord: je bent ingelogd en ziet de aanvraag.
+4. **Werkplaats.** Doe als Sanne een aanvraag "in de werkplaats". Keur hem goed als Karin (mail "je kunt je fiets brengen"). Log in als Wim op het werkplaatsbord en sleep de fiets door de kolommen tot **klaar** (mail "je fiets staat klaar") en **opgehaald**.
+5. **Partner.** Log in als Petra, maak een werkorder. Wijs hem als Karin af met een reden; Petra ziet de reden in het portaal.
+6. **Tweede stap.** Log in als Tom: na het wachtwoord vraagt het scherm om de code.
+7. **Wat niet mag.** Wim komt het kantoor niet in. Een verkeerd wachtwoord tien keer achter elkaar geeft "te veel pogingen". Een bestand dat geen foto, video of pdf is wordt geweigerd.
+
 ## Wat je lokaal niet kunt testen
+
+- **De koppelingen van Portaal v2 naar buiten** (Wilmar, Moneybird, Pay.nl, Plug&Pay, Aircall, GA4): die staan uit; er is alleen een geraamte.
 
 - **De monteur-pagina op een echte iPhone.** Een telefoon deelt zijn locatie alleen via HTTPS. Dat werkt pas op de server met een domein (zie README, "Hosten met Docker").
 - **De iPhone-app** uit `app/`, voor locatie delen met het scherm uit. Die bouw je op een Mac met Xcode zodra de server draait; zie `app/LEESMIJ.md`.
 - **Echte rijtijden.** Lokaal rekent de planner met de reistijdschatting; OSRM zet je op de server aan.
-- **De koppeling vanuit het echte portaal.** Die vervangt de Bumbal-aanroep en moet nog gemaakt worden.
+- **De koppeling vanuit het oude portaal.** Die werkt in een aparte testopstelling (versie 0.17); met Portaal v2 is hij op termijn niet meer nodig.
 
 ## Opruimen of opnieuw beginnen
 

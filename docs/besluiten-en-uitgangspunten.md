@@ -1,6 +1,6 @@
 # IMJF Routeplanner – besluiten en uitgangspunten
 
-Bijgewerkt: 2026-11-29
+Bijgewerkt: 2026-12-02
 
 Volledig plan: [IMJF Routeplanner – plan en architectuur](https://claude.ai/artifact/UprZVLQqSjxc8p8AryLaJw)
 
@@ -83,7 +83,34 @@ Cloudflare (29-11-2026):
 - De koppeling "Cloudflare Developer Platform" kan Workers bekijken en KV, R2, D1 en Hyperdrive beheren, en de documentatie doorzoeken. DNS, tunnels en Zero Trust zitten er niet in; dat gaat via het dashboard. Cloudflare meldt dat deze koppeling is verouderd.
 - Volgens de documentatie van Cloudflare (29-11-2026) is de schijf van een Container tijdelijk en stopt een Container bij inactiviteit; Containers vragen het betaalde Workers-abonnement (5 dollar per maand). De database van de planner kan daar niet draaien, en Cloudflare heeft zelf geen PostgreSQL.
 
-## Stand: versie 0.17 (30-11-2026, op de tak `claude/laughing-ride-60lgyh`, pull request 1, nog niet op `main`)
+## Stand: versie 0.18 (02-12-2026, op de tak `claude/laughing-ride-60lgyh`, nog niet op `main`)
+
+Portaal v2, bouwstap 1 (fundament) en 2 (schermen), plus een veiligheidscontrole. Er draait niets in productie; alles hieronder is gezien in een lokale opstelling met verzonnen gegevens.
+
+- **Wat er staat:** aanvraagformulier (`/`) en statuspagina (`/status/<token>`); klantaccount (`/account`); kantoor (`/beheer`) met Aanvragen, Klanten, Partners, Kortingscodes, Garantie, Servicegebied en inloggen met een tweede stap; werkplaatsbord (`/werkplaats`); partnerportaal (`/partner`); mails rond een aanvraag in de huisstijl (Nederlands en Engels). Bouwtekening in `docs/v2-ontwerp.md`, handleiding in `docs/v2-bouwstenen.md`, ontwerpen in `docs/ontwerp-v2/`, schermafbeeldingen in `docs/schermen-v2/`.
+- **Hoe het is gebouwd:** eerst de kern en de afspraken (één bouwer), daarna zes schermgroepen naast elkaar (elk met een eigen database, poort, testbestand en deel van `public/stijl.css`), daarna een onafhankelijke veiligheidscontrole en een doorloop van begin tot eind in de browser.
+- **Veiligheidscontrole (02-12-2026):** veertien punten, alle verwerkt, elk met een test in `test/v2-veiligheid.test.js`. De belangrijkste: een account dat een ander op jouw e-mailadres begon kan nooit met diens wachtwoord worden gebruikt; alleen links naar de eigen site worden een knop in een mail en een webadres als naam wordt geweigerd; uploads gaan door een poort (grootte vooraf, niet te veel tegelijk, budget per adres) en niet ingediende formulieren hebben samen een plafond; remmen tellen per adres of IPv6-netwerk, per account en per ontvanger; wijzigende verzoeken moeten van de eigen pagina's komen; het openbare formulier neemt niets over van een bestaande klant. In orde bevonden: toegang per eigenaar en rol, eenmalige codes, sessies na een nieuw wachtwoord, geen injectie in schermen, database of CSV.
+- **Besluit, vastgelegd na de controle:** wie de statuslink van een aanvraag heeft, ziet daar ook de planlink en daarmee naam en adres van die aanvraag. Dat is bewust: de statuslink staat alleen in de mail aan de klant zelf en is een geheim van 24 tekens. Wil Mark dat strenger (adres pas na inloggen), dan is dat een kleine wijziging.
+- **Opstelling:** `PORTAAL_BRON=eigen` is de standaard. `docker-compose` heeft een volume voor bijlagen; back-up en herstel nemen de bijlagen mee. `start-lokaal.command` vult ook de v2-voorbeeldgegevens en noemt de adressen en logins.
+- Tests: 230 (229 geslaagd, 1 overgeslagen zonder VROOM).
+
+### Keuzes van de bouwers waar Mark iets van moet vinden
+
+Gemaakt om door te kunnen bouwen; elk is klein te wijzigen.
+
+- Een aanvraag zonder inloggen met het e-mailadres van een bestaande klant komt bij die klant te staan (en dus in zijn account), maar verandert zijn klantkaart niet en neemt niets van hem over. Zo wil je het waarschijnlijk (één klant, één dossier); het betekent wel dat iemand een aanvraag in andermans dossier kan zetten.
+- Annuleren: een klant mag zelf annuleren zolang de monteur niet onderweg is en er geen fiets is ingenomen (dus ook nog als er al een afspraak staat); een partner alleen bij nieuw of in afwachting. Heropenen van een afgesloten aanvraag bestaat niet; kantoor maakt dan een nieuwe met dezelfde gegevens.
+- Partners: een afgewezen aanmelding krijgt de status geblokkeerd (er is geen aparte status afgewezen). Soort bedrijf, verwachte aantallen en facturatiegegevens van een aanmelding staan in de notitie, niet in eigen velden. Een bericht van een partner aan kantoor is een regel in het logboek plus een melding aan kantoor.
+- Links die kantoor stuurt (wachtwoord kiezen, uitnodiging) zijn 72 uur geldig. Klanten samenvoegen mag alleen een beheerder en is niet terug te draaien.
+- Inloggen kan pas als het e-mailadres is bevestigd. Voor het overzetten van oude accounts betekent dat: iedereen kiest één keer een nieuw wachtwoord via een link.
+- De bedragen zijn verzonnen: voorrijkosten 24,95 of 29,95 per regio, 15,00 erbij voor ophalen en brengen, 25,00 voor Fast Lane. De echte bedragen stelt kantoor in (Servicegebied en Instellingen).
+- De tekst over Fast Lane, en de verwijzingen naar voorwaarden en privacyverklaring, zijn voorlopig; de echte adressen van die pagina's ontbreken.
+- Garantie heeft geen termijn; kortingscodes zijn niet te beperken tot een klant of een soort reparatie; er zijn geen memo's per klant (wel per aanvraag); gegevens wissen op verzoek (AVG) is nog niet gebouwd.
+- Ophalen en brengen: de terugrit is nog geen eigen werksoort ("afleveren") in v2.
+- Het werkplaatsbord en het logboek zijn alleen Nederlands.
+- Voor de tweede stap staat de sleutel als tekst en als link op het scherm; een QR-code vraagt een kleine bibliotheek erbij.
+
+### Uit 0.17 (30-11-2026, pull request 1)
 
 - De echte koppeling werkt in de testopstelling (portaal op poort 5000, planner op poort 3000): aanvraag via het formulier van het portaal, ticket in de planner onder Nieuw binnen, alle vier de besluiten, uitvoering door het portaal zonder Bumbal, terugmelding, en de afspraak op de reparatiepagina van de klant in het portaal.
 - Portaalkant (portaal-repository, tak `claude/koppeling-planner`, bovenop de testopstelling): schakelaar `PLANNER_KOPPELING=1` plus `PLANNER_API_KEY`; een API onder `/api/planner` voor de planner; een ontvanger voor statusmeldingen met handtekening; een eigen tabel `planner_links` (geen kolommen op bestaande tabellen). De vier bestaande afhandelingen (goedkeuren en afwijzen, kantoor en partner) hebben een naam gekregen en slaan met een kenmerk van de planner alleen de Bumbal-stap over; met de schakelaar uit is het gedrag gelijk, vastgelegd in een test die vóór de ingreep is geschreven.
@@ -194,6 +221,14 @@ Cloudflare (29-11-2026):
 
 ## Nog nooit getest (komt aan bod bij de livegang)
 
+- Portaal v2 buiten Chromium: geen Safari, geen Firefox, geen echte iPhone of tablet. Alles is bekeken in Chromium op 390 en 1280 breed, licht en donker.
+- Portaal v2 met echte e-mail: de mails zijn gezien via een nagebootste mailserver, niet in echte mailprogramma's (Gmail, Outlook, Apple Mail).
+- Portaal v2 met veel gegevens: getest met enkele tientallen aanvragen, niet met duizenden.
+- De Docker-image met de map voor bijlagen, en back-up en herstel van die map (Docker draait niet in de bouwomgeving).
+- De uploadpoort onder echte drukte (veel grote video's tegelijk); de grenzen zijn met kleine bestanden en één groot bestand getest.
+- De koppelingen van v2 naar buiten (Wilmar, Moneybird, Pay.nl, Plug&Pay, Aircall, GA4): alleen het geraamte bestaat, alles staat uit.
+- Het overzetten van gegevens uit het oude portaal: nog niet gebouwd.
+
 - Het installatiescript op een echte server; `npm ci` binnen de Docker-build; de uitrolstap van de GitHub-workflow (de tests op GitHub draaien wel).
 - De monteur-pagina op een echte iPhone.
 - De iPhone-app: bouwen in Xcode, ondertekenen, TestFlight, de workflow `ios.yml`, en of locatie delen met het scherm uit werkt nu de monteur-pagina van de server komt (volgens de broncode van Capacitor 7 wel). Ook niet nagegaan: of Capacitor 7 bouwt met de Xcode-versie die Apple nu eist; zo niet, dan eerst naar Capacitor 8.
@@ -215,6 +250,11 @@ Cloudflare (29-11-2026):
 - Portaalkant nog niet gemaakt: status terug naar het portaal (vraagt een kolom en een ontvanger in het portaal), annuleren bij afwijzen of verwijderen, en bij goedkeuren logt `routes.ts` nog in bij Bumbal voordat de werkbon wordt aangemaakt.
 
 ## Open vragen
+
+- Portaal v2: de keuzes in "Keuzes van de bouwers waar Mark iets van moet vinden" hierboven.
+- Portaal v2: de echte prijzen (voorrijkosten per regio, Fast Lane), het adres en de openingstijden van de werkplaats, en de adressen van de voorwaarden en de privacyverklaring.
+- Portaal v2: mag er voor de QR-code van de tweede stap een kleine bibliotheek bij?
+- De pull requests 2 en 4 op het oude portaal (testopstelling en koppeling) zijn door v2 achterhaald: mogen die dicht?
 
 - Portaal v2: voor de echte koppelingen zijn proefomgevingen of testsleutels nodig van Wilmar, Pay.nl, Moneybird en Plug&Pay. Heeft IkMaakJeFiets die, of moeten ze worden aangevraagd?
 - De pull requests 1 en 3 op het oude portaal (gaten dichten) staan op 02-12-2026 nog open; zolang het oude portaal draait blijven die nodig.

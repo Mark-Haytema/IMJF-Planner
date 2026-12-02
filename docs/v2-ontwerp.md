@@ -120,7 +120,7 @@ Later, als v2 de voorkant aankan: een script dat klanten, fietsen, lopende aanvr
 
 ## 8. Bouwvolgorde
 
-1. **Fundament:** gegevensmodel, de kern (`aanvragen`, `klanten`, `accounts`, `totp`, `opslag`, `prijs`), de uitvoering `eigen` van de portaalbron, het geraamte van de koppelingen, voorbeeldgegevens, de bewaker voor routes.
-2. **Schermen, naast elkaar:** aanvraagformulier en statuspagina; klantaccount; kantoor (aanvragen, klanten, partners, instellingen, inloggen met tweede stap); werkplaatsbord; partnerportaal.
+1. **Fundament (klaar, 02-12-2026):** gegevensmodel, de kern (`aanvragen`, `klanten`, `accounts`, `totp`, `opslag`, `prijs`), de uitvoering `eigen` van de portaalbron, het geraamte van de koppelingen, voorbeeldgegevens, de bewaker voor routes.
+2. **Schermen, naast elkaar (klaar in versie 0.18, 02-12-2026):** aanvraagformulier en statuspagina; klantaccount; kantoor (aanvragen, klanten, partners, instellingen, inloggen met tweede stap); werkplaatsbord; partnerportaal. Daarna een onafhankelijke veiligheidscontrole, waarvan alle punten zijn verwerkt (`test/v2-veiligheid.test.js`).
 3. **Koppelingen**, één voor één (zie 5).
 4. **Overzetten** en per onderdeel overstappen.

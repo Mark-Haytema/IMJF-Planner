@@ -1,6 +1,19 @@
-# IMJF planner (versie 0.17)
+# IMJF planner en Portaal v2 (versie 0.18)
 
-Eigen routeplanner voor IkMaakJeFiets, als vervanging van Bumbal. Eén losse applicatie met vier schermen en VROOM als rekenmotor:
+Eigen software voor IkMaakJeFiets. Begonnen als routeplanner (vervanging van Bumbal, met VROOM als rekenmotor); sinds versie 0.18 één programma voor het hele werk: aanvragen, beoordelen en inplannen, klantaccount, partnerportaal, werkplaatsbord en kantoor ("Portaal v2").
+
+Sinds 0.18:
+
+| Scherm | Adres | Voor wie | Toegang |
+| --- | --- | --- | --- |
+| Aanvraagformulier | `/` | klant | open; met een account ingevuld |
+| Statuspagina | `/status/<token>` | klant | persoonlijke link uit de mail |
+| Mijn account | `/account` | klant | e-mail en wachtwoord, of een link per mail |
+| Partnerportaal | `/partner` | partners (bedrijven) | e-mail en wachtwoord; kantoor keurt een aanmelding goed |
+| Werkplaatsbord | `/werkplaats` | werkplaats | kantooraccount met de rol werkplaats, planner of beheerder |
+| Kantoor | `/beheer` | kantoor | eigen account, desgewenst met een tweede stap (code uit een app) |
+
+De planner eronder:
 
 | Scherm | Adres | Voor wie | Toegang |
 | --- | --- | --- | --- |
@@ -22,6 +35,36 @@ Het bestaande portaal (op Replit) blijft waar het is. Het enige wat daar verande
 3. Op het sluitmoment wordt elke rit automatisch geoptimaliseerd. Kantoor kan op het planbord bijsturen (slepen, verdelen over monteurs) en klikt **Zet vast**. Elke klant krijgt dan een tijdvak van een uur.
 4. De monteur start zijn dienst op `/monteur`, meldt per stop "ik ga erheen", "aangekomen" en "klaar" of "niet gelukt".
 5. De klant ziet op `/volg/...` het tijdvak van een uur, dat meeschuift met de werkelijke voortgang. Zodra de monteur naar hém onderweg is, verschijnt de kaart met de live positie.
+
+## Nieuw in versie 0.18: Portaal v2, één programma voor het hele werk
+
+Het oude portaal wordt niet verder verbouwd. In deze repository staat nu een nieuw portaal dat voortbouwt op de planner: wat een klant aanvraagt, komt direct bij kantoor onder Nieuw binnen en gaat zonder tussenstap het planbord of de werkplaats op. Bouwtekening: `docs/v2-ontwerp.md`; handleiding voor wie eraan bouwt: `docs/v2-bouwstenen.md`; ontwerpen (ElevenLabs): `docs/ontwerp-v2/`; schermafbeeldingen: `docs/schermen-v2/`.
+
+**Voor de klant**
+- **Aanvraagformulier** op `/` (telefoon eerst, Nederlands en Engels): op locatie, ophalen en brengen, of in de werkplaats; meer fietsen per aanvraag; foto's, video en aankoopnota erbij; adres via de postcode; servicegebied en prijsindicatie meteen zichtbaar; Fast Lane en kortingscode.
+- **Statuspagina** `/status/<token>`: waar de aanvraag staat, wat kantoor heeft besloten, de afspraak of de planlink, per fiets de stand in de werkplaats; een opmerking of extra foto toevoegen.
+- **Mijn account** `/account`: reparaties, fietsen, gegevens en toestemmingen, garantie aanvragen; inloggen met wachtwoord of met een link per mail; e-mailadres wijzigen met bevestiging.
+- **Mails in de huisstijl** bij ontvangst, afwachting, afwijzen, annuleren, "je kunt je fiets brengen" en "je fiets staat klaar", in de taal van de klant. Uit te zetten in Instellingen.
+
+**Voor kantoor** (`/beheer`)
+- Menu in drie groepen (Werk, Relaties, Beheer). **Aanvragen**: lijst met tellers, zoeken en filters; één aanvraag met fietsen, bijlagen, afspraak en werkorders, berichten, logboek en interne memo's; beoordelen via Nieuw binnen; zelf een aanvraag aanmaken voor een klant.
+- **Klanten** (zoeken, klantkaart, fietsen, samenvoegen, een link sturen om een wachtwoord te kiezen), **Partners** (aanmeldingen beoordelen, gebruikers), **Kortingscodes**, **Garantie**, **Servicegebied** (per regio voorrijkosten, Fast Lane, zichtbaar voor de klant; adres en openingstijden van de werkplaats).
+- **Eigen account met een tweede stap**: code uit een app (TOTP), herstelcodes, door een beheerder uit te zetten.
+
+**Voor de werkplaats** (`/werkplaats`): een bord met kolommen (verwacht, ingenomen, diagnose, in reparatie, klaar, opgehaald), slepen of knoppen, foto's per fiets, zoeken en een streepjescode voor het label.
+
+**Voor partners** (`/partner`): aanmelden, werkorders aanmaken en volgen, bestanden toevoegen, een bericht aan kantoor, eigen bedrijfsgegevens en collega's, lijst als CSV.
+
+**Onder de motorkap**
+- Nieuwe kern: `src/aanvragen.js` (aanvraag boven werkorder), `klanten.js`, `accounts.js`, `totp.js`, `opslag.js` (bestanden op schijf, met controle op wat het bestand echt is), `prijs.js`, `aanvraagberichten.js`. `PORTAAL_BRON=eigen` is nu de standaard: Nieuw binnen leest de eigen aanvragen.
+- Koppelingen naar buiten (Wilmar, Moneybird, Pay.nl, Plug&Pay, Aircall, GA4) hebben een geraamte in `src/integraties/` en staan **uit**; er gaat niets naar buiten.
+- Een bewaker in de tests (`test/routes-toegang.test.js`) die faalt als een route geen toegangscontrole heeft.
+- Na de bouw een **onafhankelijke veiligheidscontrole**; de veertien punten daaruit zijn verwerkt en hebben elk een test (`test/v2-veiligheid.test.js`): onder meer strengere remmen, bescherming tegen het overnemen van een onbevestigd account, een poort voor uploads, en een controle dat wijzigende verzoeken van de eigen pagina's komen.
+- Back-up en herstel nemen de map met bijlagen mee; `docker-compose` heeft een volume `uploads`.
+
+**Nog niet:** echte e-mail, WhatsApp en betalingen vanuit v2; de koppelingen naar buiten; het overzetten van de gegevens uit het oude portaal; de overstap zelf. Zie `docs/besluiten-en-uitgangspunten.md` voor wat niet is getest en welke keuzes nog open staan.
+
+Tests: 230.
 
 ## Nieuw in versie 0.17: de echte koppeling met het portaal (in de testopstelling)
 

@@ -35,7 +35,9 @@ Dit is wat stap 1 (het fundament) heeft neergezet. Lees eerst `docs/v2-ontwerp.m
 | `eisKlant` | `src/accounts.js` | `req.klant = { id, naam, email, taal }` | staat al op `account.js` (onder de openbare routes) |
 | `eisPartner` | `src/accounts.js` | `req.partner = { gebruiker_id, naam, email, partner_id, partner_naam }` | staat al op `partner.js`; een partner die niet `actief` is krijgt 403 |
 | `openbaar('reden')` | `src/auth.js` | – | voor routes die voor iedereen zijn (formulier, inloggen) |
-| `beperk(max, ms)` | `src/auth.js` | – | rem per IP-adres; maak per route een eigen exemplaar |
+| `beperk(max, ms)` | `src/auth.js` | – | rem per adres (`ipSleutel`: IPv4-adres of IPv6-netwerk /64); maak per route een eigen exemplaar |
+| `maakTeller(max, ms)` | `src/auth.js` | – | dezelfde teller voor een eigen sleutel (`.tel(sleutel)`, `.vol(sleutel)`, `.wis(sleutel)`), bv. per account of per ontvanger |
+| `eigenHerkomst` | `src/auth.js` | – | staat in `server.js` op heel `/api`: een wijzigend verzoek uit een browser moet van de eigen pagina's komen (kop `Origin` of `Sec-Fetch-Site`); een programma zonder die koppen wordt niet geraakt |
 
 ```js
 // src/routes/account.js: openbaar staat BOVEN account.use(eisKlant)
@@ -52,6 +54,16 @@ account.get('/aanvragen', veilig(async (req, res) => res.json(await lijstAanvrag
 ```
 
 Fouten: `throw new Fout(status, 'tekst voor de gebruiker')` in een handler binnen `veilig(...)`. Een 5xx wordt "Er ging iets mis" op het scherm en komt in de tabel `fouten`.
+
+### Wat de veiligheidscontrole van 02-12-2026 heeft opgeleverd (houd je eraan)
+
+- **Een naam van buiten is geen tekst die je vertrouwt.** Op een formulier dat iedereen kan invullen weiger je een webadres in een naam (`bevatLink` uit `src/klanten.js`; voor een bedrijfsnaam met `{ domeinMag: true }`). In een mail wordt alleen een link naar `basisUrl()` de knop (`alsHtml`).
+- **Een e-mailadres invullen bewijst niet wie je bent.** Koppel aan een bestaande klant alleen wat geen kwaad kan (de aanvraag zelf); neem niets van die klant over (fietsen, adres, telefoon) en vul zijn kaart niet aan, tenzij hij is ingelogd of kantoor het doet.
+- **Mails naar een adres dat een ander invult** krijgen een rem per ontvanger: `magMailNaar('soort', email)` uit `src/accounts.js` (vijf per uur), en het antwoord aan de invuller blijft hetzelfde.
+- **Antwoordtijd verraadt niets:** bij "wachtwoord vergeten" en dergelijke gaat de mail op de achtergrond en duurt het antwoord altijd even lang.
+- **Coördinaten komen van de server**, nooit uit het verzoek (anders is het servicegebied te omzeilen).
+- **Opzoeken in een eigen lijst** op een waarde van buiten: `Object.hasOwn(LIJST, waarde)`, niet `LIJST[waarde]`.
+- **Bestanden** stuur je met `stuurBestand` en de naam lees je met `bestandsnaamUit` (zie `src/opslag.js` hieronder).
 
 ## De kern
 
@@ -98,7 +110,7 @@ Afronden gaat vanzelf: als de monteur een werkorder van een aanvraag op klaar ze
 
 ### `src/accounts.js`
 
-`zetWachtwoord(soort, id, ww)` (≥ 10 tekens), `controleerWachtwoord(soort, email, ww)` → `{ soort, id }` of `null`, `accountBijEmail(soort, email)`, `maakCode(soort, id, doel)` → code voor in een link (geldig: `email_bevestigen` 48 uur, `wachtwoord_vergeten` 60 min, `inloggen` 15 min; een nieuwe code maakt de vorige ongeldig), `gebruikCode(doel, code)` → `{ soort, id }` of `null` (één keer; zet ook `email_bevestigd_op`), `logIn(req, res, soort, id)`, `logUit(req, res, soort)`, `stuurAccountMail({ aan, onderwerp, tekst, taal })`. `soort` is `'klant'` of `'partner'`. Een nieuw wachtwoord maakt alle oude sessies ongeldig.
+`zetWachtwoord(soort, id, ww)` (≥ 10 tekens), `controleerWachtwoord(soort, email, ww)` → `{ soort, id }` of `null` (na tien mislukte pogingen op één account in een kwartier: 429), `accountBijEmail(soort, email)`, `magMailNaar(soort, email)` (rem per ontvanger), `vervalCodes(soort, id)` (na een ander e-mailadres), `heeftSessie(req, soort, id)`, `maakCode(soort, id, doel)` → code voor in een link (geldig: `email_bevestigen` 48 uur, `wachtwoord_vergeten` 60 min, `inloggen` 15 min; een nieuwe code maakt de vorige ongeldig), `gebruikCode(doel, code, { behoudWachtwoord })` → `{ soort, id }` of `null` (één keer; bij een nog niet bevestigd account vervalt het wachtwoord dat erop stond, tenzij de route dat wachtwoord zelf heeft gecontroleerd en `behoudWachtwoord: true` meegeeft; zet ook `email_bevestigd_op`), `logIn(req, res, soort, id)`, `logUit(req, res, soort)`, `stuurAccountMail({ aan, onderwerp, tekst, taal })`. `soort` is `'klant'` of `'partner'`. Een nieuw wachtwoord maakt alle oude sessies ongeldig.
 
 ```js
 // Wachtwoord vergeten: altijd hetzelfde antwoord, of het adres nu bestaat of niet.
@@ -119,11 +131,13 @@ res.json({ ok: true });
 ```js
 // src/routes/aanvraag.js
 aanvraag.post('/upload', openbaar('formulier: bestand bij een aanvraag die nog niet is ingediend'), beperk(60), ontvangUpload(), veilig(async (req, res) => {
-  res.status(201).json(await bewaarBijlage(req.body, { concept: String(req.query.concept || ''), naam: decodeURIComponent(req.get('X-Bestandsnaam') || ''), door: 'klant', rol: 'klant' }));
+  res.status(201).json(await bewaarBijlage(req.body, { concept: String(req.query.concept || ''), naam: bestandsnaamUit(req), door: 'klant', rol: 'klant' }));
 }));
-// Een bijlage tonen (kantoor): ALTIJD het opgeslagen mime-type en nosniff meesturen.
-const b = await haalBijlage(id); res.set({ 'Content-Type': b.mime, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=300' }).send(b.data);
+// Een bijlage tonen: ALTIJD via stuurBestand (opgeslagen mime-type, nosniff, een dichte Content-Security-Policy; een pdf wordt een download).
+const b = await haalBijlage(id); stuurBestand(res, b);
 ```
+
+`ontvangUpload(max)` is een rijtje van twee: eerst een poort (de grootte moet vooraf in `Content-Length` staan en onder `max` blijven; niet te veel tegelijk onderweg, samen en per adres; een budget per adres per tien minuten, ruimer voor wie is ingelogd), dan het inlezen. Zet hem dus ná de toegangscontrole. `bewaarBijlage` telt en bewaart onder een slot per aanvraag en houdt voor bestanden van niet ingediende formulieren samen een plafond aan (`MAX_CONCEPT_OPSLAG_MB`, standaard 2048); bij krapte gaan concepten ouder dan twee uur weg.
 
 Het concept-token maakt het formulier zelf (bv. `crypto.randomUUID()` in de browser, 16 tot 64 tekens `A-Za-z0-9_-`). Controleer bij het tonen van een bijlage aan een klant of partner eerst dat de aanvraag van hem is.
 
@@ -173,8 +187,8 @@ Het script draait alleen op een database met `demo` of `test` in de naam, geeft 
 |---|---|---|
 | Kantoor (noodingang) | `/beheer` | alleen het wachtwoord `test` (ADMIN_PASSWORD) |
 | Kantoor, planner | `/beheer` | `karin@example.com` / `demo-kantoor-1` |
-| Kantoor met tweede stap | `/beheer` (API; scherm volgt) | `tom@example.com` / `demo-kantoor-2`, code: `node -e "import('./src/totp.js').then(t => console.log(t.code('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP')))"` |
-| Werkplaats | `/werkplaats` (via `POST /api/beheer/login`) | `wim@example.com` / `demo-werkplaats` |
+| Kantoor met tweede stap | `/beheer` | `tom@example.com` / `demo-kantoor-2`, code: `node -e "import('./src/totp.js').then(t => console.log(t.code('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP')))"` |
+| Werkplaats | `/werkplaats` | `wim@example.com` / `demo-werkplaats` |
 | Klant | `/account` | `sanne@example.com` / `demo-klant-1`; `emily@example.com` / `demo-klant-2` (Engels) |
 | Partner | `/partner` | `petra@example.com` / `demo-partner-1` (De Ketting); `lars@example.com` / `demo-partner-2` (Leasefiets Noord); `bo@example.com` / `demo-partner-3` (aangemeld: 403) |
 | Statuspagina | `/status/<token>` | `SELECT nummer, token FROM aanvragen WHERE oud_id LIKE 'demo2-%'` |
@@ -183,4 +197,4 @@ Inhoud: 11 klanten met 13 fietsen, 2 abonnementen, 19 aanvragen (6 nieuw, 2 in a
 
 ## Tests
 
-`DATABASE_URL=postgresql://planner:lokaal@127.0.0.1:5432/planner_test npm test`. Voor v2: `test/v2-kern.test.js` (kern), `test/totp.test.js` (tweede stap), `test/routes-toegang.test.js` (de bewaker; drukt alle openbare routes met reden af).
+`DATABASE_URL=postgresql://planner:lokaal@127.0.0.1:5432/planner_test npm test`. Voor v2: `test/v2-kern.test.js` (kern), `test/v2-berichten.test.js` (mails rond een aanvraag), `test/v2-veiligheid.test.js` (de punten uit de veiligheidscontrole), per schermgroep `test/v2-aanvraag`, `v2-account`, `v2-kantoor-aanvragen`, `v2-kantoor-relaties`, `v2-werkplaats`, `v2-partner`, verder `test/totp.test.js` (tweede stap) en `test/routes-toegang.test.js` (de bewaker; drukt alle openbare routes met reden af). De reeks draait één bestand tegelijk (`--test-concurrency=1`): elk bestand maakt de database leeg.
