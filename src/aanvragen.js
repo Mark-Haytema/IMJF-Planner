@@ -21,7 +21,7 @@
 import { q, tx } from './db.js';
 import { Fout, nieuwToken } from './auth.js';
 import { nuMoment, minTekst, datumTekst } from './tijd.js';
-import { vindOfMaakKlant, klantBijId, geldigEmail, schoonEmail, schoonPostcode } from './klanten.js';
+import { vindOfMaakKlant, klantBijId, geldigEmail, schoonEmail, schoonPostcode, bevatLink } from './klanten.js';
 import { berekenIndicatie, boekKortingscode, schoonCode, SOORTEN } from './prijs.js';
 import { koppelConcept } from './opslag.js';
 import { zoekAdres } from './geocode.js';
@@ -116,6 +116,8 @@ export async function maakAanvraag(invoer = {}, { bron = 'klant', rol = bron, do
   const naam = tekst(k.naam, 200) || account?.naam || null;
   const telefoon = tekst(k.telefoon, 40) || account?.telefoon || null;
   if (!naam) throw new Fout(400, 'Vul een naam in.');
+  // Een naam van het openbare formulier komt in onze mails; een webadres hoort daar niet in.
+  if (bron === 'klant' && (bevatLink(k.naam) || bevatLink(k.bedrijfsnaam, { domeinMag: true }))) throw new Fout(400, 'Vul bij de naam geen webadres in.');
   if (email && !geldigEmail(email)) throw new Fout(400, 'Vul een geldig e-mailadres in.');
   if (bron === 'klant' && !email) throw new Fout(400, 'Vul je e-mailadres in, dan houden we je op de hoogte.');
   if (bron === 'klant' && !telefoon) throw new Fout(400, 'Vul je telefoonnummer in, zodat de monteur je kan bereiken.');
@@ -179,7 +181,10 @@ export async function maakAanvraag(invoer = {}, { bron = 'klant', rol = bron, do
     for (const [i, f] of schoneFietsen.entries()) {
       // Een bestaande fiets mag alleen als hij van deze klant is; anders telt hij als een nieuwe (zonder koppeling).
       let fietsId = null, bekend = null;
-      if (f.fiets_id && klant) [bekend] = await vraag('SELECT * FROM fietsen WHERE id=$1 AND klant_id=$2', [f.fiets_id, klant.id]);
+      // En alleen als we zeker weten wie de klant is (ingelogd, of ingevuld door kantoor): op het openbare formulier is
+      // de klant gevonden op een e-mailadres dat iedereen kan invullen, en dan zou merk en model van andermans fiets
+      // op de statuspagina van de invuller komen te staan.
+      if (f.fiets_id && klant && (account || bron === 'kantoor')) [bekend] = await vraag('SELECT * FROM fietsen WHERE id=$1 AND klant_id=$2', [f.fiets_id, klant.id]);
       if (bekend) fietsId = bekend.id;
       await vraag('INSERT INTO aanvraag_fietsen (aanvraag_id, fiets_id, merk, model, type, klacht, werkplaats_fase, fase_sinds, volgorde) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
         [r.id, fietsId, f.merk ?? bekend?.merk ?? null, f.model ?? bekend?.model ?? null, f.type ?? bekend?.type ?? null, f.klacht, fase, fase ? nuMoment() : null, i]);

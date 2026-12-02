@@ -28,7 +28,7 @@ import {
   lijstAanvragen, aanvraagDetails, zetStatus, wijzigAanvraag, voegMemoToe, maakAanvraag, maakWerkorderVoorAanvraag,
   koppelWerkorder, werkordersVan, klantStatus, STATUSSEN, OVERGANGEN, AFWACHTING_REDENEN, FASE_TEKST, SOORTEN,
 } from '../aanvragen.js';
-import { haalBijlage, bewaarBijlage, ontvangUpload } from '../opslag.js';
+import { haalBijlage, bewaarBijlage, ontvangUpload, stuurBestand, bestandsnaamUit } from '../opslag.js';
 import { berichtenVanAanvraag } from '../aanvraagberichten.js';
 
 export const kantoorAanvragen = Router();
@@ -151,7 +151,7 @@ kantoorAanvragen.get('/aanvragen/klanten', zoekRem, veilig(async (req, res) => {
 }));
 
 const uploadRem = beperk(200, 10 * 60_000);
-const bestandsnaam = req => { try { return decodeURIComponent(req.get('X-Bestandsnaam') || '').slice(0, 200); } catch { return ''; } };
+const bestandsnaam = bestandsnaamUit;
 kantoorAanvragen.post('/aanvragen/upload', uploadRem, ontvangUpload(), veilig(async (req, res) => {
   const concept = String(req.query.concept || '');
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(concept)) throw new Fout(400, 'Ongeldig formulier');
@@ -198,9 +198,7 @@ kantoorAanvragen.get('/aanvragen/:id/bijlagen/:bid', veilig(async (req, res) => 
   const [rij] = await q('SELECT id FROM bijlagen WHERE id=$1 AND aanvraag_id=$2', [Number(req.params.bid), Number(req.params.id)]);
   const b = rij ? await haalBijlage(rij.id) : null;
   if (!b) throw new Fout(404, 'Bijlage niet gevonden');
-  const naam = String(b.naam || `bijlage-${rij.id}`).replace(/[^\w.\- ]/g, '_').slice(0, 120);
-  res.set({ 'Content-Type': b.mime, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=300',
-    'Content-Disposition': `${b.mime === 'application/pdf' || req.query.download ? 'attachment' : 'inline'}; filename="${naam}"` }).send(b.data);
+  stuurBestand(res, { ...b, naam: b.naam || `bijlage-${rij.id}` }, { download: !!req.query.download });
 }));
 
 kantoorAanvragen.post('/aanvragen/:id/bijlagen', uploadRem, ontvangUpload(), veilig(async (req, res) => {

@@ -19,7 +19,7 @@ import { Router } from 'express';
 import { q, tx } from '../db.js';
 import { eisBeheer, eisBeheerder, veilig, Fout, beperk } from '../auth.js';
 import { klantBijEmail, vindOfMaakKlant, wijzigKlant, fietsenVan, maakFiets, wijzigFiets, qrTokenVoor, geldigEmail, schoonEmail, schoonPostcode } from '../klanten.js';
-import { maakCode, stuurAccountMail } from '../accounts.js';
+import { maakCode, stuurAccountMail, vervalCodes } from '../accounts.js';
 import { lijstAanvragen, maakAanvraag, schrijfLog, SOORTEN } from '../aanvragen.js';
 import { basisUrl } from '../berichten.js';
 import { nuMoment, nu } from '../tijd.js';
@@ -182,6 +182,7 @@ kantoorKlanten.put('/klanten/:id', schrijfRem, metVeld(async (req, res) => {
       if (ander) { const e = new Fout(409, 'Er is al een andere klant met dit e-mailadres. Voeg de twee samen als het dezelfde klant is.'); e.veld = 'email'; e.klant_id = ander.id; throw e; }
       // Een nieuw adres is nog niet bevestigd. Het wachtwoord blijft; de klant logt voortaan in met het nieuwe adres.
       await vraag('UPDATE klanten SET email=$2, email_bevestigd_op=NULL, bijgewerkt_op=$3 WHERE id=$1', [id, email, nuMoment()]);
+      await vervalCodes('klant', id, vraag); // links die nog naar het oude adres zijn gestuurd werken niet meer
     }
     if (Object.keys(velden).length) await wijzigKlant(id, velden, vraag);
   });

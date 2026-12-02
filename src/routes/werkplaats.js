@@ -27,7 +27,7 @@ import { q, organisatie } from '../db.js';
 import { eisKantoor, eisRol, veilig, Fout, beperk } from '../auth.js';
 import { FASES, FASE_TEKST, FASE_OVERGANGEN, zetFase, voegMemoToe, memosVan, schrijfLog, werkordersVan } from '../aanvragen.js';
 import { hangFietsAanKlant, qrTokenVoor } from '../klanten.js';
-import { bewaarBijlage, haalBijlage, herkenSoort, SOORTEN as BESTANDSSOORTEN, ontvangUpload } from '../opslag.js';
+import { bewaarBijlage, haalBijlage, herkenSoort, SOORTEN as BESTANDSSOORTEN, ontvangUpload, stuurBestand, bestandsnaamUit } from '../opslag.js';
 import { nu, nuMoment, vanLokaal, datumTekst } from '../tijd.js';
 
 export const werkplaats = Router();
@@ -275,7 +275,7 @@ werkplaats.post('/fiets/:id/foto', remFoto, ontvangUpload(15 * 1024 * 1024), vei
   const f = await haalFiets(req.params.id);
   const mime = herkenSoort(req.body);
   if (Buffer.isBuffer(req.body) && req.body.length && (!mime || BESTANDSSOORTEN[mime].soort !== 'foto')) throw new Fout(415, 'Alleen foto\'s (jpg, png, webp of heic).');
-  const b = await bewaarBijlage(req.body, { aanvraagId: f.aanvraag_id, aanvraagFietsId: f.id, naam: decodeURIComponent(String(req.get('X-Bestandsnaam') || '')).slice(0, 200) || 'foto werkplaats', door: req.gebruiker.naam, rol: 'werkplaats' });
+  const b = await bewaarBijlage(req.body, { aanvraagId: f.aanvraag_id, aanvraagFietsId: f.id, naam: bestandsnaamUit(req) || 'foto werkplaats', door: req.gebruiker.naam, rol: 'werkplaats' });
   await schrijfLog(f.aanvraag_id, `${fietsNaam(f)}: foto toegevoegd door de werkplaats`, { ...wie(req), soort: 'bijlage' });
   res.status(201).json({ ...b, rol: 'werkplaats', url: `/api/werkplaats/bijlage/${b.id}` });
 }));
@@ -305,5 +305,5 @@ werkplaats.get('/bijlage/:id', veilig(async (req, res) => {
                         WHERE b.id=$1 AND a.organisatie_id=1 AND a.soort = ANY($2) AND a.status IN ('goedgekeurd','afgerond') AND b.soort='foto'`, [Number(req.params.id), WERKPLAATS_SOORTEN]);
   const best = b ? await haalBijlage(b.id) : null;
   if (!best) throw new Fout(404, 'Niet gevonden');
-  res.set({ 'Content-Type': best.mime, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=300', 'Content-Disposition': 'inline' }).send(best.data);
+  stuurBestand(res, best);
 }));

@@ -28,17 +28,19 @@ import { q, tx } from '../db.js';
 import { Fout, veilig, openbaar, beperk, hashWachtwoord } from '../auth.js';
 import {
   eisPartner, controleerWachtwoord, controleerNieuwWachtwoord, zetWachtwoord, accountBijEmail, maakCode, gebruikCode,
-  logIn, logUit, beperkInloggen, stuurAccountMail,
+  logIn, logUit, beperkInloggen, stuurAccountMail, magMailNaar,
 } from '../accounts.js';
 import { maakAanvraag, aanvraagDetails, zetStatus, schrijfLog, werkordersVan, klantStatus, AFWACHTING_REDENEN, FASE_TEKST } from '../aanvragen.js';
-import { bewaarBijlage, haalBijlage, verwijderBijlage, ontvangUpload } from '../opslag.js';
+import { bewaarBijlage, haalBijlage, verwijderBijlage, ontvangUpload, stuurBestand, bestandsnaamUit } from '../opslag.js';
 import { servicegebied, berekenIndicatie } from '../prijs.js';
-import { geldigEmail, schoonEmail, schoonPostcode } from '../klanten.js';
+import { geldigEmail, schoonEmail, schoonPostcode, bevatLink } from '../klanten.js';
 import { zoekAdres } from '../geocode.js';
 import { basisUrl, meldKantoor } from '../berichten.js';
 import { nu, nuMoment, lokaal, minTekst } from '../tijd.js';
 
 export const partner = Router();
+const wacht = ms => new Promise(r => setTimeout(r, Math.max(0, ms)));
+const opAchtergrond = fn => { setImmediate(() => Promise.resolve().then(fn).catch(e => console.error('Partnermail op de achtergrond mislukt:', e.message))); };
 
 // ---- Hulp -------------------------------------------------------------------------------------------------
 const tekst = (v, max = 200) => (v == null || String(v).trim() === '' ? null : String(v).trim().slice(0, max));
@@ -93,7 +95,7 @@ function filterSql(req) {
   const waar = ['a.partner_id=$1'];
   const zet = (sql, waarde) => { w.push(waarde); waar.push(sql.replaceAll('$?', `$${w.length}`)); };
   const groep = String(req.query.groep || '');
-  if (GROEPEN[groep]) waar.push(GROEPEN[groep]);
+  if (Object.hasOwn(GROEPEN, groep)) waar.push(GROEPEN[groep]);
   if (/^\d{4}-\d\d-\d\d$/.test(String(req.query.van || ''))) zet(`(a.aangemaakt_op AT TIME ZONE 'Europe/Amsterdam')::date >= $?::date`, req.query.van);
   if (/^\d{4}-\d\d-\d\d$/.test(String(req.query.tot || ''))) zet(`(a.aangemaakt_op AT TIME ZONE 'Europe/Amsterdam')::date <= $?::date`, req.query.tot);
   if (['op_locatie', 'ophalen_brengen', 'werkplaats'].includes(req.query.soort)) zet('a.soort = $?', req.query.soort);
@@ -139,12 +141,15 @@ const remVergeten = beperk(5, 15 * 60_000);
 partner.post('/wachtwoord-vergeten', openbaar('partner vraagt een link om een nieuw wachtwoord te kiezen; zelfde antwoord of het adres bestaat of niet'), remVergeten, veilig(async (req, res) => {
   const email = schoonEmail(req.body?.email);
   if (!geldigEmail(email)) throw new Fout(400, 'Vul een geldig e-mailadres in.');
+  const begin = Date.now();
   const wie = await accountBijEmail('partner', email);
-  if (wie) {
+  if (wie && magMailNaar('partner-vergeten', email)) {
     const code = await maakCode('partner', wie.id, 'wachtwoord_vergeten');
-    await stuurAccountMail({ aan: email, onderwerp: 'Nieuw wachtwoord voor het partnerportaal',
-      tekst: `Je hebt gevraagd om een nieuw wachtwoord voor het partnerportaal van IkMaakJeFiets.\n\nKies een nieuw wachtwoord via deze link (een uur geldig):\n\n${basisUrl()}/partner/nieuw-wachtwoord?code=${code}\n\nHeb je dit niet gevraagd? Dan hoef je niets te doen.` });
+    // Op de achtergrond, en het antwoord duurt altijd even lang: zo verraadt de wachttijd niet of het adres bestaat.
+    opAchtergrond(() => stuurAccountMail({ aan: email, onderwerp: 'Nieuw wachtwoord voor het partnerportaal',
+      tekst: `Je hebt gevraagd om een nieuw wachtwoord voor het partnerportaal van IkMaakJeFiets.\n\nKies een nieuw wachtwoord via deze link (een uur geldig):\n\n${basisUrl()}/partner/nieuw-wachtwoord?code=${code}\n\nHeb je dit niet gevraagd? Dan hoef je niets te doen.` }));
   }
+  await wacht(300 - (Date.now() - begin));
   res.json({ ok: true });
 }));
 
@@ -169,9 +174,10 @@ partner.post('/aanmelden', openbaar('een bedrijf meldt zich aan als partner; kan
   const fouten = {};
   const bedrijf = tekst(b.bedrijfsnaam, 200);
   if (!bedrijf || bedrijf.length < 2) fouten.bedrijfsnaam = 'Vul de naam van het bedrijf in.';
+  else if (bevatLink(bedrijf, { domeinMag: true })) fouten.bedrijfsnaam = 'Vul hier alleen de naam in, geen webadres.';
   const kvk = String(b.kvk || '').replace(/\s/g, '');
   if (!/^\d{8}$/.test(kvk)) fouten.kvk = 'Een KvK-nummer heeft 8 cijfers.';
-  if (!BEDRIJFSSOORTEN[b.soort]) fouten.soort = 'Kies wat voor bedrijf het is.';
+  if (!Object.hasOwn(BEDRIJFSSOORTEN, String(b.soort))) fouten.soort = 'Kies wat voor bedrijf het is.';
   const straat = tekst(b.straat, 200), huisnummer = tekst(b.huisnummer, 20), postcode = schoonPostcode(b.postcode), plaats = tekst(b.plaats, 120);
   if (!straat) fouten.straat = 'Vul de straat in.';
   if (!huisnummer) fouten.huisnummer = 'Vul het huisnummer in.';
@@ -179,11 +185,12 @@ partner.post('/aanmelden', openbaar('een bedrijf meldt zich aan als partner; kan
   if (!plaats) fouten.plaats = 'Vul de plaats in.';
   const naam = tekst(b.naam, 200);
   if (!naam) fouten.naam = 'Vul de naam van de contactpersoon in.';
+  else if (bevatLink(naam)) fouten.naam = 'Vul hier alleen de naam in, geen webadres.';
   const email = schoonEmail(b.email);
   if (!geldigEmail(email)) fouten.email = 'Vul een geldig e-mailadres in.';
   const telefoon = tekst(b.telefoon, 40);
   if (!telefoon || !geldigeTelefoon(telefoon)) fouten.telefoon = 'Vul een geldig telefoonnummer in.';
-  if (!AANTALLEN[b.aantallen]) fouten.aantallen = 'Kies hoeveel werkorders je ongeveer verwacht.';
+  if (!Object.hasOwn(AANTALLEN, String(b.aantallen))) fouten.aantallen = 'Kies hoeveel werkorders je ongeveer verwacht.';
   let hash = null;
   try { hash = hashWachtwoord(controleerNieuwWachtwoord(b.wachtwoord)); } catch (e) { fouten.wachtwoord = e.message; }
   if (Object.keys(fouten).length) return weiger(res, fouten);
@@ -202,7 +209,7 @@ partner.post('/aanmelden', openbaar('een bedrijf meldt zich aan als partner; kan
   } catch (e) { if (e.code !== '23505') throw e; } // twee keer tegelijk: als bekend behandelen
 
   // Hetzelfde antwoord of het adres nu bekend was of niet; wie al een account heeft, krijgt dat per mail te horen.
-  if (nieuw) {
+  if (!magMailNaar('partner-aanmelden', email)) { /* te veel mails naar dit adres: geen mail, hetzelfde antwoord */ } else if (nieuw) {
     await stuurAccountMail({ aan: email, onderwerp: 'We hebben je aanmelding als partner ontvangen',
       tekst: `Bedankt voor de aanmelding van ${bedrijf} als partner van IkMaakJeFiets.\n\nWe bekijken de aanmelding en laten binnen twee werkdagen weten of het rond is. Je kunt al inloggen op ${basisUrl()}/partner; zodra we je aanmelding hebben goedgekeurd, kun je werkorders aanmaken.` });
     await meldKantoor('Nieuwe aanmelding als partner', `${bedrijf} heeft zich aangemeld als partner (${BEDRIJFSSOORTEN[b.soort]}, ${AANTALLEN[b.aantallen].toLowerCase()}). Beoordeel de aanmelding bij Partners.`);
@@ -289,15 +296,14 @@ partner.get('/werkorders/:id/bijlagen/:bid', veilig(async (req, res) => {
   const [b] = isId(req.params.bid) ? await q('SELECT id FROM bijlagen WHERE id=$1 AND aanvraag_id=$2', [Number(req.params.bid), a.id]) : [];
   const bestand = b ? await haalBijlage(b.id) : null;
   if (!bestand) throw new Fout(404, 'Bijlage niet gevonden');
-  res.set({ 'Content-Type': bestand.mime, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=300',
-    'Content-Disposition': `${req.query.download ? 'attachment' : 'inline'}; filename="bijlage-${b.id}"` }).send(bestand.data);
+  stuurBestand(res, { ...bestand, naam: bestand.naam || `bijlage-${b.id}` }, { download: !!req.query.download });
 }));
 
 const remUpload = beperk(120, 10 * 60_000);
 partner.post('/werkorders/:id/bijlagen', remUpload, ontvangUpload(), veilig(async (req, res) => {
   const a = await eigenWerkorder(req);
   if (['afgerond', 'afgewezen', 'geannuleerd'].includes(a.status)) throw new Fout(409, 'Bij een afgesloten werkorder kan niets meer worden toegevoegd.');
-  const b = await bewaarBijlage(req.body, { aanvraagId: a.id, naam: decodeURIComponent(req.get('X-Bestandsnaam') || ''), door: req.partner.naam, rol: 'partner' });
+  const b = await bewaarBijlage(req.body, { aanvraagId: a.id, naam: bestandsnaamUit(req), door: req.partner.naam, rol: 'partner' });
   await schrijfLog(a.id, `Bestand toegevoegd (${b.soort})`, { door: req.partner.naam, rol: 'partner', soort: 'bijlage' });
   res.status(201).json(b);
 }));
@@ -324,7 +330,7 @@ partner.post('/werkorders/:id/annuleren', remAnnuleren, veilig(async (req, res) 
 
 // ---- Nieuwe werkorder -------------------------------------------------------------------------------------
 partner.post('/upload', remUpload, ontvangUpload(), veilig(async (req, res) => {
-  res.status(201).json(await bewaarBijlage(req.body, { concept: String(req.query.concept || ''), naam: decodeURIComponent(req.get('X-Bestandsnaam') || ''), door: req.partner.naam, rol: 'partner' }));
+  res.status(201).json(await bewaarBijlage(req.body, { concept: String(req.query.concept || ''), naam: bestandsnaamUit(req), door: req.partner.naam, rol: 'partner' }));
 }));
 
 partner.delete('/upload/:id', veilig(async (req, res) => {
@@ -405,7 +411,8 @@ partner.post('/werkorders', remIndienen, veilig(async (req, res) => {
 
   const uit = await maakAanvraag({
     soort, klant: { naam, telefoon, email },
-    adres: opLocatie ? { straat: a.straat, huisnummer: a.huisnummer, postcode: a.postcode, plaats: a.plaats, lat: a.lat, lon: a.lon } : {},
+    // De plek op de kaart zoekt de kern zelf op bij het adres (nooit van buiten: anders is het servicegebied te omzeilen).
+    adres: opLocatie ? { straat: a.straat, huisnummer: a.huisnummer, postcode: a.postcode, plaats: a.plaats } : {},
     fietsen: fietsen.map(f => ({ merk: tekst(f.merk, 80), model: tekst(f.model, 80), type: tekst(f.type, 80), klacht: tekst(f.klacht, 2000) })),
     instructies: tekst(b.opmerking, 2000), fast_lane: b.fast_lane === true, concept: /^[A-Za-z0-9_-]{16,64}$/.test(String(b.concept || '')) ? b.concept : undefined,
     extra: kenmerk ? { kenmerk } : {},

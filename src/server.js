@@ -2,7 +2,7 @@ import express from 'express';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { init, q } from './db.js';
-import { cookies, Fout } from './auth.js';
+import { cookies, Fout, eigenHerkomst } from './auth.js';
 import { portaal, bumbal } from './routes/portaal.js';
 import { klant } from './routes/klant.js';
 import { monteur } from './routes/monteur.js';
@@ -44,6 +44,8 @@ export async function maakApp() {
     next();
   });
   app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  // Wijzigende verzoeken uit een browser moeten van onze eigen pagina's komen (zie eigenHerkomst in auth.js).
+  app.use('/api', eigenHerkomst);
   // Foto's zijn groter dan gewone aanroepen; alleen daar is de grens ruimer.
   app.use('/api/monteur/stop/:id/foto', express.json({ limit: '4mb' }));
   app.use(express.json({ limit: '200kb' }));

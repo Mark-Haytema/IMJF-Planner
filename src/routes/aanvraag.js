@@ -21,7 +21,7 @@ import { openbaar, beperk, veilig, Fout } from '../auth.js';
 import { eisKlant } from '../accounts.js';
 import { maakAanvraag, aanvraagBijToken, wijzigAanvraag, zetStatus, schrijfLog } from '../aanvragen.js';
 import { berekenIndicatie, schoonCode, SOORTEN } from '../prijs.js';
-import { ontvangUpload, bewaarBijlage, haalBijlage, verwijderBijlage, MAX_UPLOAD } from '../opslag.js';
+import { ontvangUpload, bewaarBijlage, haalBijlage, verwijderBijlage, MAX_UPLOAD, stuurBestand, bestandsnaamUit } from '../opslag.js';
 import { klantBijId, fietsenVan, geldigEmail, schoonEmail, schoonPostcode } from '../klanten.js';
 import { zoekAdres } from '../geocode.js';
 import { q } from '../db.js';
@@ -143,7 +143,7 @@ aanvraag.post('/prijs', openbaar('formulier: prijsindicatie met Fast Lane en kor
 aanvraag.post('/upload', openbaar('formulier: bestand bij een aanvraag die nog niet is ingediend'), beperk(60), ontvangUpload(MAX_UPLOAD), veilig(async (req, res) => {
   if (!geldigConcept(req.query.concept)) throw new Fout(400, 'Ongeldig formulier. Ververs de pagina en probeer het opnieuw.');
   let naam = '';
-  try { naam = decodeURIComponent(String(req.get('X-Bestandsnaam') || '')).slice(0, 200); } catch { naam = ''; }
+  naam = bestandsnaamUit(req);
   res.status(201).json(await bewaarBijlage(req.body, { concept: String(req.query.concept), naam, door: 'klant', rol: 'klant' }));
 }));
 
@@ -154,10 +154,6 @@ async function conceptBijlage(req) {
   if (!b) throw new Fout(404, 'Bestand niet gevonden');
   return b.id;
 }
-function stuurBestand(res, b) {
-  res.set({ 'Content-Type': b.mime, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=300', 'Content-Disposition': 'inline' }).send(b.data);
-}
-
 aanvraag.get('/upload/:id', openbaar('formulier: eigen bestand terugzien (alleen met het concept van het formulier)'), beperk(200), veilig(async (req, res) => {
   const b = await haalBijlage(await conceptBijlage(req));
   if (!b) throw new Fout(404, 'Bestand niet gevonden');
@@ -312,7 +308,7 @@ aanvraag.post('/status/:token/upload', openbaar('statuspagina: extra foto of vid
   const a = await aanvraagOpToken(req);
   if (!['nieuw', 'afwachting', 'goedgekeurd'].includes(a.status)) throw new Fout(409, 'Bij deze aanvraag kun je geen bestanden meer toevoegen.');
   let naam = '';
-  try { naam = decodeURIComponent(String(req.get('X-Bestandsnaam') || '')).slice(0, 200); } catch { naam = ''; }
+  naam = bestandsnaamUit(req);
   const b = await bewaarBijlage(req.body, { aanvraagId: a.id, naam, door: a.naam || 'klant', rol: 'klant' });
   await schrijfLog(a.id, b.soort === 'video' ? 'Je hebt een video toegevoegd' : b.soort === 'foto' ? 'Je hebt een foto toegevoegd' : 'Je hebt een bestand toegevoegd',
     { door: a.naam || 'klant', rol: 'klant', soort: 'bijlage', voor_klant: true });

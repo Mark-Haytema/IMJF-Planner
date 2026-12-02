@@ -26,7 +26,7 @@ import { q, tx, organisatie, STANDAARD_INSTELLINGEN } from '../db.js';
 import { eisBeheer, eisBeheerder, veilig, Fout, beperk } from '../auth.js';
 import { berekenIndicatie, servicegebied, schoonCode, SOORTEN } from '../prijs.js';
 import { maakAanvraag, haalAanvraag, schrijfLog } from '../aanvragen.js';
-import { haalBijlage } from '../opslag.js';
+import { haalBijlage, stuurBestand } from '../opslag.js';
 import { stuurAccountMail } from '../accounts.js';
 import { zoekAdres } from '../geocode.js';
 import { nu, nuMoment } from '../tijd.js';
@@ -181,7 +181,7 @@ kantoorInstellingen.get('/garantie/:id/bijlagen/:bid', veilig(async (req, res) =
   const [b] = isId(req.params.bid) ? await q('SELECT id FROM bijlagen WHERE id=$1 AND garantieaanvraag_id=$2', [req.params.bid, g.id]) : [];
   const best = b ? await haalBijlage(b.id) : null;
   if (!best) throw new Fout(404, 'Bestand niet gevonden');
-  res.set({ 'Content-Type': best.mime, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=300', 'Content-Disposition': `inline; filename="bijlage-${b.id}"` }).send(best.data);
+  stuurBestand(res, { ...best, naam: best.naam || `bijlage-${b.id}` });
 }));
 
 kantoorInstellingen.post('/garantie/:id/in-behandeling', schrijfRem, veilig(async (req, res) => {

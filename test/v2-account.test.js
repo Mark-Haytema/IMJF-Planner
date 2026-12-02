@@ -370,9 +370,18 @@ test('v2: het klantaccount', { skip: !heeftDb && 'DATABASE_URL niet gezet' }, as
     assert.equal((await stuur('/email-bevestigen', { code: m.code, t: m.t.slice(0, -2) + 'xx' })).status, 400, 'een vervalst bewijs telt niet');
     // Een bewijs met een ander adres erin, bij dezelfde code: de handtekening klopt dan niet.
     assert.equal((await haal('/ik', 'ans')).data.email, 'ans@example.com', 'tot bevestigen blijft het oude adres');
-    const ok = await stuur('/email-bevestigen', { code: m.code, t: m.t });
+    // Ans bevestigt in de browser waarin ze is ingelogd: die sessie wordt vernieuwd. Een sessie van vóór de wijziging
+    // (bijvoorbeeld op een ander apparaat) is daarna ongeldig, net als links die nog naar het oude adres zijn gestuurd.
+    koek.ansOud = koek.ans;
+    await stuur('/wachtwoord-vergeten', { email: 'ans@example.com' });
+    const oudeLink = await mailAan('ans@example.com');
+    const ok = await stuur('/email-bevestigen', { code: m.code, t: m.t }, 'ans');
     assert.equal(ok.status, 200);
+    assert.ok(ok.cookie, 'de eigen sessie is vernieuwd');
+    koek.ans = ok.cookie;
     assert.equal((await haal('/ik', 'ans')).data.email, 'nieuw@example.com');
+    assert.equal((await haal('/ik', 'ansOud')).status, 401, 'een sessie van voor de wijziging werkt niet meer');
+    assert.equal((await stuur('/wachtwoord-kiezen', { soort: 'vergeten', code: oudeLink.code, wachtwoord: 'gekaapt-wachtwoord-1' })).status, 400, 'de link in de oude mailbox is vervallen');
     assert.match((await mailAan('ans@example.com')).onderwerp, /email address has changed/);
     assert.equal((await stuur('/inloggen', { email: 'nieuw@example.com', wachtwoord: 'ans-derde-wachtwoord' })).status, 200);
     // Naar een adres dat al bij een ander hoort: pas bij bevestigen geweigerd.

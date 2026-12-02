@@ -14,7 +14,7 @@
 // De eigenaar komt ALTIJD uit de sessie (req.klant.id, req.partner.partner_id), nooit uit het verzoek.
 import crypto from 'node:crypto';
 import { q } from './db.js';
-import { Fout, teken, lees, zetCookie, hashWachtwoord, klopWachtwoord, beperk, merkToegang } from './auth.js';
+import { Fout, teken, lees, zetCookie, hashWachtwoord, klopWachtwoord, beperk, merkToegang, maakTeller } from './auth.js';
 import { nuMoment } from './tijd.js';
 import { mailer, alsHtml } from './berichten.js';
 import { organisatie } from './db.js';
@@ -29,8 +29,16 @@ const DOELEN = Object.keys(CODE_MINUTEN);
 const tabel = soort => { if (!TABEL[soort]) throw new Error(`Onbekende soort account: ${soort}`); return TABEL[soort]; };
 const schoonEmail = e => String(e || '').trim().toLowerCase();
 const hashCode = c => crypto.createHash('sha256').update(String(c)).digest('hex');
-// Een hash van de huidige wachtwoordhash in het cookie: na een nieuw wachtwoord zijn alle oude sessies ongeldig.
-const stempel = h => crypto.createHash('sha256').update(String(h || '')).digest('base64url').slice(0, 12);
+// Een hash van de huidige wachtwoordhash en het e-mailadres in het cookie: na een nieuw wachtwoord of een ander
+// e-mailadres zijn alle oude sessies ongeldig.
+const stempel = (h, email) => crypto.createHash('sha256').update(`${h || ''}|${schoonEmail(email)}`).digest('base64url').slice(0, 12);
+// Mislukte inlogpogingen per account (los van het adres waar ze vandaan komen): tien per kwartier. Telt ook voor een
+// e-mailadres dat niet bestaat, zodat de rem niet verraadt of er een account is.
+const misluktPerAccount = maakTeller(10, 15 * 60_000);
+// Hooguit zoveel mails van één soort naar één adres per uur, zodat niemand via onze formulieren een ander kan bestoken.
+const mailsPerAdres = maakTeller(5, 60 * 60_000);
+/** Mag er nog een mail van deze soort naar dit adres? Telt meteen mee. Voor formulieren die iedereen kan invullen. */
+export const magMailNaar = (soort, email) => mailsPerAdres.tel(`${soort}:${schoonEmail(email)}`);
 // Een vaste nephash, zodat een onbekend e-mailadres net zo lang duurt als een fout wachtwoord.
 const NEP = hashWachtwoord('nep-wachtwoord-om-tijd-te-rekken');
 
@@ -49,9 +57,13 @@ export async function zetWachtwoord(soort, id, wachtwoord) {
 }
 
 export async function controleerWachtwoord(soort, email, wachtwoord) {
+  const sleutel = `${soort}:${schoonEmail(email)}`;
+  if (misluktPerAccount.vol(sleutel)) throw new Fout(429, 'Te veel mislukte pogingen voor dit account. Probeer het over een kwartier opnieuw, of vraag een link aan om in te loggen.');
   const [rij] = await q(`SELECT id, wachtwoord_hash FROM ${tabel(soort)} WHERE email=$1 AND actief`, [schoonEmail(email)]);
   const klopt = klopWachtwoord(wachtwoord, rij?.wachtwoord_hash || NEP);
-  return rij?.wachtwoord_hash && klopt ? { soort, id: rij.id } : null;
+  if (rij?.wachtwoord_hash && klopt) { misluktPerAccount.wis(sleutel); return { soort, id: rij.id }; }
+  misluktPerAccount.tel(sleutel);
+  return null;
 }
 
 /** Zoekt het account bij een e-mailadres (voor "wachtwoord vergeten" en "stuur me een link"): { soort, id } of null. */
@@ -71,7 +83,19 @@ export async function maakCode(soort, id, doel, { minuten = CODE_MINUTEN[doel] }
   return code;
 }
 
-export async function gebruikCode(doel, code) {
+/** Maakt alle openstaande codes van een account ongeldig (na een ander e-mailadres: de links in de oude mailbox vervallen). */
+export async function vervalCodes(soort, id, vraag = q) {
+  tabel(soort);
+  await vraag(`UPDATE eenmalige_codes SET gebruikt_op=$2 WHERE ${KOLOM[soort]}=$1 AND gebruikt_op IS NULL`, [id, nuMoment()]);
+}
+
+/**
+ * Gebruikt een code uit een mail (één keer). Geeft { soort, id } of null.
+ * Was het e-mailadres van dit account nog niet bevestigd, dan vervalt het wachtwoord dat erop staat: dat kan zijn gezet
+ * door iemand anders die een account op dit adres probeerde te maken, en die zou er anders later mee kunnen inloggen.
+ * Alleen de route die naast de code ook dat wachtwoord controleert (account bevestigen) geeft behoudWachtwoord mee.
+ */
+export async function gebruikCode(doel, code, { behoudWachtwoord = false } = {}) {
   if (!DOELEN.includes(doel) || !/^[A-Za-z0-9_-]{20,64}$/.test(String(code || ''))) return null;
   const nu = nuMoment();
   const [rij] = await q(
@@ -80,14 +104,23 @@ export async function gebruikCode(doel, code) {
   if (!rij) return null;
   const uit = rij.klant_id ? { soort: 'klant', id: rij.klant_id } : { soort: 'partner', id: rij.partner_gebruiker_id };
   // Wie een link uit zijn mail gebruikt, heeft daarmee ook zijn e-mailadres bevestigd.
-  await q(`UPDATE ${tabel(uit.soort)} SET email_bevestigd_op=COALESCE(email_bevestigd_op, $2) WHERE id=$1`, [uit.id, nu]);
+  await q(`UPDATE ${tabel(uit.soort)} SET wachtwoord_hash = CASE WHEN email_bevestigd_op IS NULL AND NOT $3::boolean THEN NULL ELSE wachtwoord_hash END,
+                                           email_bevestigd_op=COALESCE(email_bevestigd_op, $2) WHERE id=$1`, [uit.id, nu, !!behoudWachtwoord]);
   return uit;
 }
 
 export async function logIn(req, res, soort, id) {
-  const [rij] = await q(`UPDATE ${tabel(soort)} SET laatst_ingelogd=$2 WHERE id=$1 AND actief RETURNING wachtwoord_hash`, [id, nuMoment()]);
+  const [rij] = await q(`UPDATE ${tabel(soort)} SET laatst_ingelogd=$2 WHERE id=$1 AND actief RETURNING wachtwoord_hash, email`, [id, nuMoment()]);
   if (!rij) throw new Fout(401, 'Dit account bestaat niet (meer).');
-  zetCookie(req, res, soort, teken({ rol: soort, id, s: stempel(rij.wachtwoord_hash) }, SESSIE_DAGEN[soort]), SESSIE_DAGEN[soort]);
+  zetCookie(req, res, soort, teken({ rol: soort, id, s: stempel(rij.wachtwoord_hash, rij.email) }, SESSIE_DAGEN[soort]), SESSIE_DAGEN[soort]);
+}
+
+/** Heeft dit verzoek op dit moment een geldige sessie voor precies dit account? (Om hem na een wijziging te vernieuwen.) */
+export async function heeftSessie(req, soort, id) {
+  const s = lees(req.cookies?.[soort]);
+  if (!s || s.rol !== soort || s.id !== id) return false;
+  const [rij] = await q(`SELECT wachtwoord_hash, email FROM ${tabel(soort)} WHERE id=$1 AND actief`, [id]);
+  return !!rij && stempel(rij.wachtwoord_hash, rij.email) === s.s;
 }
 
 export function logUit(req, res, soort) { tabel(soort); zetCookie(req, res, soort, '', 0); }
@@ -98,7 +131,7 @@ export const eisKlant = merkToegang(async function eisKlant(req, _res, next) {
   if (!s || s.rol !== 'klant') return next(new Fout(401, 'Niet ingelogd'));
   try {
     const [k] = await q('SELECT id, naam, email, taal, wachtwoord_hash FROM klanten WHERE id=$1 AND actief', [s.id]);
-    if (!k || stempel(k.wachtwoord_hash) !== s.s) return next(new Fout(401, 'Niet ingelogd'));
+    if (!k || stempel(k.wachtwoord_hash, k.email) !== s.s) return next(new Fout(401, 'Niet ingelogd'));
     req.klant = { id: k.id, naam: k.naam, email: k.email, taal: k.taal };
     next();
   } catch (e) { next(e); }
@@ -114,7 +147,7 @@ export const eisPartner = merkToegang(async function eisPartner(req, _res, next)
   try {
     const [g] = await q(`SELECT g.id, g.naam, g.email, g.wachtwoord_hash, p.id AS partner_id, p.naam AS partner_naam, p.status
                            FROM partner_gebruikers g JOIN partners p ON p.id=g.partner_id WHERE g.id=$1 AND g.actief`, [s.id]);
-    if (!g || stempel(g.wachtwoord_hash) !== s.s) return next(new Fout(401, 'Niet ingelogd'));
+    if (!g || stempel(g.wachtwoord_hash, g.email) !== s.s) return next(new Fout(401, 'Niet ingelogd'));
     if (g.status !== 'actief') return next(new Fout(403, g.status === 'aangevraagd' ? 'Jullie aanmelding als partner wordt nog beoordeeld.' : 'Dit partneraccount is geblokkeerd.'));
     req.partner = { gebruiker_id: g.id, naam: g.naam, email: g.email, partner_id: g.partner_id, partner_naam: g.partner_naam };
     next();

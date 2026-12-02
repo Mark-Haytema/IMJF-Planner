@@ -18,6 +18,13 @@ import { nuMoment } from './tijd.js';
 const tekst = (v, max = 200) => (v == null || String(v).trim() === '' ? null : String(v).trim().slice(0, max));
 export const schoonEmail = e => String(e || '').trim().toLowerCase();
 export const geldigEmail = e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(schoonEmail(e)) && schoonEmail(e).length <= 200;
+/**
+ * Staat er een webadres in deze tekst? Een naam die iedereen op een openbaar formulier kan invullen komt in onze mails
+ * ("Hoi <naam>"); een link daarin zou onder onze naam bij een ander in de mailbox belanden. Zulke velden weigeren we.
+ */
+export const bevatLink = (v, { domeinMag = false } = {}) => /:\/\/|\bwww\.|\bhttps?:/i.test(String(v || ''))
+  // Een bedrijf mag "Fietsen.nl" heten (domeinMag); in de naam van een persoon hoort ook dat niet. Een pad erachter nooit.
+  || /[a-z0-9-]{3,}\.(nl|com|net|org|io|be|de|eu|info|biz|ru|cn|xyz|top|link|app|dev|co)\b/i.test(String(v || '')) && (!domeinMag || /\.[a-z]{2,}\//i.test(String(v)));
 export const schoonPostcode = p => String(p || '').replace(/\s/g, '').toUpperCase() || null;
 
 // Velden die vindOfMaakKlant aanvult en wijzigKlant mag wijzigen. Toestemmingen zijn ja/nee.

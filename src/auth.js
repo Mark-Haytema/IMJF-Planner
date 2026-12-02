@@ -33,7 +33,9 @@ export function cookies(req, _res, next) {
   req.cookies = {};
   for (const deel of (req.headers.cookie || '').split(';')) {
     const i = deel.indexOf('=');
-    if (i > 0) req.cookies[deel.slice(0, i).trim()] = decodeURIComponent(deel.slice(i + 1).trim());
+    if (i <= 0) continue;
+    // Een cookie dat niet te ontcijferen is (bv. 'a=%') slaan we over; het mag geen foutmelding voor de hele site geven.
+    try { req.cookies[deel.slice(0, i).trim()] = decodeURIComponent(deel.slice(i + 1).trim()); } catch { /* overslaan */ }
   }
   next();
 }
@@ -152,16 +154,74 @@ export const nieuwToken = () => crypto.randomBytes(16).toString('hex');
 /** Vangt fouten uit async route-handlers af. */
 export const veilig = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-/** Remt raden naar wachtwoorden en pincodes: hooguit `max` pogingen per adres per tijdvenster. */
-export function beperk(max = 10, vensterMs = 10 * 60_000) {
+/**
+ * Het adres waarop een rem telt. IPv6: het netwerk (/64), niet het losse adres; wie een IPv6-aansluiting heeft, heeft er
+ * miljarden en zou anders voor elk verzoek een verse teller krijgen. IPv4 (ook als ::ffff:1.2.3.4): het hele adres.
+ */
+export function ipSleutel(req) {
+  const ip = String(req.ip || 'onbekend').toLowerCase();
+  const v4 = ip.match(/(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (v4) return v4[1];
+  if (!ip.includes(':')) return ip;
+  // Uitschrijven tot acht groepen en de eerste vier houden.
+  const [links, rechts = ''] = ip.split('::');
+  const l = links ? links.split(':') : [], r = rechts ? rechts.split(':') : [];
+  const groepen = ip.includes('::') ? [...l, ...Array(Math.max(0, 8 - l.length - r.length)).fill('0'), ...r] : l;
+  return groepen.slice(0, 4).map(g => g.replace(/^0+(?=.)/, '')).join(':') + '::/64';
+}
+
+/**
+ * Een teller per sleutel over een tijdvenster, in het geheugen. `tel(sleutel)` geeft false als de grens al bereikt is.
+ * Raakt de lijst vol, dan gaan eerst de verlopen sleutels weg en daarna de oudste; nooit alles tegelijk (anders kan iemand
+ * met veel adressen de tellers van anderen wissen).
+ */
+export function maakTeller(max, vensterMs, { grens = 20_000 } = {}) {
   const pogingen = new Map();
+  const ruimOp = nu => {
+    for (const [k, lijst] of pogingen) if (!lijst.length || nu - lijst.at(-1) >= vensterMs) pogingen.delete(k);
+    for (const k of pogingen.keys()) { if (pogingen.size <= grens) break; pogingen.delete(k); }
+  };
+  const lijstVan = (sleutel, nu) => (pogingen.get(sleutel) || []).filter(t => nu - t < vensterMs);
+  return {
+    vol: sleutel => lijstVan(sleutel, Date.now()).length >= max,
+    tel(sleutel) {
+      const nu = Date.now(), lijst = lijstVan(sleutel, nu);
+      if (lijst.length >= max) return false;
+      lijst.push(nu);
+      pogingen.delete(sleutel); pogingen.set(sleutel, lijst); // achteraan: de oudste staat vooraan
+      if (pogingen.size > grens) ruimOp(nu);
+      return true;
+    },
+    wis: sleutel => pogingen.delete(sleutel),
+  };
+}
+
+/** Remt raden naar wachtwoorden en pincodes: hooguit `max` pogingen per adres (ipSleutel) per tijdvenster. */
+export function beperk(max = 10, vensterMs = 10 * 60_000) {
+  const teller = maakTeller(max, vensterMs);
   return (req, _res, next) => {
-    const nu = Date.now(), sleutel = req.ip || 'onbekend';
-    const lijst = (pogingen.get(sleutel) || []).filter(t => nu - t < vensterMs);
-    if (lijst.length >= max) return next(new Fout(429, 'Te veel pogingen. Probeer het over een paar minuten opnieuw.'));
-    lijst.push(nu);
-    pogingen.set(sleutel, lijst);
-    if (pogingen.size > 5000) pogingen.clear();
+    if (!teller.tel(ipSleutel(req))) return next(new Fout(429, 'Te veel pogingen. Probeer het over een paar minuten opnieuw.'));
     next();
   };
+}
+
+/**
+ * Houdt verzoeken van een andere website tegen (CSRF). De sessie zit in een cookie met SameSite=Lax; dat houdt vreemde
+ * sites tegen, maar niet een andere site onder hetzelfde domein (een subdomein telt als dezelfde site). Daarom: een
+ * verzoek dat iets wijzigt en uit een browser komt, moet van onze eigen pagina's komen. Een browser zegt dat zelf met
+ * de koppen Origin en Sec-Fetch-Site; een programma dat geen browser is (het portaal met zijn sleutel, een test) stuurt
+ * die niet en wordt niet geraakt.
+ */
+export function eigenHerkomst(req, _res, next) {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  const herkomst = req.get('origin'), site = req.get('sec-fetch-site');
+  if (!herkomst && !site) return next();
+  // Vergelijken op de naam van de site (met poort), niet op http of https: achter een tussenstation (Cloudflare, een
+  // proxy) weet de planner niet altijd zeker over welke van de twee het verzoek binnenkwam.
+  const eigen = new Set([String(req.get('host') || '').toLowerCase()]);
+  try { if (process.env.BASE_URL) eigen.add(new URL(process.env.BASE_URL).host.toLowerCase()); } catch { /* geen geldige BASE_URL */ }
+  let gastheer = null;
+  try { if (herkomst) gastheer = new URL(herkomst).host.toLowerCase(); } catch { /* 'null' of onzin: geweigerd */ }
+  const goed = herkomst ? !!gastheer && eigen.has(gastheer) : site === 'same-origin' || site === 'none';
+  next(goed ? undefined : new Fout(403, 'Dit verzoek komt niet van onze eigen pagina en is geweigerd.'));
 }

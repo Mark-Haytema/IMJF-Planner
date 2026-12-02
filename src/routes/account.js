@@ -24,11 +24,11 @@ import { q } from '../db.js';
 import { veilig, Fout, openbaar, beperk, teken, lees, hashWachtwoord } from '../auth.js';
 import {
   eisKlant, beperkInloggen, controleerWachtwoord, controleerNieuwWachtwoord, zetWachtwoord, accountBijEmail, maakCode,
-  gebruikCode, logIn, logUit, stuurAccountMail, CODE_MINUTEN,
+  gebruikCode, logIn, logUit, stuurAccountMail, CODE_MINUTEN, magMailNaar, vervalCodes, heeftSessie,
 } from '../accounts.js';
-import { klantBijId, klantBijEmail, vindOfMaakKlant, wijzigKlant, fietsenVan, maakFiets, wijzigFiets, geldigEmail, schoonEmail, schoonPostcode } from '../klanten.js';
+import { klantBijId, klantBijEmail, vindOfMaakKlant, wijzigKlant, fietsenVan, maakFiets, wijzigFiets, geldigEmail, schoonEmail, schoonPostcode, bevatLink } from '../klanten.js';
 import { lijstAanvragen, aanvraagDetails, zetStatus, schrijfLog } from '../aanvragen.js';
-import { bewaarBijlage, haalBijlage, verwijderBijlage, ontvangUpload } from '../opslag.js';
+import { bewaarBijlage, haalBijlage, verwijderBijlage, ontvangUpload, stuurBestand, bestandsnaamUit } from '../opslag.js';
 import { basisUrl } from '../berichten.js';
 import { nuMoment } from '../tijd.js';
 
@@ -83,6 +83,8 @@ const MAILS = {
     : ['Je e-mailadres is gewijzigd', 'Het e-mailadres van je account bij IkMaakJeFiets is zojuist gewijzigd. We mailen je voortaan op je nieuwe adres.\n\nWas jij dit niet? Neem dan meteen contact met ons op.'],
 };
 async function mail(aan, taal, soort, ...arg) {
+  // Hooguit vijf mails van één soort per uur naar één adres; daarboven doen we alsof (het antwoord aan de aanvrager blijft gelijk).
+  if (!magMailNaar(`account-${soort}`, aan)) return 'niet verzonden (te veel mails naar dit adres)';
   const [onderwerp, inhoud] = MAILS[soort](taal, ...arg);
   const extra = ['emailGewijzigd'].includes(soort) ? '' : NIET_JIJ[taal];
   return stuurAccountMail({ aan, onderwerp, tekst: inhoud + extra + ONDER[taal], taal });
@@ -109,6 +111,7 @@ account.post('/registreren', openbaar('klant maakt een account'), beperk(8), vei
   const naam = tekst(req.body?.naam, 200);
   if (!naam) throw new Fout(400, T(req, 'Vul je naam in.', 'Enter your name.'));
   if (naam.length > 200) throw new Fout(400, T(req, 'Deze naam is te lang.', 'This name is too long.'));
+  if (bevatLink(naam)) throw new Fout(400, T(req, 'Vul bij je naam geen webadres in.', 'Please do not put a web address in your name.'));
   const wachtwoord = controleerWachtwoordInvoer(req, req.body?.wachtwoord);
   const taal = taalVan(req);
 
@@ -143,7 +146,7 @@ account.post('/bevestigen', openbaar('klant bevestigt zijn e-mailadres met de co
   if (!geldigeCode(req.body?.code)) throw new Fout(400, T(req, 'Deze code klopt niet.', 'This code is not valid.'));
   const wie = await controleerWachtwoord('klant', req.body?.email, req.body?.wachtwoord);
   if (!wie) throw new Fout(401, T(req, 'E-mailadres of wachtwoord klopt niet.', 'Email address or password is incorrect.'));
-  const uit = await gebruikCode('email_bevestigen', req.body.code);
+  const uit = await gebruikCode('email_bevestigen', req.body.code, { behoudWachtwoord: true }); // het wachtwoord is hierboven gecontroleerd
   if (!uit || uit.soort !== 'klant' || uit.id !== wie.id) {
     const k = await klantBijId(wie.id);
     if (k.email_bevestigd_op) { await logIn(req, res, 'klant', k.id); return res.json({ ok: true, al: true, taal: k.taal }); }
@@ -214,12 +217,17 @@ account.post('/email-bevestigen', openbaar('klant bevestigt zijn nieuwe e-mailad
   const uit = await gebruikCode('email_bevestigen', code);
   if (!uit || uit.soort !== 'klant' || uit.id !== bewijs.id) throw new Fout(400, verlopen);
   const oud = await klantBijId(bewijs.id);
+  const wasIngelogd = await heeftSessie(req, 'klant', bewijs.id);
   try {
     await q('UPDATE klanten SET email=$2, bijgewerkt_op=$3 WHERE id=$1', [bewijs.id, bewijs.email, nuMoment()]);
   } catch (e) {
     if (e.code === '23505') throw new Fout(409, T(req, 'Dit e-mailadres hoort al bij een ander account.', 'This email address already belongs to another account.'));
     throw e;
   }
+  // Een ander adres: links die nog in de oude mailbox staan vervallen, en elke sessie ook (het adres zit in het stempel
+  // van het cookie). Wie dit in zijn eigen ingelogde browser doet, blijft ingelogd.
+  await vervalCodes('klant', bewijs.id);
+  if (wasIngelogd) await logIn(req, res, 'klant', bewijs.id);
   if (oud?.email && oud.email !== bewijs.email) opAchtergrond(() => mail(oud.email, oud.taal, 'emailGewijzigd'));
   res.json({ ok: true, email: bewijs.email });
 }));
@@ -396,7 +404,6 @@ account.get('/aanvragen/:nummer', veilig(async (req, res) => {
   res.json(voorKlant(a, await garantieVan(req.klant.id, { aanvraagId: id })));
 }));
 
-const stuurBestand = (res, b) => res.set({ 'Content-Type': b.mime, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=300', 'Content-Disposition': 'inline' }).send(b.data);
 
 account.get('/aanvragen/:nummer/bijlagen/:id', veilig(async (req, res) => {
   const id = await eigenAanvraagId(req);
@@ -452,7 +459,7 @@ async function eigenGarantie(req, { open = false } = {}) {
 
 account.post('/garantie/:id/bijlagen', beperk(40), ontvangUpload(), veilig(async (req, res) => {
   const g = await eigenGarantie(req, { open: true });
-  res.status(201).json(await bewaarBijlage(req.body, { garantieaanvraagId: g.id, naam: decodeURIComponent(req.get('X-Bestandsnaam') || ''), door: req.klant.naam || 'klant', rol: 'klant' }));
+  res.status(201).json(await bewaarBijlage(req.body, { garantieaanvraagId: g.id, naam: bestandsnaamUit(req), door: req.klant.naam || 'klant', rol: 'klant' }));
 }));
 
 account.delete('/garantie/:id/bijlagen/:bid', beperk(40), veilig(async (req, res) => {

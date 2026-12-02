@@ -18,8 +18,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { q } from './db.js';
-import { Fout } from './auth.js';
+import { q, tx } from './db.js';
+import { Fout, ipSleutel } from './auth.js';
 import { nuMoment } from './tijd.js';
 
 const MB = 1024 * 1024;
@@ -37,6 +37,9 @@ export const SOORTEN = {
 export const MAX_PER_AANVRAAG = 12;
 export const MAX_VIDEO_PER_AANVRAAG = 2;
 export const MAX_UPLOAD = 100 * MB;
+// Bestanden van formulieren die (nog) niet zijn ingediend, alles bij elkaar. Zo kan niemand de schijf vullen met
+// aanvragen die hij nooit verstuurt. Bij krapte gaan eerst de concepten ouder dan twee uur weg.
+const maxConceptOpslag = () => (Number(process.env.MAX_CONCEPT_OPSLAG_MB) || 2048) * MB;
 
 /** Wat voor bestand is dit, aan de eerste bytes. Geeft het mime-type, of null als het geen toegestane soort is. */
 export function herkenSoort(data) {
@@ -88,7 +91,13 @@ function opslagplek() {
 // Alleen om te tonen: zonder map ervoor en zonder vreemde tekens. Hij komt nooit in een pad.
 const schoonNaam = n => (n == null ? null : String(n).split(/[\\/]/).pop().replace(/[^\p{L}\p{N} ._()-]/gu, '').replace(/^\.+/, '').trim().slice(0, 120) || null);
 
-export async function bewaarBijlage(data, { aanvraagId = null, concept = null, garantieaanvraagId = null, aanvraagFietsId = null, naam = null, door = 'klant', rol = 'klant' } = {}, vraag = q) {
+export async function bewaarBijlage(data, opties = {}, vraag = null) {
+  // Tellen en toevoegen horen bij elkaar: met een slot per aanvraag kunnen twee uploads tegelijk niet samen over het
+  // maximum heen. Het slot hoort bij de transactie; komt er geen mee, dan maken we er hier een.
+  return vraag ? bewaarMetSlot(data, opties, vraag) : tx(v => bewaarMetSlot(data, opties, v));
+}
+
+async function bewaarMetSlot(data, { aanvraagId = null, concept = null, garantieaanvraagId = null, aanvraagFietsId = null, naam = null, door = 'klant', rol = 'klant' } = {}, vraag) {
   if (!Buffer.isBuffer(data) || !data.length) throw new Fout(400, 'Er is geen bestand ontvangen.');
   if ([aanvraagId, concept, garantieaanvraagId].filter(x => x != null).length !== 1) throw new Error('bewaarBijlage: geef precies één van aanvraagId, concept of garantieaanvraagId');
   if (concept != null && !/^[A-Za-z0-9_-]{16,64}$/.test(String(concept))) throw new Fout(400, 'Ongeldig formulier.');
@@ -98,6 +107,14 @@ export async function bewaarBijlage(data, { aanvraagId = null, concept = null, g
   if (data.length > max) throw new Fout(413, `Dit bestand is te groot: hooguit ${Math.round(max / MB)} MB voor een ${soort}.`);
   // Hoeveel er al bij deze aanvraag (of dit formulier) zitten.
   const waar = aanvraagId != null ? ['aanvraag_id=$1', aanvraagId] : concept != null ? ['concept=$1 AND aanvraag_id IS NULL', concept] : ['garantieaanvraag_id=$1', garantieaanvraagId];
+  await vraag('SELECT pg_advisory_xact_lock(hashtext($1))', [`bijlagen:${waar[0].slice(0, 12)}:${waar[1]}`]);
+  if (concept != null) {
+    const som = async () => Number((await vraag('SELECT coalesce(sum(grootte),0)::bigint AS som FROM bijlagen WHERE aanvraag_id IS NULL AND garantieaanvraag_id IS NULL'))[0].som);
+    if (await som() + data.length > maxConceptOpslag()) {
+      await ruimConceptenOp(2);
+      if (await som() + data.length > maxConceptOpslag()) throw new Fout(503, 'Er kunnen nu even geen bestanden bij. Verstuur je aanvraag zonder bestand, of probeer het later opnieuw.');
+    }
+  }
   const [{ n, video }] = await vraag(`SELECT count(*)::int AS n, count(*) FILTER (WHERE soort='video')::int AS video FROM bijlagen WHERE ${waar[0]}`, [waar[1]]);
   if (n >= MAX_PER_AANVRAAG) throw new Fout(409, `Er kunnen hooguit ${MAX_PER_AANVRAAG} bestanden bij één aanvraag.`);
   if (soort === 'video' && video >= MAX_VIDEO_PER_AANVRAAG) throw new Fout(409, `Er kunnen hooguit ${MAX_VIDEO_PER_AANVRAAG} video's bij één aanvraag.`);
@@ -145,4 +162,62 @@ export async function ruimConceptenOp(uren = 24) {
  * (behalve JSON, dat de planner al zelf leest). Stuur het bestand als body van een POST, niet als multipart-formulier;
  * de bestandsnaam mag in de kop X-Bestandsnaam (alleen om te tonen). Te groot geeft 413.
  */
-export const ontvangUpload = (max = MAX_UPLOAD) => express.raw({ type: req => !String(req.headers['content-type'] || '').includes('json'), limit: max });
+// ---- Uploads ontvangen ------------------------------------------------------------------------------------
+// Een upload staat in zijn geheel in het geheugen voordat hij wordt bewaard. Daarom een poort ervoor: de grootte moet
+// vooraf bekend zijn, er mag niet te veel tegelijk onderweg zijn (samen, en per adres), en per adres is er een budget
+// per tien minuten. Wie is ingelogd (kantoor, werkplaats, klant, partner) krijgt meer ruimte dan een onbekende.
+const ONDERWEG_MAX = 250 * MB, TEGELIJK_PER_ADRES = 3, VENSTER = 10 * 60_000;
+const BUDGET = { onbekend: 300 * MB, ingelogd: 1500 * MB };
+let onderweg = 0;
+const perAdres = new Map(); // adres -> { bezig, stukken: [[tijd, bytes]] }
+
+function uploadPoort(max) {
+  return (req, res, next) => {
+    if (String(req.headers['content-type'] || '').includes('json')) return next();
+    const grootte = Number(req.headers['content-length']);
+    if (!Number.isFinite(grootte) || req.headers['transfer-encoding']) return next(new Fout(411, 'De grootte van het bestand ontbreekt. Probeer het opnieuw.'));
+    if (grootte > max) return next(new Fout(413, `Dit bestand is te groot: hooguit ${Math.round(max / MB)} MB.`));
+    const nu = Date.now(), sleutel = ipSleutel(req);
+    const a = perAdres.get(sleutel) || { bezig: 0, stukken: [] };
+    a.stukken = a.stukken.filter(([t]) => nu - t < VENSTER);
+    const budget = BUDGET[req.gebruiker || req.klant || req.partner ? 'ingelogd' : 'onbekend'];
+    const druk = () => { res.set('Retry-After', '20'); return new Fout(503, 'Het is even druk. Probeer het over een halve minuut opnieuw.'); };
+    if (a.bezig >= TEGELIJK_PER_ADRES) return next(druk());
+    if (a.stukken.reduce((s, [, b]) => s + b, 0) + grootte > budget) return next(new Fout(429, 'Je hebt in korte tijd veel bestanden gestuurd. Probeer het over tien minuten opnieuw.'));
+    if (onderweg + grootte > ONDERWEG_MAX && onderweg > 0) return next(druk());
+    a.bezig++; a.stukken.push([nu, grootte]); onderweg += grootte;
+    perAdres.set(sleutel, a);
+    let vrij = false;
+    const geefVrij = () => {
+      if (vrij) return; vrij = true;
+      onderweg -= grootte; a.bezig--;
+      if (!a.bezig && !a.stukken.length) perAdres.delete(sleutel);
+    };
+    res.on('finish', geefVrij); res.on('close', geefVrij);
+    if (perAdres.size > 5000) for (const [k, v] of perAdres) if (!v.bezig && v.stukken.every(([t]) => nu - t >= VENSTER)) perAdres.delete(k);
+    next();
+  };
+}
+
+/** Middleware (een rijtje) die een ruw bestand als req.body leest: eerst de poort, dan het lezen zelf. */
+export const ontvangUpload = (max = MAX_UPLOAD) => [uploadPoort(max), express.raw({ type: req => !String(req.headers['content-type'] || '').includes('json'), limit: max })];
+
+/** De bestandsnaam uit de kop X-Bestandsnaam (door het scherm gecodeerd); een kapotte waarde geeft een lege naam, geen fout. */
+export function bestandsnaamUit(req) {
+  try { return decodeURIComponent(String(req.get('X-Bestandsnaam') || '')).slice(0, 200); } catch { return ''; }
+}
+
+/**
+ * Stuurt een bewaard bestand naar de browser. Het bestand komt van een gebruiker, dus de browser mag er niets in
+ * uitvoeren: geen script, geen insluiten, en het soort bestand is wat wij hebben herkend (nooit raden). Een pdf wordt
+ * een download.
+ */
+export function stuurBestand(res, b, { cache = 'private, max-age=300', download = false } = {}) {
+  const naam = encodeURIComponent(b.naam || 'bestand');
+  res.set({
+    'Content-Type': b.mime, 'Content-Length': b.data.length, 'Cache-Control': cache,
+    'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
+    'Content-Disposition': `${b.mime === 'application/pdf' || download ? 'attachment' : 'inline'}; filename*=UTF-8''${naam}`,
+  });
+  res.end(b.data);
+}

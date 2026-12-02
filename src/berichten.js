@@ -38,7 +38,9 @@ export function alsHtml(soort, onderwerp, tekst, o, taal = 'nl') {
   const kleur = o.instellingen.merkkleur, op = tekstOp(kleur);
   const letter = "'Plus Jakarta Sans',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
   const kopletter = "'Archivo','Arial Narrow','Helvetica Neue',Helvetica,Arial,sans-serif";
-  const link = tekst.match(/https?:\/\/\S+/)?.[0];
+  // Alleen een link naar onze eigen site wordt de knop. Een ander adres dat in de tekst terecht is gekomen (bijvoorbeeld
+  // via een veld dat een buitenstaander invult) blijft gewone tekst en krijgt nooit onze knop.
+  const link = (tekst.match(/https?:\/\/\S+/g) || []).find(l => l.startsWith(`${basisUrl()}/`));
   const alineas = tekst.split(/\n{2,}/).map(a => a.trim()).filter(Boolean).map(a => {
     const zonder = link ? a.replace(link, '').trim() : a;
     const p = zonder ? `<p style="margin:0 0 16px">${esc(zonder).replace(/\n/g, '<br>')}</p>` : '';
