@@ -32,4 +32,4 @@ Versie 0.20 (05-12-2026, zelfde opstelling en dezelfde vervangende letter): het 
 | `15-formulier-breed.png` | Stap 2 op een breed scherm, met de werkbon die rechts meeloopt |
 | `18-formulier-werkbon-telefoon.png` | Stap 4 op de telefoon: de werkbon als overzicht, met "Wijzig" per stap en de vaste kosten |
 | `19-formulier-controleren-breed.png` | Stap 4 op een breed scherm |
-| `20-formulier-achtergrondvideo-breed.png` | Stap 1 op een breed scherm, met de achtergrondvideo (hier één stilstaand beeld ervan) |
+| `20-formulier-achtergrondvideo-breed.png` | Stap 1 op een breed scherm, met de achtergrondvideo van de eigen foto (hier één stilstaand beeld ervan) |

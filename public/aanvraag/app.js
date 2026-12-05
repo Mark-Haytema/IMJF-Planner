@@ -117,10 +117,10 @@ async function start() {
   if (!s.klaar && s.soort) controleerGebied();
 }
 
-/** De achtergrond: een donkere, trage opname van een draaiende fietsaandrijving (gemaakt met Runway, geen mensen in
- *  beeld), ver teruggedraaid zodat hij niet afleidt. De video wordt pas opgehaald als het formulier al bruikbaar is,
- *  en niet bij "minder beweging" of databesparing: dan blijft het stilstaande beeld staan. Lukt er iets niet, dan is
- *  de achtergrond gewoon zwart. */
+/** De achtergrond: een eigen foto van IkMaakJeFiets (een fiets in de montagestandaard, in het donker, geen mensen in
+ *  beeld) die met Runway tot een rustige lus is gemaakt. De video wordt pas opgehaald als het formulier al bruikbaar
+ *  is, en niet bij "minder beweging" of databesparing: dan blijft de foto stilstaan. Lukt er iets niet, dan is de
+ *  achtergrond gewoon zwart. */
 function zetAchtergrond() {
   if (document.querySelector('.aanv-achter')) return;
   const vak = h('div', { class: 'aanv-achter', 'aria-hidden': 'true' });
