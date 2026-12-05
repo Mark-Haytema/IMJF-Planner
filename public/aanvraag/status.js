@@ -2,12 +2,12 @@
 // de fietsen met hun fase, de afspraak met de link om te plannen of te volgen, en wat de klant nu kan doen: de opmerking
 // aanpassen, een foto nasturen, annuleren (zolang dat mag). Wie alleen de link heeft, ziet geen telefoon, straat of volledig
 // e-mailadres (dat filtert de server al: src/routes/aanvraag.js, voorDeLink). Teksten: /aanvraag/teksten.js.
-// Opmaak zoals het formulier: het zwarte podium met de fiets (alleen het stilstaande beeld; deze pagina blijft rustig)
-// en daaronder het blad met de statuslijn en de kaarten.
+// Opmaak zoals het formulier (altijd donker): de bovenbalk en de titel, de werkbon met het aanvraagnummer en de stand
+// als stempel (/aanvraag/werkbon.js), en het blad met de statuslijn en de kaarten.
 import { api, h, merk, tokenUitPad, statuslijn, leeg, toast, bevestig, icoon, euro } from '/gedeeld.js';
 import { teksten, beginTaal, bewaarTaal } from '/aanvraag/teksten.js';
-import { maakBeeld } from '/aanvraag/podium.js';
-import { podiumKop, taalVeld, uploadKnop } from '/aanvraag/delen.js';
+import { bovenbalk, taalVeld, uploadKnop } from '/aanvraag/delen.js';
+import { maakWerkbon } from '/aanvraag/werkbon.js';
 
 const app = document.getElementById('app');
 const token = tokenUitPad();
@@ -23,18 +23,30 @@ const bijlageUrl = b => `/api/aanvraag/status/${token}/bijlage/${b.id}`;
 function taalKnop() {
   return h('button', { type: 'button', class: 'mini aanv-taal', lang: T('taal_wissel_lang'), onclick: () => { taal = taal === 'en' ? 'nl' : 'en'; T = teksten(taal); bewaarTaal(taal); laad(); } }, T('taal_wissel'));
 }
-const beeld = maakBeeld({ stand: 'geheel' });
-/** Het zwarte podium met de kop, de titel en de fiets; `tekst` zijn de regels eronder. */
-function podium(oogje, kop, nadruk, ...tekst) {
-  return h('section', { class: 'aanv-podium', 'data-stap': 'status', 'aria-labelledby': 'aanv-titel' },
-    podiumKop({ huisstijl, rechts: [taalKnop()] }),
-    h('div', { class: 'aanv-podium-tekst' }, oogje ? h('p', { class: 'oogje' }, oogje) : null,
-      h('h1', { id: 'aanv-titel', class: 'aanv-h1', tabindex: '-1' }, kop, ' ', h('em', {}, nadruk)), ...tekst),
-    beeld);
+const bon = maakWerkbon();
+/** De bovenbalk en de titel; `tekst` zijn de regels eronder. */
+function kop(oogje, titel, nadruk, ...tekst) {
+  return [bovenbalk({ huisstijl, rechts: [taalKnop()] }),
+    h('section', { class: 'aanv-kop', 'aria-labelledby': 'aanv-titel' }, h('div', { class: 'aanv-kop-tekst' }, oogje ? h('p', { class: 'aanv-stap' }, oogje) : null,
+      h('h1', { id: 'aanv-titel', class: 'aanv-h1', tabindex: '-1' }, titel, ' ', h('em', {}, nadruk)), ...tekst))];
+}
+/** De werkbon van deze aanvraag: nummer, service, afspraak, fietsen, vaste kosten, en de stand als stempel. */
+function werkbon() {
+  const st = a.klant_status;
+  const eind = ['afgewezen', 'geannuleerd'].includes(st?.code);
+  bon.zet({ titel: T('bon_titel'), nummer: a.nummer,
+    rijen: [
+      { sleutel: 'service', icoon: a.soort === 'werkplaats' ? 'werkplaats' : a.soort === 'ophalen_brengen' ? 'bus' : 'locatie', label: T('bon_service'), waarde: T(`soort_${a.soort}`), sub: a.fast_lane ? 'Fast Lane' : null },
+      st?.afspraak ? { sleutel: 'afspraak', icoon: 'agenda', label: T('bon_afspraak'), waarde: st.afspraak.datum_tekst, sub: st.afspraak.van ? `${st.afspraak.van} – ${st.afspraak.tot}` : null } : null,
+      ...a.fietsen.map((f, i) => ({ sleutel: `fiets-${f.id}`, icoon: 'fiets', label: a.fietsen.length > 1 ? T('fiets_n', i + 1) : T('bon_fiets'),
+        waarde: [f.type ? T('types')[f.type] || f.type : '', [f.merk, f.model].filter(Boolean).join(' ')].filter(Boolean).join(' · ') || fietsNaam(f) }))],
+    prijs: a.prijsindicatie_cent ? { regels: [], totaal: { tekst: T('prijs_totaal'), bedrag: euro(a.prijsindicatie_cent) } } : null,
+    stempel: st?.tekst ? { tekst: st.tekst, soort: eind ? 'eind' : 'echt' } : null });
+  return h('aside', { class: 'aanv-bon-vak' }, bon.el);
 }
 
 async function laad({ stil = false } = {}) {
-  if (!stil && !a) app.replaceChildren(podium(null, T('st_kop'), T('st_nadruk')), h('div', { class: 'aanv-blad' }, h('p', { class: 'zacht', role: 'status' }, T('laden'))));
+  if (!stil && !a) app.replaceChildren(...kop(null, T('st_kop'), T('st_nadruk')), h('div', { class: 'aanv-blad' }, h('p', { class: 'zacht', role: 'status' }, T('laden'))));
   try {
     a = await api(`/aanvraag/status/${token}?taal=${taal}`);
   } catch (e) {
@@ -43,7 +55,8 @@ async function laad({ stil = false } = {}) {
     const melding = e.status === 404
       ? leeg({ icoon: 'info', titel: T('st_onbekend_kop'), tekst: T('st_onbekend_tekst'), knop: h('a', { class: 'knop primair', href: '/' }, T('st_nieuw')) })
       : leeg({ icoon: 'info', titel: T('fout_kop'), tekst: foutTekst(e), knop: h('button', { type: 'button', class: 'primair', onclick: () => laad() }, T('st_ververs')) });
-    app.replaceChildren(podium(null, T('st_kop'), T('st_nadruk')), h('div', { class: 'aanv-blad' }, melding));
+    app.dataset.stap = 'melding';
+    app.replaceChildren(...kop(null, T('st_kop'), T('st_nadruk')), h('div', { class: 'aanv-blad' }, melding));
     return;
   }
   teken();
@@ -52,11 +65,10 @@ async function laad({ stil = false } = {}) {
 function teken() {
   document.documentElement.lang = taal;
   document.title = `${T('st_oog', a.nummer)} · IkMaakJeFiets`;
+  app.dataset.stap = 'status';
   app.replaceChildren(
-    podium(T('st_oog', a.nummer), T('st_kop'), T('st_nadruk'),
-      h('p', { class: 'aanv-intro' }, a.voornaam ? T('st_hallo', a.voornaam) : T('st_soort')[a.soort]),
-      h('p', { class: 'aanv-st-soort' }, icoon(a.soort === 'werkplaats' ? 'werkplaats' : a.soort === 'ophalen_brengen' ? 'bus' : 'locatie'), T('st_soort')[a.soort],
-        a.fast_lane ? h('span', { class: 'aanv-st-fl' }, icoon('bliksem'), 'Fast Lane') : null)),
+    ...kop(T('st_oog', a.nummer), T('st_kop'), T('st_nadruk'), h('p', { class: 'aanv-intro' }, a.voornaam ? T('st_hallo', a.voornaam) : T('st_soort')[a.soort])),
+    werkbon(),
     h('div', { class: 'aanv-blad' }, ...[
       h('div', { 'aria-live': 'polite' }, statuslijn(a.klant_status)),
       a.reden ? h('div', { class: 'melding let-op' }, T('st_reden', a.reden)) : null,
@@ -68,7 +80,7 @@ function afspraak() {
   if (!w || (!w.plan_url && !w.volg_url)) return null;
   const st = a.klant_status;
   return h('section', { class: 'kaart aanv-st-afspraak' }, h('h2', {}, T('st_afspraak')),
-    st?.afspraak ? h('p', { class: 'aanv-st-datum' }, icoon('locatie'), h('span', {}, h('strong', {}, st.afspraak.datum_tekst), st.afspraak.van ? ` · ${st.afspraak.van} – ${st.afspraak.tot}` : '')) : null, // één span: in de flexrij werd de tijd anders een eigen kolom
+    st?.afspraak ? h('p', { class: 'aanv-st-datum' }, icoon('agenda'), h('span', {}, h('strong', {}, st.afspraak.datum_tekst), st.afspraak.van ? ` · ${st.afspraak.van} – ${st.afspraak.tot}` : '')) : null, // één span: in de flexrij werd de tijd anders een eigen kolom
     w.status === 'planbaar' ? h('p', { class: 'zacht' }, T('st_plan_tekst')) : null,
     h('div', { class: 'aanv-st-knoppen' },
       w.status === 'planbaar' && w.plan_url ? h('a', { class: 'knop primair groot', href: w.plan_url }, T('st_plan'), h('span', { 'aria-hidden': 'true' }, '→')) : null,
@@ -132,8 +144,7 @@ async function annuleer(e) {
 function geschiedenis() {
   if (!a.logboek.length) return null;
   return h('section', { class: 'kaart aanv-st-geschiedenis' }, h('h2', {}, T('st_geschiedenis')),
-    h('ol', { class: 'aanv-tijdlijn' }, [...a.logboek].reverse().map(r => h('li', {}, h('time', { datetime: r.op }, datum(r.op)), h('span', {}, r.tekst)))),
-    a.prijsindicatie_cent ? h('p', { class: 'zacht klein' }, T('st_prijs', euro(a.prijsindicatie_cent))) : null);
+    h('ol', { class: 'aanv-tijdlijn' }, [...a.logboek].reverse().map(r => h('li', {}, h('time', { datetime: r.op }, datum(r.op)), h('span', {}, r.tekst)))));
 }
 
 function contact() {

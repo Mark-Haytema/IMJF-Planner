@@ -1,4 +1,4 @@
-# IMJF planner en Portaal v2 (versie 0.19)
+# IMJF planner en Portaal v2 (versie 0.20)
 
 Eigen software voor IkMaakJeFiets. Begonnen als routeplanner (vervanging van Bumbal, met VROOM als rekenmotor); sinds versie 0.18 één programma voor het hele werk: aanvragen, beoordelen en inplannen, klantaccount, partnerportaal, werkplaatsbord en kantoor ("Portaal v2").
 
@@ -36,6 +36,19 @@ Het bestaande portaal (op Replit) blijft waar het is. Het enige wat daar verande
 4. De monteur start zijn dienst op `/monteur`, meldt per stop "ik ga erheen", "aangekomen" en "klaar" of "niet gelukt".
 5. De klant ziet op `/volg/...` het tijdvak van een uur, dat meeschuift met de werkelijke voortgang. Zodra de monteur naar hém onderweg is, verschijnt de kaart met de live positie.
 
+## Nieuw in versie 0.20: het aanvraagformulier opnieuw ontworpen, donker en zonder 3D of foto's
+
+Mark vond de 3D-fiets niet goed genoeg en de foto's (veel groen en wazig) niet mooi. Het formulier en de statuspagina zijn daarom opnieuw ontworpen: donker, speels waar het kan en zakelijk waar het moet.
+
+- **Weg:** de 3D-fiets (`podium.js`, `podium3d.js`, `fiets-vorm.js`) en alle foto's (`public/aanvraag/beelden/`, `beelden.js`). Het formulier laadt daardoor ook sneller.
+- **Altijd donker:** bijna zwart met oranje als enige accentkleur, ook als de telefoon op licht staat. Dat geldt voor het formulier (`/`) en de statuspagina (`/status/<token>`); account, partnerportaal en kantoor zijn niet veranderd.
+- **De werkbon:** een kaartje met ponsgat, scheurlijn en stempel dat zich vult met wat je kiest. Op een breed scherm loopt het rechts mee; op een telefoon is het stap 4 (het overzicht, met per stap een "Wijzig"). Na het versturen krijgt het je aanvraagnummer en de stempel "Ontvangen"; op de statuspagina staat de stand als stempel ("Aangemeld", "Ingepland", ...).
+- **Keuzekaarten zonder foto:** een lijnicoon, één regel uitleg en een prijskaartje ("voorrijkosten vanaf € 24,95", "geen voorrijkosten"). Het bedrag komt uit de instellingen: de laagste voorrijkosten van de regio's die klanten zien.
+- De voortgang blijft een fietsje over vier haltes, nu met een oranje spoor en "Stap 1 van 4". De teksten zijn iets zakelijker.
+- Ontwerp vooraf gemaakt met de beeldgenerator van ElevenLabs: `docs/ontwerp-v2/aanvraagformulier-donker.png` en `aanvraagformulier-donker-stap1.png`.
+
+Tests: 259 (258 geslaagd, 1 overgeslagen zonder VROOM). Schermafbeeldingen: `docs/schermen-v2/` (02, 12 tot en met 15, 18 en 19).
+
 ## Nieuw in versie 0.19: koppelingen in het scherm, een speels aanvraagformulier, kritische ronde
 
 **Instellingen > Koppelingen** (alleen een beheerder)
@@ -45,16 +58,16 @@ Het bestaande portaal (op Replit) blijft waar het is. Het enige wat daar verande
 - Veiligheidscontrole (05-12-2026), vijf punten verwerkt: een bewaarde sleutel gaat niet mee naar een ander adres (wie het adres wijzigt, vult de sleutel opnieuw in); namen die een dienst teruggeeft komen nooit met een sleutel in het scherm of de database; een test die nog liep toen de sleutel werd gewijzigd zet geen "Werkt" bij de nieuwe sleutel; een verzoek gaat naar precies het adres dat is gecontroleerd; alleen gewone internetadressen zijn toegestaan.
 
 **Aanvraagformulier** (`/`)
-- Speelser: een fiets in 3D op een podium die per stap meedraait en bij het versturen wegrijdt (eigen WebGL-code van ongeveer 31 kB, pas geladen als de pagina staat; zonder WebGL, bij "minder beweging", databesparing of een trage telefoon een stilstaande tekening). De voortgang is een fietsje over vier haltes.
+- *(In 0.20 vervangen door het donkere ontwerp met de werkbon.)* Speelser: een fiets in 3D op een podium die per stap meedraait en bij het versturen wegrijdt (eigen WebGL-code van ongeveer 31 kB, pas geladen als de pagina staat; zonder WebGL, bij "minder beweging", databesparing of een trage telefoon een stilstaande tekening). De voortgang is een fietsje over vier haltes.
 - De klant kiest alleen **op locatie** of **werkplaats**. Ophalen en brengen staat voor klanten uit; aanzetten kan bij Instellingen > Klant en berichten > Aanvraagformulier. Kantoor en partners kunnen altijd alle drie.
 - **Merk verplicht**: bekende merken per soort fiets als knop, "Ander merk..." om te typen, of "Weet ik niet". De server controleert het ook.
-- Eigen foto's uit de fotomap op de keuzekaarten en het bedankscherm (`public/aanvraag/beelden/`, in te stellen in `public/aanvraag/beelden.js`).
+- *(In 0.20 weggehaald.)* Eigen foto's uit de fotomap op de keuzekaarten en het bedankscherm.
 
 **Kritische ronde over het hele portaal**
 - Mails beginnen overal met de voornaam. Garantie toekennen stuurt één mail (met de link om de reparatie te volgen) in plaats van twee die elkaar tegenspraken.
 - Kleinere verbeteringen in account, partnerportaal, werkplaatsbord en kantoor: focus en toetsenbord in vensters, het werkplaatsbord en de prijskaart bij ophalen en brengen, garantie voor de klant ("Toegekend").
 
-Tests: 259 (258 geslaagd, 1 overgeslagen zonder VROOM). Schermafbeeldingen: `docs/schermen-v2/` (12 tot en met 17).
+Tests: 259 (258 geslaagd, 1 overgeslagen zonder VROOM). Schermafbeeldingen: `docs/schermen-v2/` (16 en 17; die van het formulier zijn in 0.20 vervangen).
 
 ## Nieuw in versie 0.18: Portaal v2, één programma voor het hele werk
 

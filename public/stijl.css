@@ -1855,151 +1855,167 @@ button.gevaar-vol { background: var(--fout); border-color: var(--fout); color: #
 .v2-bestand-weg { width: 44px; height: 44px; padding: 0; }
 
 /* == v2 aanvraag == */
-/* Het aanvraagformulier (/) en de statuspagina (/status/<token>): public/aanvraag/. Telefoon eerst.
-   Bovenaan het zwarte podium (.aanv-podium) met kop, titel, de fiets (.aanv-beeld: stilstaand beeld, daarna eventueel
-   de 3D-scène) en de voortgang als fietsje over vier haltes; daaronder het blad (.aanv-blad) met de vragen op witte
-   kaarten. Vanaf 960px breed staat het podium links stil en scrolt het blad rechts. Het podium is in licht en donker
-   zwart; beweging alleen als de bezoeker geen beperkte beweging vraagt, en nooit in de velden waar je typt. */
-body.aanv { background: var(--vlak); }
-.aanv-pagina { min-height: 100vh; min-height: 100dvh; }
-.aanv-taal { min-height: 44px; gap: .35rem; background: transparent; color: #fff; border-color: rgba(255, 255, 255, .35); }
-.aanv-taal:hover:not(:disabled) { border-color: #fff; }
-.aanv-h1 { outline: none; }
+/* Het aanvraagformulier (/) en de statuspagina (/status/<token>): public/aanvraag/. Telefoon eerst, altijd donker
+   (ook als het toestel licht staat), zonder foto's. Bovenaan de bovenbalk (.aanv-top), de voortgang als fietsje over
+   vier haltes (.aanv-reis) en de titel; daaronder het blad (.aanv-blad) met de vragen op donkere kaarten.
+   De werkbon (.bon, public/aanvraag/werkbon.js) loopt vanaf 1000px rechts mee; op een telefoon staat hij in stap 4,
+   op het bedankscherm en op de statuspagina tussen de titel en het blad. Beweging alleen als de bezoeker geen
+   beperkte beweging vraagt, en nooit in de velden waar je typt. Ontwerp: docs/ontwerp-v2/aanvraagformulier-donker*.png. */
+body.aanv { color-scheme: dark;
+  --inkt: #F5F4F2; --zacht: #A39F98; --lijn: #2B2A28; --lijn-sterk: #3D3B37; --vlak: #0B0B0B; --kaart: #161616; --verdiept: #1F1F1E; --bon: #1A1A19;
+  --goed: #58C48D; --goed-zacht: #14241C; --live: #6CA8F0; --live-zacht: #1C2C42;
+  --let-op: #F0B45C; --let-op-zacht: #2B2212; --fout: #F08372; --fout-zacht: #331B17;
+  --merk-zacht: color-mix(in srgb, var(--merk) 13%, var(--kaart));
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  background: var(--vlak); color: var(--inkt); }
+.aanv-pagina { min-height: 100vh; min-height: 100dvh; max-width: 40rem; margin: 0 auto;
+  padding: max(.5rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) calc(3rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+body.aanv input, body.aanv select, body.aanv textarea { background: #0F0F0F; border-color: var(--lijn-sterk); }
+body.aanv input:hover, body.aanv select:hover, body.aanv textarea:hover { border-color: #5A5751; }
+body.aanv input:focus-visible, body.aanv textarea:focus-visible, body.aanv select:focus-visible { border-color: var(--merk); }
+body.aanv input::placeholder, body.aanv textarea::placeholder { color: #6B6862; }
+body.aanv .kaart { border-color: var(--lijn); }
+body.aanv .kaart h2 { font-size: 1.08rem; letter-spacing: .015em; margin-bottom: .85rem; }
+body.aanv .aanv-fiets-kop h2 { font-size: 1.2rem; margin: 0; }
 
-/* Het podium */
-.aanv-podium { position: relative; isolation: isolate; overflow: hidden; overflow: clip; color: #fff; background: radial-gradient(120% 70% at 75% 78%, #2A1806 0%, #120D08 38%, #0B0B0B 70%), #0B0B0B;
-  padding: max(.7rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) 4.5rem max(1rem, env(safe-area-inset-left)); min-height: 28rem; }
-.aanv-podium-leeg { min-height: 27rem; }
-.aanv-podium[data-stap="1"], .aanv-podium[data-stap="3"] { min-height: 22rem; }
-.aanv-podium[data-stap="2"] { min-height: 17.5rem; }
-.aanv-podium[data-stap="klaar"] { min-height: 24rem; }
-.aanv-podium-kop { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding-bottom: .9rem; }
+/* De bovenbalk */
+.aanv-top { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3.25rem; }
 .aanv-logo { display: inline-flex; align-items: center; min-height: 44px; }
-.aanv-logo img { height: 34px; width: auto; max-width: 10rem; display: block; }
+.aanv-logo img { height: 32px; width: auto; max-width: 10rem; display: block; }
 .aanv-logo-plaat { display: inline-flex; background: #fff; border-radius: 10px; padding: .25rem .5rem; }
-.aanv-podium-rechts { display: flex; align-items: center; gap: .5rem; min-width: 0; }
-.aanv-wie { display: inline-flex; align-items: center; gap: .35rem; font-size: .88rem; font-weight: 600; color: var(--held-zacht); min-width: 0; }
+.aanv-top-rechts { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.aanv-wie { display: inline-flex; align-items: center; gap: .35rem; font-size: .88rem; font-weight: 600; color: var(--zacht); min-width: 0; }
 .aanv-wie span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 7.5rem; }
-.aanv-podium-tekst { position: relative; z-index: 2; max-width: 22rem; }
-.aanv-podium-tekst .oogje { margin: 0 0 .35rem; }
-.aanv-podium h1 { font-size: clamp(2.35rem, 11.5vw, 3.6rem); line-height: .9; letter-spacing: -.01em; margin: 0 0 .6rem; color: #fff; text-shadow: 0 2px 18px rgba(0, 0, 0, .55); }
-.aanv-podium h1 em { font-style: normal; color: var(--merk); display: block; }
-.aanv-intro { color: var(--held-zacht); margin: 0; max-width: 15.5rem; font-size: .95rem; text-shadow: 0 0 3px #0a0a0a, 0 1px 12px #0a0a0a; }
-.aanv-podium[data-stap="2"] .aanv-intro { max-width: 22rem; }
+.aanv-taal { min-height: 40px; background: transparent; color: var(--inkt); border-color: var(--lijn-sterk); }
+.aanv-taal:hover:not(:disabled) { border-color: var(--merk); }
 
-/* De fiets: stilstaand beeld (SVG) met de 3D-scène er precies overheen; klikken gaat erdoorheen */
-.aanv-beeld { position: absolute; z-index: 1; right: -16%; bottom: 3.2rem; width: 86%; height: 52%; pointer-events: none; }
-.aanv-podium[data-stap="1"] .aanv-beeld, .aanv-podium[data-stap="3"] .aanv-beeld { right: -8%; width: 78%; height: 56%; }
-.aanv-podium[data-stap="2"] .aanv-beeld { right: -6%; width: 56%; height: 48%; opacity: .55; }
-/* Smal scherm, stap 2 en 4: de fiets staat groot achter de tekst. Hij vervaagt naar links, zodat de regels leesbaar blijven. */
-@media (max-width: 959px) {
-  .aanv-podium[data-stap="1"] .aanv-beeld, .aanv-podium[data-stap="3"] .aanv-beeld, .aanv-podium[data-stap="klaar"] .aanv-beeld { -webkit-mask-image: linear-gradient(90deg, transparent 10%, #000 68%); mask-image: linear-gradient(90deg, transparent 10%, #000 68%); }
-}
-.aanv-beeld-stil, .aanv-beeld-3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transition: opacity .5s ease; }
-.aanv-beeld-3d { opacity: 0; }
-.aanv-beeld.met-3d .aanv-beeld-3d { opacity: 1; }
-.aanv-beeld.met-3d .aanv-beeld-stil { opacity: 0; }
-.aanv-beeld-stil .fv { width: 100%; height: 100%; overflow: visible; transition: transform .7s cubic-bezier(.2, .8, .2, 1); transform-origin: 50% 60%; }
-.aanv-beeld[data-stand="frame"] .fv { transform: scale(1.75) translate(-12%, 10%); }
-.aanv-beeld[data-stand="achter"] .fv { transform: scaleX(-1); }
-.fv path, .fv circle, .fv ellipse { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.fv-frame, .fv-velg, .fv-blad, .fv-podiumrand { stroke: var(--merk); }
-.fv-band, .fv-donker, .fv-accu { stroke: #2B2B2B; }
-.fv-accu { stroke: #1C1C1C; }
-.fv-metaal { stroke: #8D8A86; }
-.fv-spaak { stroke: rgba(230, 220, 210, .45); }
-.fv-naaf { fill: #8D8A86 !important; }
-.fv-tw { fill: #2A2A2A !important; stroke: var(--merk); stroke-width: .006; }
-.fv-tw-klein { fill: #1F1F1F !important; }
-.fv-bout { fill: #3A3A3A !important; stroke: color-mix(in srgb, var(--merk) 70%, #000); stroke-width: .005; }
-.fv-ketting { stroke: #6E6A66; }
-@media (prefers-reduced-motion: no-preference) {
-  .aanv-beeld:not(.met-3d) .fv-onderdelen { animation: aanv-zweef 6s ease-in-out infinite; }
-}
-@keyframes aanv-zweef { 50% { transform: translateY(-.025px) translateY(-1.5%); } }
-
-/* De voortgang: een lijn met vier haltes, het fietsje rijdt naar de stap van nu */
-.aanv-reis { position: absolute; z-index: 2; left: max(1.4rem, env(safe-area-inset-left)); right: max(1.4rem, env(safe-area-inset-right)); bottom: 2.5rem; height: 1.4rem; }
-.aanv-reis-lijn { list-style: none; margin: 0; padding: 0; position: absolute; left: 0; right: 0; top: 50%; height: 0; border-top: 2px dashed rgba(255, 255, 255, .28); display: flex; justify-content: space-between; }
-.aanv-reis-lijn li { position: relative; width: 0; }
-.aanv-halte { position: absolute; left: 50%; top: -1px; transform: translate(-50%, -50%); width: .95rem; height: .95rem; border-radius: 50%; background: #0B0B0B; border: 2px solid rgba(255, 255, 255, .6); display: flex; align-items: center; justify-content: center; }
-.aanv-reis-lijn li.gedaan .aanv-halte { background: var(--merk); border-color: var(--merk); color: #fff; }
-.aanv-reis-lijn li.gedaan .aanv-halte .v2-icoon { width: .65rem; height: .65rem; }
-.aanv-reis-lijn li.nu .aanv-halte { border-color: var(--merk); box-shadow: 0 0 0 4px rgba(241, 140, 37, .25); }
-.aanv-halte-naam { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.aanv-reis-fiets { position: absolute; top: 50%; left: var(--plek, 0%); width: 2.1rem; height: 1.35rem; transform: translate(-50%, -118%); color: var(--merk); transition: left .9s cubic-bezier(.45, 0, .2, 1); }
+/* De voortgang: een lijn met vier haltes; het fietsje rijdt naar de stap van nu en laat een oranje spoor achter */
+.aanv-kop { padding: .5rem 0 1.3rem; }
+.aanv-reis { position: relative; height: 3.4rem; margin: 0 .55rem 1.3rem; }
+.aanv-reis-lijn { list-style: none; margin: 0; padding: 0; position: absolute; left: 0; right: 0; top: 1.8rem; height: 0; border-top: 2px dashed var(--lijn-sterk); display: flex; justify-content: space-between; }
+.aanv-reis::after { content: ""; position: absolute; left: 0; top: 1.8rem; width: var(--plek, 0%); border-top: 2px solid var(--merk); transition: width .9s cubic-bezier(.45, 0, .2, 1); }
+.aanv-reis-lijn li { position: relative; width: 0; z-index: 1; }
+.aanv-halte { position: absolute; left: 50%; top: -1px; transform: translate(-50%, -50%); width: .8rem; height: .8rem; border-radius: 50%; background: var(--vlak); border: 2px solid #5A5751; display: flex; align-items: center; justify-content: center; transition: background-color .2s, border-color .2s; }
+.aanv-reis-lijn li.gedaan .aanv-halte { width: 1.05rem; height: 1.05rem; background: var(--merk); border-color: var(--merk); color: var(--vlak); }
+.aanv-reis-lijn li.gedaan .aanv-halte .v2-icoon { width: .7rem; height: .7rem; }
+.aanv-reis-lijn li.gedaan .aanv-halte svg { stroke-width: 3.2; }
+.aanv-reis-lijn li.nu .aanv-halte { background: var(--merk); border-color: var(--merk); box-shadow: 0 0 0 4px color-mix(in srgb, var(--merk) 24%, transparent); }
+.aanv-halte-naam { position: absolute; top: .8rem; left: 50%; transform: translateX(-50%); font-size: .72rem; font-weight: 600; color: #7D7973; white-space: nowrap; }
+.aanv-reis-lijn li:first-child .aanv-halte-naam { left: -.55rem; transform: none; }
+.aanv-reis-lijn li:last-child .aanv-halte-naam { left: auto; right: -.55rem; transform: none; }
+.aanv-reis-lijn li.gedaan .aanv-halte-naam { color: var(--zacht); }
+.aanv-reis-lijn li.nu .aanv-halte-naam { color: var(--inkt); font-weight: 700; }
+.aanv-reis-fiets { position: absolute; z-index: 2; top: 1.8rem; left: var(--plek, 0%); width: 1.95rem; height: 1.2rem; transform: translate(-50%, -128%); color: var(--merk); transition: left .9s cubic-bezier(.45, 0, .2, 1); }
 .aanv-reis-fiets svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.aanv-reis-fiets .rf-wiel { transform-box: fill-box; transform-origin: center; }
 .aanv-reis-fiets.rijdt svg { animation: aanv-hobbel .3s ease-in-out infinite alternate; }
 @keyframes aanv-hobbel { to { transform: translateY(-1.5px) rotate(-2deg); } }
-.aanv-podium[data-stap="klaar"] .aanv-reis-fiets { color: #fff; }
-@media (prefers-reduced-motion: reduce) { .aanv-reis-fiets { transition: none; } .aanv-beeld-stil .fv { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .aanv-reis-fiets, .aanv-reis::after { transition: none; } }
 
-/* Het blad met de vragen: schuift over de onderrand van het podium */
-.aanv-blad { position: relative; z-index: 3; background: var(--vlak); border-radius: 26px 26px 0 0; margin-top: -1.5rem;
-  padding: 1.4rem max(1rem, env(safe-area-inset-right)) calc(3rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
-  box-shadow: 0 -1px 0 color-mix(in srgb, var(--merk) 35%, transparent), 0 -12px 30px rgba(0, 0, 0, .35); }
-.aanv-blad > * { max-width: 34rem; margin-left: auto; margin-right: auto; }
-.aanv-blad-kop { font-family: var(--kop-letter); font-stretch: 78%; font-weight: 900; text-transform: uppercase; font-size: 1.25rem; line-height: 1.1; color: var(--inkt); padding: 0; margin: 0 0 .2rem; }
-.aanv-blad-kop::after { content: ""; display: block; width: 2rem; height: 3px; border-radius: 2px; background: var(--merk); margin-top: .35rem; }
-.aanv-blad-uitleg { margin: .3rem 0 .9rem; font-size: .92rem; }
+/* De titel van de stap */
+.aanv-stap { font-size: .74rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--merk); margin: 0 0 .45rem; }
+.aanv-h1 { font-size: clamp(2.1rem, 9.8vw, 3.3rem); line-height: .95; letter-spacing: -.005em; margin: 0 0 .65rem; color: #fff; outline: none; }
+.aanv-h1 em { font-style: normal; color: var(--merk); }
+.aanv-intro { color: var(--zacht); margin: 0; max-width: 31rem; }
+
+/* Het blad met de vragen */
+.aanv-blad.wissel { animation: aanv-in .28s ease-out; }
+@keyframes aanv-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .aanv-blad.wissel { animation: none; } }
 .aanv-soorten-vak { border: 0; padding: 0; margin: 0 0 1rem; min-width: 0; }
-.aanv-kaart-kop { display: flex; align-items: center; gap: .5rem; font-size: 1.15rem; margin-bottom: .8rem; }
+.aanv-kaart-kop { display: flex; align-items: center; gap: .5rem; }
+.aanv-kaart-kop .v2-icoon { width: 1.25rem; height: 1.25rem; }
 .aanv-kaart-kop .v2-icoon { color: var(--merk); }
 
-/* De grote keuzekaarten (stap 1): twee naast elkaar, veren bij aanraken, een vinkje dat erin springt */
+/* De keuzekaarten (stap 1): een icoon, een regel uitleg en een prijskaartje; geen foto's */
 .aanv-soorten { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
 .aanv-soorten.aantal-1 { grid-template-columns: 1fr; }
-.aanv-soorten.aantal-3 { grid-template-columns: 1fr 1fr; }
-.aanv-soorten.aantal-3 .aanv-soort:last-child { grid-column: 1 / -1; }
-/* Drie soorten: de derde kaart ligt breed (beeld links, tekst rechts) in plaats van één reuzenfoto; vanaf 640px drie naast elkaar. */
-.aanv-soorten.aantal-3 .aanv-soort:last-child { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: auto auto; column-gap: .9rem; align-items: center; text-align: left; min-height: 0; }
-.aanv-soorten.aantal-3 .aanv-soort:last-child .aanv-soort-beeld { grid-row: 1 / 3; margin-bottom: 0; }
-.aanv-soorten.aantal-3 .aanv-soort:last-child strong { align-self: end; }
-.aanv-soorten.aantal-3 .aanv-soort:last-child .aanv-soort-tekst { align-self: start; }
-@media (min-width: 640px) {
-  .aanv-soorten.aantal-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .aanv-soorten.aantal-3 .aanv-soort:last-child { grid-column: auto; display: flex; text-align: center; min-height: 12.5rem; }
-  .aanv-soorten.aantal-3 .aanv-soort:last-child .aanv-soort-beeld { margin-bottom: .3rem; }
-}
-.aanv-soort { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: .2rem; margin: 0; padding: .9rem .7rem 1rem; min-height: 12.5rem;
-  background: var(--kaart); border: 2px solid var(--lijn); border-radius: 22px; cursor: pointer; color: var(--inkt); font-size: 1rem; font-weight: 400;
-  transition: border-color .15s, background-color .15s, transform .35s cubic-bezier(.3, 1.6, .5, 1), box-shadow .2s; }
+.aanv-soort { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; margin: 0; padding: 1rem .95rem; min-height: 11.5rem;
+  background: var(--kaart); border: 1.5px solid var(--lijn); border-radius: 20px; cursor: pointer; color: var(--inkt); font-size: 1rem; font-weight: 400; text-align: left;
+  transition: border-color .15s, background-color .15s, transform .3s cubic-bezier(.3, 1.6, .5, 1); }
 .aanv-soort input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.aanv-soort:hover { border-color: color-mix(in srgb, var(--inkt) 30%, var(--kaart)); }
-.aanv-soort:active { transform: scale(.96); }
-.aanv-soort:has(input:checked) { border-color: var(--merk); background: color-mix(in srgb, var(--merk) 9%, var(--kaart)); box-shadow: 0 10px 28px -12px color-mix(in srgb, var(--merk) 70%, transparent); }
+.aanv-soort:hover { border-color: #5A5751; }
+.aanv-soort:active { transform: scale(.97); }
+.aanv-soort:has(input:checked) { border-color: var(--merk); background: color-mix(in srgb, var(--merk) 7%, var(--kaart)); }
 .aanv-soort:has(input:focus-visible) { outline: 3px solid color-mix(in srgb, var(--merk) 65%, transparent); outline-offset: 3px; }
-.aanv-soort-beeld { display: block; width: 100%; max-width: 8.5rem; aspect-ratio: 5 / 4; }
-.aanv-soort-beeld svg { width: 100%; height: 100%; display: block; }
-.aanv-soort.met-foto .aanv-soort-beeld { max-width: none; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; margin-bottom: .3rem; }
-.aanv-soort-beeld img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.aanv-soort strong { font-weight: 800; font-size: 1.02rem; line-height: 1.2; margin-top: .25rem; }
-.aanv-soort-tekst { color: var(--zacht); font-size: .86rem; line-height: 1.3; }
+.aanv-soort-icoon { display: flex; align-items: center; justify-content: center; width: 2.9rem; height: 2.9rem; border-radius: 14px; border: 1px solid var(--lijn-sterk); background: var(--verdiept); color: var(--merk); margin-bottom: .6rem; transition: background-color .15s, border-color .15s; }
+.aanv-soort-icoon .v2-icoon { width: 1.55rem; height: 1.55rem; }
+.aanv-soort:has(input:checked) .aanv-soort-icoon { border-color: color-mix(in srgb, var(--merk) 55%, transparent); background: color-mix(in srgb, var(--merk) 16%, var(--kaart)); }
+.aanv-soort strong { font-weight: 800; font-size: 1.05rem; line-height: 1.2; }
+.aanv-soort-tekst { color: var(--zacht); font-size: .88rem; line-height: 1.35; margin-bottom: .7rem; }
+.aanv-chip { margin-top: auto; display: inline-flex; padding: .28rem .6rem; border: 1px solid var(--lijn-sterk); border-radius: 8px; font-size: .76rem; font-weight: 600; line-height: 1.25; color: var(--inkt); background: var(--vlak); }
 .aanv-soort-vink, .aanv-keuze-vink { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--merk); color: var(--op-merk); transform: scale(0); transition: transform .3s cubic-bezier(.3, 1.8, .5, 1); }
-.aanv-soort-vink { top: .55rem; right: .55rem; width: 1.7rem; height: 1.7rem; }
+.aanv-soort-vink { top: .75rem; right: .75rem; width: 1.5rem; height: 1.5rem; }
 .aanv-soort-vink .v2-icoon, .aanv-keuze-vink .v2-icoon { width: 70%; height: 70%; }
 .aanv-soort-vink svg, .aanv-keuze-vink svg { stroke-width: 3; }
 .aanv-soort:has(input:checked) .aanv-soort-vink { transform: scale(1); }
-.kt-schaduw { fill: color-mix(in srgb, var(--inkt) 12%, transparent); }
-.kt-sokkel { fill: color-mix(in srgb, var(--inkt) 75%, var(--kaart)); }
-.kt-speld { fill: var(--merk); }
-.kt-glans { fill: none; stroke: rgba(255, 255, 255, .55); stroke-width: 3; stroke-linecap: round; }
-.kt-huis { fill: #fff; }
-.kt-deur { fill: var(--merk); }
-.kt-gebouw { fill: #1A1A1A; }
-.kt-dak { fill: none; stroke: var(--merk); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
-.kt-raam { fill: var(--merk); opacity: .9; }
-.kt-deur-donker { fill: #333; }
-.kt-bord { fill: var(--merk); }
-.kt-sleutel { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-@media (prefers-color-scheme: dark) { .kt-gebouw { fill: #2C2C2C; } .kt-deur-donker { fill: #121212; } }
+/* Drie soorten: op een telefoon onder elkaar (icoon links), vanaf 640px drie naast elkaar. */
+.aanv-soorten.aantal-3 { grid-template-columns: 1fr; }
+.aanv-soorten.aantal-3 .aanv-soort { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .9rem; row-gap: .15rem; min-height: 0; padding-right: 2.8rem; }
+.aanv-soorten.aantal-3 .aanv-soort-icoon { grid-row: 1 / span 3; margin: 0; }
+.aanv-soorten.aantal-3 .aanv-soort-tekst { margin-bottom: .45rem; }
+.aanv-soorten.aantal-3 .aanv-chip { justify-self: start; grid-column: 2; }
+@media (min-width: 640px) {
+  .aanv-soorten.aantal-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .aanv-soorten.aantal-3 .aanv-soort { display: flex; min-height: 12.5rem; padding-right: .95rem; }
+  .aanv-soorten.aantal-3 .aanv-soort-icoon { margin-bottom: .6rem; }
+  .aanv-soorten.aantal-3 .aanv-soort-tekst { margin-bottom: .7rem; }
+}
+
+/* De werkbon: een kaartje met ponsgat, scheurlijn en stempel; rijen vullen zich met wat de klant kiest */
+.aanv-bon-vak { display: none; margin: 0 0 1.2rem; }
+.aanv-pagina[data-stap="3"] .aanv-bon-vak, .aanv-pagina[data-stap="klaar"] .aanv-bon-vak, .aanv-pagina[data-stap="status"] .aanv-bon-vak { display: block; }
+.bon { position: relative; background: var(--bon); border: 1px solid var(--lijn-sterk); border-radius: 18px; padding: 2rem 1.2rem 1.2rem; color: var(--inkt); font-size: .94rem; }
+.bon-gat { position: absolute; top: .62rem; left: 50%; width: .8rem; height: .8rem; margin-left: -.4rem; border-radius: 50%; background: var(--vlak); border: 1px solid var(--lijn-sterk); }
+.bon-kop { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding-bottom: .85rem; border-bottom: 1px dashed var(--lijn-sterk); }
+.bon-titel { font: 800 .74rem/1.2 var(--letter); font-stretch: normal; letter-spacing: .14em; text-transform: uppercase; margin: 0; color: var(--zacht); }
+.bon-nr { margin: 0; font: 600 1.1rem/1 var(--mono); letter-spacing: .06em; color: #fff; }
+.bon-nr.leeg { font-size: .76rem; font-weight: 400; letter-spacing: .03em; color: #7D7973; }
+.bon-rijen { margin: 0; }
+.bon-rij { display: grid; grid-template-columns: 6.4rem minmax(0, 1fr); gap: .7rem; align-items: start; padding: .7rem 0; border-bottom: 1px solid var(--lijn); }
+.bon-rij:last-child { border-bottom: 0; }
+.bon-rij dt { display: flex; align-items: center; gap: .5rem; color: var(--zacht); font-size: .86rem; line-height: 1.5; }
+.bon-rij dt .v2-icoon { width: 1.15rem; height: 1.15rem; color: var(--merk); flex: none; }
+.bon-rij dd { margin: 0; display: flex; flex-direction: column; align-items: flex-end; gap: .1rem; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.bon-waarde { font-weight: 600; white-space: pre-line; line-height: 1.4; }
+.bon-sub { color: var(--zacht); font-size: .84rem; }
+.bon-rij.leeg .bon-waarde { font-weight: 400; font-style: italic; color: #6B6862; border-bottom: 1px dotted #55524D; }
+.bon-rij.leeg dt .v2-icoon { color: #6B6862; }
+.bon-groep-kop { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-top: .7rem; }
+.bon-groep-kop h3 { margin: 0; font: 800 .72rem/1.2 var(--letter); letter-spacing: .12em; text-transform: uppercase; color: #fff; }
+.bon-groep + .bon-groep { border-top: 1px solid var(--lijn); }
+.bon-groep .bon-rij { border-bottom: 0; padding: .45rem 0; }
+.bon-groep .bon-rij:last-child { padding-bottom: .8rem; }
+.bon-wijzig { background: none; border: 0; border-radius: 6px; padding: .2rem 0; min-height: 36px; font-size: .84rem; font-weight: 700; color: var(--merk); text-decoration: underline; text-underline-offset: 3px; }
+.bon-wijzig:hover:not(:disabled) { border: 0; color: #fff; }
+.bon-scheur { position: relative; height: 0; margin: .5rem -1.2rem .9rem; border-top: 2px dashed var(--lijn-sterk); }
+.bon-scheur::before, .bon-scheur::after { content: ""; position: absolute; top: calc(-.55rem - 1px); width: 1.1rem; height: 1.1rem; border-radius: 50%; background: var(--vlak); border: 1px solid var(--lijn-sterk); }
+.bon-scheur::before { left: calc(-.55rem - 1px); clip-path: inset(0 0 0 calc(50% - 1px)); }
+.bon-scheur::after { right: calc(-.55rem - 1px); clip-path: inset(0 calc(50% - 1px) 0 0); }
+.bon-prijsregels { display: grid; grid-template-columns: 1fr auto; gap: .3rem 1rem; margin: 0 0 .55rem; font-size: .9rem; color: var(--zacht); }
+.bon-prijsregels dd { margin: 0; text-align: right; }
+.bon-prijsregels dd.korting { color: var(--goed); }
+.bon-totaal { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin: 0; font-size: 1rem; }
+.bon-totaal strong { font-weight: 800; font-size: 1.1rem; white-space: nowrap; }
+.bon-uitleg { margin: .55rem 0 0; font-size: .8rem; line-height: 1.45; color: #8A867F; }
+.bon-voet { display: flex; justify-content: center; padding: 1.3rem 0 .5rem; }
+.bon-stempel { display: inline-block; max-width: 15rem; padding: .38rem .85rem .32rem; border: 2.5px solid currentColor; border-radius: 9px; outline: 1px solid currentColor; outline-offset: 2px;
+  font-family: var(--kop-letter); font-stretch: 85%; font-weight: 900; font-size: 1.2rem; line-height: 1.1; letter-spacing: .09em; text-transform: uppercase; text-align: center; color: var(--merk); transform: rotate(-6deg); }
+.bon-stempel.concept { color: #5F5C57; border-width: 1.5px; border-style: dashed; outline: 0; font-size: .92rem; }
+.bon-stempel.eind { color: var(--zacht); }
+@media (prefers-reduced-motion: no-preference) {
+  .bon-stempel.slaat { animation: bon-stempel .55s cubic-bezier(.2, 1.3, .4, 1) .35s both; }
+  .bon-rij.vers .bon-waarde { animation: bon-vers 1.1s ease-out; }
+}
+/* De stempel begint groot; het vak knipt hem af, anders rekt hij op een telefoon heel even de pagina op. */
+.aanv-bon-vak { overflow-x: clip; }
+@keyframes bon-stempel { from { transform: rotate(-16deg) scale(1.7); opacity: 0; } 55% { opacity: 1; } }
+@keyframes bon-vers { from { color: var(--merk); } }
 
 /* Postcode en huisnummer, of het adres van de werkplaats, met de uitkomst eronder */
 .aanv-adreskaart { padding: 1.1rem 1.1rem .5rem; }
 .aanv-adreskaart .v2-veld { margin-bottom: .8rem; }
 .aanv-werkplaats-uitleg { display: flex; gap: .8rem; align-items: flex-start; padding-bottom: 1.1rem; }
-.aanv-werkplaats-uitleg > .v2-icoon { width: 2.4rem; height: 2.4rem; padding: .5rem; border-radius: 50%; background: var(--merk-zacht); color: var(--merk); flex: none; }
+.aanv-werkplaats-uitleg > .v2-icoon { width: 2.6rem; height: 2.6rem; padding: .55rem; border-radius: 12px; border: 1px solid var(--lijn-sterk); background: var(--verdiept); color: var(--merk); flex: none; }
 .aanv-werkplaats-uitleg p { margin: 0 0 .35rem; }
 .aanv-werkplaats-uitleg p:last-child { margin-bottom: 0; }
 .aanv-werkplaats-adres { display: flex; flex-direction: column; }
@@ -2013,13 +2029,13 @@ body.aanv { background: var(--vlak); }
 .aanv-gebied p { margin: 0 0 .4rem; }
 .aanv-gebied.bezig { display: flex; align-items: center; gap: .6rem; color: var(--zacht); background: var(--verdiept); }
 .aanv-gebied.fout { display: flex; gap: .5rem; align-items: center; background: var(--fout-zacht); color: var(--fout); font-weight: 600; }
-.aanv-gebied.goed { background: var(--goed-zacht); }
-.aanv-gebied.buiten { background: var(--let-op-zacht); }
+.aanv-gebied.goed { background: var(--goed-zacht); border: 1px solid color-mix(in srgb, var(--goed) 32%, transparent); }
+.aanv-gebied.buiten { background: var(--let-op-zacht); border: 1px solid color-mix(in srgb, var(--let-op) 32%, transparent); }
 .aanv-gebied-kop { display: flex; align-items: center; gap: .5rem; font-weight: 800; }
 .aanv-gebied.goed .aanv-gebied-kop { color: var(--goed); }
 .aanv-gebied.buiten .aanv-gebied-kop { color: var(--let-op); }
 .aanv-gebied-kop .v2-icoon { width: 1.4rem; height: 1.4rem; }
-.aanv-gebied.goed .aanv-gebied-kop .v2-icoon { background: var(--goed); color: #fff; border-radius: 50%; padding: .2rem; }
+.aanv-gebied.goed .aanv-gebied-kop .v2-icoon { background: var(--goed); color: var(--vlak); border-radius: 50%; padding: .2rem; }
 .aanv-gebied-adres { font-weight: 600; }
 .aanv-gebied-adres.let-op { color: var(--let-op); font-weight: 400; font-size: .92rem; }
 .aanv-gebied.buiten button { margin-top: .3rem; min-height: 44px; }
@@ -2039,7 +2055,7 @@ body.aanv { background: var(--vlak); }
 .aanv-vink.met-fout input { outline: 2px solid var(--fout); outline-offset: 2px; }
 .aanv-fl-vak:empty { display: none; }
 .aanv-fl-vak { margin-top: .75rem; }
-.aanv-fastlane { margin: 0; background: var(--kaart); border-radius: var(--rond); padding: .35rem 1rem; border: 2px solid var(--lijn); }
+.aanv-fastlane { margin: 0; background: var(--kaart); border-radius: var(--rond); padding: .35rem 1rem; border: 1.5px solid var(--lijn); }
 .aanv-fastlane:has(input:checked) { border-color: var(--merk); }
 .aanv-fastlane .aanv-vink-tekst { flex-direction: column; }
 .aanv-fastlane strong { display: inline-flex; align-items: center; gap: .3rem; color: var(--inkt); }
@@ -2048,7 +2064,7 @@ body.aanv { background: var(--vlak); }
 .aanv-fastlane > label { align-items: center; }
 .aanv-fl-niet { margin: 0; }
 
-/* Stap 2: een kaart per fiets. Soort fiets als tegels met een getekend fietsje, merk en klacht als knopjes */
+/* Stap 2: een kaart per fiets. Soort fiets als tegels met een getekend fietsje (oranje lijnen), merk en klacht als knopjes */
 .aanv-fiets { position: relative; }
 .aanv-fiets-kop { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .8rem; }
 .aanv-fiets-kop:has(h2.alleen-lezer):not(:has(button)) { margin: 0; }
@@ -2061,29 +2077,28 @@ body.aanv { background: var(--vlak); }
 .aanv-tegels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
 .aanv-tegel, .aanv-knopje { position: relative; margin: 0; font-size: inherit; font-weight: inherit; color: var(--inkt); }
 .aanv-tegel input, .aanv-knopje input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.aanv-keuze-vlak { display: flex; align-items: center; cursor: pointer; background: var(--kaart); border: 1.5px solid color-mix(in srgb, var(--inkt) 16%, var(--kaart)); color: var(--inkt);
+.aanv-keuze-vlak { display: flex; align-items: center; cursor: pointer; background: var(--verdiept); border: 1.5px solid var(--lijn-sterk); color: var(--inkt);
   transition: border-color .15s, background-color .15s, transform .35s cubic-bezier(.3, 1.6, .5, 1); }
-.aanv-tegel .aanv-keuze-vlak { flex-direction: column; justify-content: center; gap: .15rem; min-height: 5.4rem; padding: .55rem .3rem .5rem; border-radius: 16px; text-align: center; }
-.aanv-tegel-beeld { display: block; width: 3.6rem; height: 2.3rem; color: var(--inkt); }
+.aanv-tegel .aanv-keuze-vlak { flex-direction: column; justify-content: center; gap: .2rem; min-height: 5.6rem; padding: .6rem .3rem .55rem; border-radius: 14px; text-align: center; }
+.aanv-tegel-beeld { display: block; width: 3.7rem; height: 2.35rem; color: var(--merk); }
 .aanv-tegel-beeld svg { width: 100%; height: 100%; display: block; }
-.aanv-tegel-beeld .acc { stroke: var(--merk); }
-.aanv-tegel-beeld .acc-vlak { fill: var(--merk); stroke: none; }
+.aanv-tegel-beeld .acc { stroke: #E9E6E1; }
+.aanv-tegel-beeld .acc-vlak { fill: #E9E6E1; stroke: none; }
 .aanv-tegel-naam { font-size: .8rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
-/* Vijf naast elkaar pas als "Mountainbike" op één regel in een tegel past. */
-@media (min-width: 640px) { .aanv-tegels { grid-template-columns: repeat(5, minmax(0, 1fr)); } .aanv-tegel-naam { font-size: .74rem; } }
+@media (min-width: 480px) { .aanv-tegel-naam { font-size: .86rem; } .aanv-tegel-beeld { width: 4.4rem; height: 2.75rem; } .aanv-tegel .aanv-keuze-vlak { min-height: 6.2rem; } }
 .aanv-knopjes { display: flex; flex-wrap: wrap; gap: .45rem; }
 .aanv-knopje .aanv-keuze-vlak { gap: .4rem; min-height: 44px; padding: .5rem 1rem; border-radius: var(--pil); font-size: .95rem; font-weight: 600; }
 .aanv-knopje .aanv-keuze-vlak > .v2-icoon { color: var(--merk); }
 .aanv-knopje.zacht-knopje .aanv-keuze-vlak { border-style: dashed; color: var(--zacht); }
-.aanv-keuze-vlak:hover { border-color: var(--inkt); }
+.aanv-keuze-vlak:hover { border-color: #6B6862; }
 .aanv-tegel:active .aanv-keuze-vlak, .aanv-knopje:active .aanv-keuze-vlak { transform: scale(.94); }
-.aanv-tegel input:checked + .aanv-keuze-vlak { border-color: var(--merk); background: color-mix(in srgb, var(--merk) 10%, var(--kaart)); box-shadow: inset 0 0 0 1px var(--merk); }
-.aanv-knopje input:checked + .aanv-keuze-vlak { background: var(--inkt); border-color: var(--inkt); color: var(--kaart); border-style: solid; }
-.aanv-knopje input:checked + .aanv-keuze-vlak > .v2-icoon { color: var(--merk); }
+.aanv-tegel input:checked + .aanv-keuze-vlak { border-color: var(--merk); background: color-mix(in srgb, var(--merk) 9%, var(--kaart)); }
+.aanv-knopje input:checked + .aanv-keuze-vlak { background: var(--merk); border-color: var(--merk); color: var(--op-merk); border-style: solid; font-weight: 700; }
+.aanv-knopje input:checked + .aanv-keuze-vlak > .v2-icoon { color: var(--op-merk); }
 .aanv-tegel input:focus-visible + .aanv-keuze-vlak, .aanv-knopje input:focus-visible + .aanv-keuze-vlak { outline: 3px solid color-mix(in srgb, var(--merk) 65%, transparent); outline-offset: 2px; }
 .aanv-tegel .aanv-keuze-vink { top: -.4rem; right: -.4rem; width: 1.35rem; height: 1.35rem; }
 .aanv-tegel input:checked + .aanv-keuze-vlak .aanv-keuze-vink { transform: scale(1); }
-.aanv-knopje .aanv-keuze-vink { position: static; width: 1.1rem; height: 1.1rem; margin-right: -.3rem; display: none; }
+.aanv-knopje .aanv-keuze-vink { position: static; width: 1.1rem; height: 1.1rem; margin-right: -.3rem; display: none; background: var(--op-merk); color: var(--merk); }
 .aanv-knopje input:checked + .aanv-keuze-vlak .aanv-keuze-vink { display: flex; transform: scale(1); animation: aanv-plop .35s cubic-bezier(.3, 1.8, .5, 1); }
 @keyframes aanv-plop { from { transform: scale(0); } }
 .aanv-vraag.met-fout .aanv-keuze-vlak { border-color: color-mix(in srgb, var(--fout) 55%, var(--kaart)); }
@@ -2096,7 +2111,7 @@ body.aanv { background: var(--vlak); }
 .aanv-upload-lijst:empty { display: none; }
 .aanv-bijlagen { margin: 0 0 .6rem; }
 .aanv-bijlagen:empty { display: none; }
-.aanv-fiets-erbij { width: 100%; min-height: 3.4rem; border: 2px dashed color-mix(in srgb, var(--inkt) 28%, var(--kaart)); border-radius: var(--rond); background: transparent; font-size: 1rem; font-weight: 700; margin-bottom: .6rem; }
+.aanv-fiets-erbij { width: 100%; min-height: 3.4rem; border: 1.5px dashed #5A5751; border-radius: var(--rond); background: transparent; font-size: 1rem; font-weight: 700; margin-bottom: .6rem; }
 .aanv-fiets-erbij:hover:not(:disabled) { border-color: var(--merk); background: var(--merk-zacht); }
 .aanv-plus { display: inline-flex; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--merk); color: var(--op-merk); align-items: center; justify-content: center; font-size: 1.2rem; line-height: 1; }
 
@@ -2105,13 +2120,12 @@ body.aanv { background: var(--vlak); }
 .aanv-ingelogd .v2-icoon { color: var(--merk); }
 .aanv-gegevens input[readonly] { background: var(--verdiept); color: var(--zacht); }
 .aanv-bedrijf[hidden] { display: none; }
-.aanv-adres h2, .aanv-prijskaart h2 { font-size: 1.15rem; }
 .aanv-adresregel { display: flex; align-items: center; gap: .7rem; padding: .2rem 0 .8rem; }
 .aanv-adresregel > span:not(.v2-icoon) { flex: 1; font-weight: 600; }
 .aanv-adresregel .v2-icoon { width: 1.4rem; height: 1.4rem; color: var(--merk); }
 .aanv-adresregel button { min-height: 44px; }
 .aanv-link-knop { background: none; border: 0; padding: .5rem 0; min-height: 44px; color: var(--inkt); font-weight: 700; text-decoration: underline; text-decoration-color: var(--merk); text-decoration-thickness: 2px; text-underline-offset: 4px; border-radius: 6px; }
-.aanv-link-knop:hover:not(:disabled) { border: 0; color: var(--merk-donker); }
+.aanv-link-knop:hover:not(:disabled) { border: 0; color: var(--merk); }
 .aanv-code-deel { margin-top: .2rem; }
 .aanv-code { display: grid; grid-template-columns: 1fr auto; gap: .6rem; align-items: end; }
 .aanv-code .v2-veld { margin-bottom: .5rem; }
@@ -2124,57 +2138,36 @@ body.aanv { background: var(--vlak); }
 .aanv-toestemming .aanv-vink:last-child { margin-bottom: 0; }
 .aanv-lok { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
 
-/* Stap 4: overzicht en prijs */
-.aanv-overzicht { padding-top: .6rem; padding-bottom: .6rem; }
-.aanv-overzicht-blok { padding: .7rem 0; border-bottom: 1px solid var(--lijn); }
-.aanv-overzicht-blok:last-child { border-bottom: 0; }
-.aanv-overzicht-kop { display: flex; justify-content: space-between; align-items: center; margin-bottom: .4rem; }
-.aanv-overzicht-kop h2 { margin: 0; font-size: 1.1rem; }
-.aanv-overzicht-kop button { min-height: 40px; }
-.aanv-regel { display: flex; gap: .65rem; align-items: flex-start; margin: 0 0 .35rem; overflow-wrap: anywhere; }
-.aanv-regel .v2-icoon { color: var(--zacht); margin-top: .15rem; }
-.aanv-overzicht-fiets + .aanv-overzicht-fiets { margin-top: .6rem; padding-top: .6rem; border-top: 1px dashed var(--lijn); }
-.aanv-klacht-kort { margin: 0 0 .2rem 1.9rem; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.aanv-overzicht-fiets .zacht.klein { margin: 0 0 0 1.9rem; }
-.aanv-prijsregels { display: grid; grid-template-columns: 1fr auto; gap: .35rem 0; margin: 0 0 .6rem; }
-.aanv-prijsregels dd { margin: 0; padding-left: 1rem; text-align: right; font-weight: 600; }
-.aanv-prijsregels dd.korting { color: var(--goed); }
-.aanv-prijsregels .totaal { border-top: 1px solid var(--lijn); padding-top: .5rem; font-weight: 800; font-size: 1.1rem; }
-.aanv-prijs-uitleg { margin: 0; }
-.aanv-prijs-geen { display: flex; align-items: center; gap: .5rem; font-weight: 700; color: var(--goed); margin: 0 0 .6rem; }
-
 /* Onderaan: Terug en Volgende */
 .aanv-voet { display: flex; gap: .6rem; margin-top: 1.2rem; }
 .aanv-voet button { min-height: 3.5rem; font-size: 1.08rem; padding: .9rem 1.2rem; }
-.aanv-verder { flex: 1; justify-content: space-between; padding-left: 1.6rem; padding-right: .5rem; }
+.aanv-verder { flex: 1; min-width: 0; justify-content: space-between; padding-left: 1.4rem; padding-right: .5rem; white-space: nowrap; }
 .aanv-verder[aria-busy] { justify-content: center; }
-.aanv-pijl { display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: rgba(0, 0, 0, .16); transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+.aanv-pijl { display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: rgba(0, 0, 0, .18); transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
 .aanv-verder:hover:not(:disabled) .aanv-pijl { transform: translateX(3px); }
-.aanv-terug { flex: 0 0 auto; min-width: 7rem; }
+.aanv-terug { flex: 0 0 auto; min-width: 5.8rem; padding-left: 1rem; padding-right: 1.1rem; background: transparent; border-color: var(--lijn-sterk); }
+/* Smal scherm: Terug wordt een ronde knop met alleen de pijl, zodat "Aanvraag versturen" op één regel past. */
+@media (max-width: 439px) {
+  .aanv-terug { min-width: 0; width: 3.5rem; padding: 0; justify-content: center; }
+  .aanv-terug-tekst { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (max-width: 359px) { .aanv-verder { justify-content: center; padding-left: 1rem; padding-right: 1rem; } .aanv-terug + .aanv-verder .aanv-pijl { display: none; } }
 @media (min-width: 560px) { .aanv-terug { flex: 0 0 32%; } }
 
-/* De bevestiging */
-.aanv-nummerkaart { text-align: center; padding-top: 1.4rem; }
-.aanv-nummerkaart > .zacht { margin: 0; font-weight: 700; font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; }
-.aanv-nummer { font-family: var(--kop-letter); font-stretch: 78%; font-weight: 900; font-size: 3rem; line-height: 1; letter-spacing: .02em; margin: .3rem 0 .8rem; color: var(--merk); }
-.aanv-klaar-mail { display: flex; align-items: flex-start; justify-content: center; gap: .45rem; text-align: left; font-weight: 600; font-size: .92rem; overflow-wrap: anywhere; margin: 0 0 .4rem; }
+/* De bevestiging: het nummer en de stempel staan op de werkbon */
+.aanv-klaar-kaart p:last-child { margin-bottom: 0; }
+.aanv-klaar-mail { display: flex; align-items: flex-start; gap: .5rem; font-weight: 600; font-size: .92rem; overflow-wrap: anywhere; margin: 0 0 .4rem; }
 .aanv-klaar-mail .v2-icoon { color: var(--merk); margin-top: .1rem; }
-.aanv-klaar-foto { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--rond); margin-bottom: 1rem; }
-.aanv-nu h2 { font-size: 1.3rem; }
 .aanv-nu-lijst { list-style: none; margin: 0; padding: 0; display: grid; gap: .9rem; }
-.aanv-nu-lijst li { display: grid; grid-template-columns: 2.1rem 1fr; gap: .75rem; align-items: start; }
+.aanv-nu-lijst li { display: grid; grid-template-columns: 2rem 1fr; gap: .75rem; align-items: start; }
 .aanv-nu-lijst p { margin: .1rem 0 0; }
-.aanv-nu-nr { width: 2.1rem; height: 2.1rem; border-radius: 50%; background: var(--merk); color: var(--op-merk); display: inline-flex; align-items: center; justify-content: center; font-weight: 800; }
+.aanv-nu-nr { width: 2rem; height: 2rem; border-radius: 50%; border: 1.5px solid var(--merk); color: var(--merk); display: inline-flex; align-items: center; justify-content: center; font: 700 .9rem/1 var(--mono); }
 .aanv-klaar-knoppen { display: grid; gap: .6rem; }
 .aanv-klaar-knoppen .knop, .aanv-klaar-knoppen button { min-height: 3.2rem; }
 
-/* De statuspagina: hetzelfde podium (stilstaand beeld, geen 3D), de status in het blad */
-.aanv-podium[data-stap="status"] { min-height: 19rem; }
-.aanv-podium[data-stap="status"] .aanv-beeld { right: -10%; width: 66%; height: 58%; bottom: .6rem; opacity: .8; }
-.aanv-podium[data-stap="status"] { padding-bottom: 2.6rem; }
-.aanv-st-soort { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; font-weight: 600; color: #fff; margin: .7rem 0 0; position: relative; z-index: 2; text-shadow: 0 1px 10px rgba(0, 0, 0, .7); }
-.aanv-st-soort .v2-icoon { color: var(--merk); }
-.aanv-st-fl { display: inline-flex; align-items: center; gap: .25rem; background: var(--merk); color: var(--op-merk); border-radius: var(--pil); padding: .1rem .6rem; font-size: .8rem; font-weight: 800; }
+/* De statuspagina: dezelfde kop en werkbon, de status in het blad */
+/* De stand staat al als stempel op de werkbon; in het blad is hij daarom een gewone kaartkop. */
+body.aanv .v2-status-nu { font-size: 1.08rem; font-stretch: 100%; font-weight: 800; letter-spacing: .02em; margin-bottom: .9rem; }
 .aanv-st-datum { display: flex; align-items: center; gap: .5rem; font-size: 1.05rem; }
 .aanv-st-datum .v2-icoon { color: var(--merk); }
 .aanv-st-knoppen { display: grid; gap: .5rem; }
@@ -2200,26 +2193,21 @@ body.aanv { background: var(--vlak); }
 .aanv-st-contact .knop { min-height: 44px; }
 .aanv-blad > .v2-status { margin-top: .2rem; }
 
-/* Breed (vanaf 960px): het podium staat links stil over de hele hoogte, het blad scrolt rechts */
-@media (min-width: 960px) {
-  .aanv-pagina { display: grid; grid-template-columns: minmax(0, 1fr) minmax(30rem, 40rem); align-items: start; }
-  .aanv-podium, .aanv-podium[data-stap] { position: sticky; top: 0; height: 100vh; height: 100dvh; min-height: 36rem; padding: 1.6rem 2.4rem 3.4rem; }
-  .aanv-podium-leeg { height: 100vh; }
-  .aanv-podium-tekst { max-width: 30rem; }
-  .aanv-podium h1 { font-size: clamp(3.4rem, 5.4vw, 5.2rem); }
-  .aanv-intro { max-width: 24rem; font-size: 1.05rem; }
-  .aanv-beeld, .aanv-podium[data-stap] .aanv-beeld { left: 4%; right: 4%; width: auto; bottom: 4.2rem; height: 58%; opacity: 1; }
-  .aanv-podium[data-stap="2"] .aanv-beeld { opacity: .7; }
-  .aanv-reis { left: 2.4rem; right: 2.4rem; bottom: 1.6rem; }
-  .aanv-halte-naam { position: absolute; width: auto; height: auto; overflow: visible; clip-path: none; top: .75rem; left: 50%; transform: translateX(-50%); font-size: .78rem; font-weight: 700; color: var(--held-zacht); }
-  .aanv-reis-lijn li:first-child .aanv-halte-naam { transform: none; left: -.5rem; }
-  .aanv-reis-lijn li:last-child .aanv-halte-naam { transform: none; left: auto; right: -.5rem; }
-  .aanv-reis-lijn li.nu .aanv-halte-naam { color: #fff; }
-  .aanv-reis { bottom: 2.4rem; }
-  .aanv-blad { margin-top: 0; border-radius: 0; padding: 2.4rem 2.2rem 4rem; min-height: 100vh; }
-  .aanv-podium[data-stap="status"] .aanv-beeld { left: 4%; right: 4%; width: auto; height: 58%; bottom: 2rem; }
+/* Breed (vanaf 1000px): links de vragen, rechts loopt de werkbon mee */
+@media (min-width: 1000px) {
+  .aanv-pagina { max-width: none; display: grid; grid-template-columns: minmax(0, 40rem) 23.5rem; column-gap: clamp(2.5rem, 5vw, 4.5rem); justify-content: center; align-content: start;
+    grid-template-rows: auto auto 1fr; grid-template-areas: "top top" "kop bon" "blad bon"; padding: 1rem 2rem 4rem; }
+  .aanv-pagina > .aanv-top, .aanv-top-vak { grid-area: top; margin-bottom: 1.2rem; }
+  .aanv-kop { grid-area: kop; padding-top: .4rem; }
+  .aanv-blad { grid-area: blad; }
+  .aanv-bon-vak, .aanv-pagina[data-stap] .aanv-bon-vak { grid-area: bon; display: block; margin: 0; padding-top: .4rem; }
+  .aanv-pagina[data-stap="melding"] .aanv-bon-vak { display: none; }
+  .aanv-bon-vak .bon { position: sticky; top: 1.5rem; max-height: calc(100vh - 3rem); max-height: calc(100dvh - 3rem); overflow-y: auto; scrollbar-width: thin; }
+  .aanv-h1 { font-size: clamp(3rem, 4.6vw, 3.9rem); }
+  .aanv-intro { font-size: 1.05rem; }
+  .aanv-reis { margin-bottom: 1.8rem; }
+  .aanv-halte-naam { font-size: .8rem; }
 }
-@media (min-width: 1400px) { .aanv-pagina { grid-template-columns: minmax(0, 1fr) 44rem; } }
 
 /* == v2 account == */
 /* Klantaccount (/account, public/account/): telefoon eerst, naar docs/ontwerp-v2/klantaccount.png. Grote koppen in

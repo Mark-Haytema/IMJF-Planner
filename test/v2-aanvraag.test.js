@@ -192,6 +192,8 @@ test('formulier: aanbod komt uit de instelling aanvraag_soorten en wordt bij ind
   assert.equal(r.status, 200);
   assert.deepEqual(r.data.soorten, ['op_locatie', 'werkplaats'], 'standaard alleen op locatie en werkplaats');
   assert.ok('werkplaats' in r.data && 'adres' in r.data.werkplaats);
+  // Het prijskaartje op de keuzekaarten: de laagste voorrijkosten (regio Oost: 24,95), ophalen daarbovenop, werkplaats niets.
+  assert.deepEqual(r.data.vanaf, { op_locatie: 2495, ophalen_brengen: 2495 + 1500, werkplaats: 0 });
 
   r = await indien(formulier({ soort: 'ophalen_brengen' }));
   assert.equal(r.status, 400);

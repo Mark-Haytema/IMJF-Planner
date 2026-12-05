@@ -1,15 +1,15 @@
 // Kleine bouwstenen die het aanvraagformulier (/aanvraag/app.js) en de statuspagina (/aanvraag/status.js) delen:
-// de kop op het zwarte podium, een veld met vertaalde "(niet verplicht)", een vinkvak en het uploaden van bestanden
-// met teksten in de taal van de bezoeker. (De versies in /gedeeld.js hebben alleen Nederlandse teksten; zie het verslag.)
+// de bovenbalk, een veld met vertaalde "(niet verplicht)", een vinkvak en het uploaden van bestanden met teksten in de
+// taal van de bezoeker. (De versies in /gedeeld.js hebben alleen Nederlandse teksten.)
 import { h, icoon, veld, logoVan } from '/gedeeld.js';
 
-/** De kop op het zwarte podium: het lichte logo links, rechts de taalknop en wie er is ingelogd. */
-export function podiumKop({ huisstijl, rechts = [] }) {
-  // Op zwart altijd het lichte logo; een eigen logo uit Instellingen staat op een wit plaatje (kan donker zijn).
+/** De bovenbalk: het logo links, rechts de taalknop en wie er is ingelogd. Deze pagina's zijn altijd donker. */
+export function bovenbalk({ huisstijl, rechts = [] }) {
+  // Op donker altijd het lichte logo; een eigen logo uit Instellingen staat op een wit plaatje (kan donker zijn).
   const logo = huisstijl?.logo
     ? h('span', { class: 'aanv-logo-plaat' }, h('img', { src: logoVan(huisstijl), alt: huisstijl?.naam || 'IkMaakJeFiets' }))
     : h('img', { src: logoVan(huisstijl, true), alt: huisstijl?.naam || 'IkMaakJeFiets' });
-  return h('div', { class: 'aanv-podium-kop' }, h('a', { class: 'aanv-logo', href: '/' }, logo), h('div', { class: 'aanv-podium-rechts' }, rechts));
+  return h('header', { class: 'aanv-top' }, h('a', { class: 'aanv-logo', href: '/' }, logo), h('div', { class: 'aanv-top-rechts' }, rechts));
 }
 
 /** veld() uit /gedeeld.js, met "(niet verplicht)" in de taal van de bezoeker. */

@@ -10,17 +10,16 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,800..900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="/stijl.css">
-<meta name="theme-color" content="#141414">
+<meta name="theme-color" content="#0B0B0B">
+<meta name="color-scheme" content="dark">
 <link rel="modulepreload" href="/gedeeld.js">
 <link rel="modulepreload" href="/aanvraag/teksten.js">
-<link rel="modulepreload" href="/aanvraag/podium.js">
-<link rel="modulepreload" href="/aanvraag/fiets-vorm.js">
 <link rel="modulepreload" href="/aanvraag/delen.js">
+<link rel="modulepreload" href="/aanvraag/werkbon.js">
 </head>
 <body class="v2 klant aanv">
-<!-- v2: het podium (zwart, met de fiets) en het blad eronder bouwt /aanvraag/status.js in <main>. Het lege podium hieronder
-     staat er al voordat het script er is, zodat er niets verspringt (opmaak: "== v2 aanvraag ==" in stijl.css). -->
-<main id="app" class="aanv-pagina"><div class="aanv-podium aanv-podium-leeg" aria-hidden="true"></div></main>
+<!-- v2: de statuspagina bouwt /aanvraag/status.js in <main>. Altijd donker (opmaak: "== v2 aanvraag ==" in stijl.css). -->
+<main id="app" class="aanv-pagina"></main>
 <script type="module" src="/aanvraag/status.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 {
   "name": "imjf-planner",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "description": "Eigen routeplanner voor IkMaakJeFiets: planportaal, planbord, monteur-app en track & trace",
   "type": "module",
   "private": true,

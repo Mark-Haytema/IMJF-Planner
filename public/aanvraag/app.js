@@ -1,6 +1,7 @@
-// v2: het aanvraagformulier (/), de voordeur van IkMaakJeFiets. Bovenaan een zwart podium met de fiets (eerst een
-// stilstaand beeld, daarna als het kan een 3D-scène: /aanvraag/podium.js) en een fietsje dat over de vier haltes rijdt;
-// daaronder het blad met de vragen: service, fiets, gegevens, controleren. Daarna de bevestiging.
+// v2: het aanvraagformulier (/), de voordeur van IkMaakJeFiets. Altijd donker, zonder foto's. Bovenaan de bovenbalk,
+// de voortgang (een fietsje over vier haltes) en de titel van de stap; daaronder de vragen: service, fiets, gegevens,
+// controleren. Op een breed scherm loopt rechts de werkbon mee (/aanvraag/werkbon.js) die zich vult met wat je kiest;
+// in stap 4 ís de werkbon het overzicht, na het versturen krijgt hij het aanvraagnummer en de stempel "Ontvangen".
 // - Het openbare formulier biedt alleen de soorten uit de instelling `aanvraag_soorten` (standaard: op locatie en
 //   werkplaats; de server geeft ze in /api/aanvraag/formulier en dwingt ze af bij indienen).
 // - Het merk is verplicht, met "Ander merk" (vrij veld) en "Weet ik niet" als uitweg; bij een eigen fiets uit het
@@ -9,15 +10,12 @@
 //   staan), zodat verversen niets kost. Na het indienen blijft alleen de bevestiging staan.
 // - Een ingelogde klant (cookie `klant`) krijgt zijn gegevens en fietsen voorgesteld; /?fiets=<id> kiest die fiets vooraf.
 //   Wie de klant is bepaalt de server uit de sessie, nooit uit dit formulier.
-// - Waar het formulier gegevens vraagt (stap 3) staat het podium stil: geen beweging waar je typt.
-// - Server: src/routes/aanvraag.js. Teksten: /aanvraag/teksten.js. Eigen foto's: /aanvraag/beelden.js.
-//   Opmaak: "== v2 aanvraag ==" in stijl.css.
+// - Server: src/routes/aanvraag.js. Teksten: /aanvraag/teksten.js. Opmaak: "== v2 aanvraag ==" in stijl.css.
 import { api, h, merk, toast, bevestig, icoon, euro } from '/gedeeld.js';
 import { teksten, beginTaal, bewaarTaal, regelTekst } from '/aanvraag/teksten.js';
-import { maakBeeld } from '/aanvraag/podium.js';
-import { podiumKop, taalVeld, vinkvak, uploadKnop } from '/aanvraag/delen.js';
-import { fietsTekening, rijdendFietsje, KAART_TEKENING } from '/aanvraag/fiets-vorm.js';
-import { BEELDEN } from '/aanvraag/beelden.js';
+import { bovenbalk, taalVeld, vinkvak, uploadKnop } from '/aanvraag/delen.js';
+import { fietsTekening, rijdendFietsje } from '/aanvraag/tekeningen.js';
+import { maakWerkbon } from '/aanvraag/werkbon.js';
 
 const OPSLAG = 'imjf-aanvraag-v1';
 const MAX_FIETSEN = 10, MAX_BESTANDEN = 12;
@@ -36,7 +34,6 @@ const MERK_KNOPPEN = {
 const MERKEN = [...new Set([...Object.values(MERK_KNOPPEN).flat(), 'Union', 'Pointer', 'Cowboy', 'Amslod', 'Ampler', 'Koga', 'Cube', 'Cannondale', 'Raleigh', 'Puch', 'Fietsfabriek'])].sort((a, b) => a.localeCompare(b));
 const KLACHTEN = ['band', 'remmen', 'versnelling', 'ketting', 'licht', 'geluid', 'accu', 'beurt'];
 const MET_ACCU = ['e-bike', 'speed pedelec', 'bakfiets', ''];
-const STAND = ['geheel', 'frame', 'rust', 'achter'];
 const app = document.getElementById('app');
 
 const willekeurig = () => (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '') : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''));
@@ -61,19 +58,22 @@ function laadStand() {
     return x;
   } catch { return null; }
 }
-const bewaar = () => { try { sessionStorage.setItem(OPSLAG, JSON.stringify(s)); } catch { /* privémodus: dan maar zonder */ } };
+/** Bewaart de tussenstand; de werkbon loopt meteen mee. */
+const bewaar = () => { try { sessionStorage.setItem(OPSLAG, JSON.stringify(s)); } catch { /* privémodus: dan maar zonder */ } werkBonBij(); };
 
 let s = laadStand() || nieuweStand();
 const vraagTaal = new URLSearchParams(location.search).get('taal');
 if (vraagTaal === 'en' || vraagTaal === 'nl') s.taal = vraagTaal;
 let T = teksten(s.taal);
-let huisstijl = null, ik = null, instelling = { soorten: ['op_locatie', 'werkplaats'], werkplaats: { adres: null, open: null } };
+let huisstijl = null, ik = null, instelling = { soorten: ['op_locatie', 'werkplaats'], vanaf: null, werkplaats: { adres: null, open: null } };
 let gebied = null;          // laatste uitkomst van /adres of /prijs voor de keuze in stap 1: { sleutel, gevonden, straat, plaats, indicatie }
 let gebiedBezig = null;     // de lopende controle (Promise)
 let gebiedFout = null;
 let bezig = false;          // indienen loopt
 let indienFout = null;
-let podium = null, beeld = null, blad = null;
+let kopVak = null, bon = null, bonVak = null, blad = null;
+let prijsUit = null;         // laatste antwoord van /prijs: { sleutel, p } (voor de werkbon in stap 3 en 4)
+let prijsFout = null;
 
 // ---- Hulpjes -----------------------------------------------------------------------------------------------------
 const schoonPc = pc => String(pc || '').replace(/\s/g, '').toUpperCase();
@@ -92,6 +92,11 @@ const fietsNaam = f => [merkVan(f), f.model].filter(Boolean).join(' ') || (f.typ
 const gebiedSleutel = () => `${s.soort}|${schoonPc(s.postcode)}|${String(s.huisnummer).trim().toUpperCase()}`;
 const stil = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const merkKnoppen = f => MERK_KNOPPEN[f.type] || MERK_KNOPPEN.standaard;
+const soortIcoon = soort => (soort === 'werkplaats' ? 'werkplaats' : soort === 'ophalen_brengen' ? 'bus' : 'locatie');
+const kort = (t, n = 110) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
+/** De fiets zoals hij op de werkbon staat: "E-bike · Gazelle Orange C7". */
+const bonFietsNaam = f => [f.type ? T('types')[f.type] || f.type : '', [merkVan(f), String(f.model || '').trim()].filter(Boolean).join(' ')].filter(Boolean).join(' · ')
+  || (f.merk_keuze === 'onbekend' ? T('geen_merk') : '');
 /** De klacht zoals kantoor hem leest: de aangetikte onderwerpen, en daarachter de eigen woorden. */
 const klachtTekst = f => {
   const keuzes = f.klachten.map(k => T('klachten')[k]).filter(Boolean).join(', ');
@@ -117,8 +122,6 @@ async function start() {
   teken();
   performance.mark?.('aanv-bruikbaar');
   if (!s.klaar && s.soort) controleerGebied();
-  // Pas nu het formulier bruikbaar is: de 3D-scène (alleen als het kan en mag; zie /aanvraag/podium.js).
-  beeld.laad3D();
 }
 
 /** Een ingelogde klant: lege velden aanvullen uit het account; ?fiets=<id> kiest die fiets vooraf (alleen een eigen fiets). */
@@ -186,6 +189,7 @@ let gebiedVak = null, fastLaneVak = null;
 function toonGebied() {
   if (gebiedVak) gebiedVak.replaceChildren(...gebiedInhoud());
   if (fastLaneVak) fastLaneVak.replaceChildren(...fastLaneInhoud());
+  werkBonBij();
 }
 function gebiedInhoud() {
   if (!metAdres()) return [];
@@ -225,43 +229,104 @@ function kiesSoort(soort, opnieuw = false) {
   controleerGebied();
 }
 
-// ---- Het podium (blijft staan; alleen tekst, voortgang en camerastandpunt wisselen) ----------------------------------
+// ---- De kop (bovenbalk, voortgang, titel) en de werkbon: die blijven staan, alleen het blad eronder wisselt -----------
 function taalKnop() {
   return h('button', { type: 'button', class: 'mini aanv-taal', lang: T('taal_wissel_lang'), onclick: () => {
-    s.taal = s.taal === 'en' ? 'nl' : 'en'; T = teksten(s.taal); bewaarTaal(s.taal); bewaar(); werkPodiumBij(); teken();
+    s.taal = s.taal === 'en' ? 'nl' : 'en'; T = teksten(s.taal); bewaarTaal(s.taal); bewaar(); teken();
   } }, T('taal_wissel'));
 }
-let reisFiets = null, reisLijst = null, podiumTekst = null, podiumKopVak = null;
-function maakPodium() {
-  beeld = maakBeeld({ stand: s.klaar ? 'klaar' : STAND[s.stap] });
-  podiumKopVak = h('div', { class: 'aanv-podium-kopvak' });
-  podiumTekst = h('div', { class: 'aanv-podium-tekst' });
+let balkVak = null, reis = null, reisFiets = null, reisLijst = null, kopTekst = null;
+function maakKop() {
+  balkVak = h('div', { class: 'aanv-top-vak' });
+  kopTekst = h('div', { class: 'aanv-kop-tekst' });
   reisLijst = h('ol', { class: 'aanv-reis-lijn' });
   reisFiets = h('span', { class: 'aanv-reis-fiets', 'aria-hidden': 'true' });
-  reisFiets.innerHTML = rijdendFietsje;              // vaste tekening uit fiets-vorm.js
+  reisFiets.innerHTML = rijdendFietsje;              // vaste tekening uit tekeningen.js
   reisFiets.addEventListener('transitionend', () => reisFiets.classList.remove('rijdt'));
-  podium = h('section', { class: 'aanv-podium', 'aria-labelledby': 'aanv-titel' }, podiumKopVak, podiumTekst, beeld,
-    h('nav', { class: 'aanv-reis', 'aria-label': T('stappen').join(', ') }, reisLijst, reisFiets));
+  reis = h('nav', { class: 'aanv-reis' }, reisLijst, reisFiets);
+  kopVak = h('section', { class: 'aanv-kop', 'aria-labelledby': 'aanv-titel' }, reis, kopTekst);
+  bon = maakWerkbon();
+  bonVak = h('aside', { class: 'aanv-bon-vak' }, bon.el);
 }
-function werkPodiumBij() {
+function werkKopBij() {
   const klaar = !!s.klaar;
   const [oogje, kop, nadruk, intro] = klaar
     ? [T('klaar_oog', s.klaar.nummer), T('klaar_kop'), T('klaar_nadruk'), T('klaar_knipoog')]
     : [[T('stap_van', 1, 4), T('s1_kop'), T('s1_nadruk'), T('s1_intro')], [T('stap_van', 2, 4), T('s2_kop'), T('s2_nadruk'), T('s2_intro')],
       [T('stap_van', 3, 4), T('s3_kop'), T('s3_nadruk'), T('s3_intro')], [T('stap_van', 4, 4), T('s4_kop'), T('s4_nadruk'), T('s4_intro')]][s.stap];
-  podium.dataset.stap = klaar ? 'klaar' : String(s.stap);
-  podiumKopVak.replaceChildren(podiumKop({ huisstijl, rechts: [taalKnop(), ik?.klant ? h('span', { class: 'aanv-wie' }, icoon('persoon'), h('span', {}, ik.klant.naam)) : null] }));
-  podiumTekst.replaceChildren(h('p', { class: 'oogje' }, oogje), h('h1', { id: 'aanv-titel', class: 'aanv-h1', tabindex: '-1' }, kop, ' ', h('em', {}, nadruk)),
+  app.dataset.stap = klaar ? 'klaar' : String(s.stap);
+  balkVak.replaceChildren(bovenbalk({ huisstijl, rechts: [ik?.klant ? h('span', { class: 'aanv-wie' }, icoon('persoon'), h('span', {}, ik.klant.naam)) : null, taalKnop()] }));
+  kopTekst.replaceChildren(h('p', { class: 'aanv-stap' }, oogje), h('h1', { id: 'aanv-titel', class: 'aanv-h1', tabindex: '-1' }, kop, ' ', h('em', {}, nadruk)),
     h('p', { class: 'aanv-intro' }, intro));
-  podium.querySelector('.aanv-reis').setAttribute('aria-label', klaar ? T('stappen').join(', ') : T('stap_van', s.stap + 1, 4));
+  reis.setAttribute('aria-label', klaar ? T('stappen').join(', ') : T('stap_van', s.stap + 1, 4));
   reisLijst.replaceChildren(...T('stappen').map((naam, i) => h('li', { class: klaar || i < s.stap ? 'gedaan' : i === s.stap ? 'nu' : '', 'aria-current': !klaar && i === s.stap ? 'step' : null },
     h('span', { class: 'aanv-halte', 'aria-hidden': 'true' }, klaar || i < s.stap ? icoon('vink') : null), h('span', { class: 'aanv-halte-naam' }, naam))));
   const plek = klaar ? 100 : (s.stap / 3) * 100;
-  if (reisFiets.style.getPropertyValue('--plek') !== `${plek}%`) {
-    if (reisFiets.style.getPropertyValue('--plek') && !stil()) reisFiets.classList.add('rijdt');
-    reisFiets.style.setProperty('--plek', `${plek}%`);
+  if (reis.style.getPropertyValue('--plek') !== `${plek}%`) {
+    if (reis.style.getPropertyValue('--plek') && !stil()) reisFiets.classList.add('rijdt');
+    reis.style.setProperty('--plek', `${plek}%`);
   }
-  beeld.zetStand(klaar ? 'klaar' : STAND[s.stap]);
+}
+
+// ---- De werkbon ---------------------------------------------------------------------------------------------------
+/** Het adres zoals het op de werkbon staat (zolang het nog niet is gevonden: postcode en huisnummer). */
+function bonAdres(volledig) {
+  const nr = String(s.huisnummer || '').trim();
+  if (!pcGeldig(s.postcode) || !nr) return '';
+  const gevonden = gebied?.sleutel === gebiedSleutel() && gebied.gevonden;
+  if ((gevonden || s.stap >= 2) && s.straat.trim() && s.plaats.trim()) return volledig ? `${s.straat.trim()} ${nr}, ${pcNetjes(s.postcode)} ${s.plaats.trim()}` : `${s.straat.trim()} ${nr}, ${s.plaats.trim()}`;
+  return `${pcNetjes(s.postcode)}, ${nr}`;
+}
+const prijsSleutel = () => JSON.stringify(prijsVraag());
+/** De vaste kosten op de werkbon: het antwoord van /prijs als dat bij de stand van nu hoort, anders de indicatie van het adres. */
+function bonPrijs() {
+  if (!s.soort) return null;
+  const controle = s.stap === 3;
+  const uitleg = controle ? T('prijs_uitleg') : T('bon_prijs_kort');
+  const maak = (regels, totaal) => {
+    if (!regels.length) return { regels: [], totaal: { tekst: T('prijs_geen'), bedrag: euro(0) }, uitleg };
+    const lijst = regels.map(r => ({ tekst: regelTekst(r, s.taal), bedrag: r.bedrag_cent < 0 ? `− ${euro(-r.bedrag_cent)}` : euro(r.bedrag_cent), korting: r.bedrag_cent < 0 }));
+    return regels.length === 1 ? { regels: [], totaal: lijst[0], uitleg } : { regels: lijst, totaal: { tekst: T('prijs_totaal'), bedrag: euro(totaal) }, uitleg };
+  };
+  if (prijsUit?.sleutel === prijsSleutel() && prijsUit.p.in_gebied !== false) return maak(prijsUit.p.regels, prijsUit.p.totaal_cent ?? 0);
+  if (controle) return { regels: [], totaal: null, uitleg: prijsFout || T('laden') };
+  const i = gebied?.sleutel === gebiedSleutel() ? gebied.indicatie : null;
+  if (!i || !i.in_gebied) return metAdres() ? { regels: [], totaal: null, uitleg: T('bon_prijs_na_adres') } : null;
+  // De indicatie van het adres is altijd mét Fast Lane gevraagd (om de prijs te kunnen tonen): hier alleen wat gekozen is.
+  const regels = i.regels.filter(r => r.code !== 'korting' && (r.code !== 'fast_lane' || s.fast_lane));
+  return maak(regels, regels.reduce((n, r) => n + r.bedrag_cent, 0));
+}
+let stempelSlaat = false;
+function werkBonBij() {
+  if (!bon) return;
+  const w = instelling.werkplaats || {};
+  if (s.klaar) {
+    const k = s.klaar;
+    bon.zet({ titel: T('bon_titel'), nummer: k.nummer, stempel: { tekst: T('bon_ontvangen'), soort: 'echt', slaan: stempelSlaat },
+      rijen: [{ sleutel: 'service', icoon: soortIcoon(k.soort), label: T('bon_service'), waarde: T(`soort_${k.soort}`) },
+        k.soort === 'werkplaats' && w.adres ? { sleutel: 'adres', icoon: 'huis', label: T('bon_werkplaats'), waarde: w.adres, sub: w.open ? T('werkplaats_open', w.open) : null } : null,
+        ...(k.fietsen || []).map((naam, i, alle) => ({ sleutel: `fiets-${i}`, icoon: 'fiets', label: alle.length > 1 ? T('fiets_n', i + 1) : T('bon_fiets'), waarde: naam })),
+        k.email ? { sleutel: 'mail', icoon: 'mail', label: T('bon_bevestiging'), waarde: k.email } : null] });
+    stempelSlaat = false;
+    return;
+  }
+  const controle = s.stap === 3, meer = s.fietsen.length > 1;
+  const rijen = [{ sleutel: 'service', icoon: s.soort ? soortIcoon(s.soort) : 'locatie', label: T('bon_service'), waarde: s.soort ? T(`soort_${s.soort}`) : '', sub: s.fast_lane ? T('fast_lane') : null, leeg: T('bon_kiezen'), stap: 0 }];
+  if (s.soort === 'werkplaats') { if (w.adres) rijen.push({ sleutel: 'adres', icoon: 'huis', label: T('bon_werkplaats'), waarde: w.adres, sub: w.open ? T('werkplaats_open', w.open) : null, stap: 0 }); }
+  else rijen.push({ sleutel: 'adres', icoon: 'huis', label: T('adres'), waarde: bonAdres(controle), leeg: T('bon_invullen'), stap: 0 });
+  s.fietsen.forEach((f, i) => {
+    const klacht = klachtTekst(f);
+    rijen.push({ sleutel: `fiets-${f.sleutel}`, icoon: 'fiets', label: meer ? T('fiets_n', i + 1) : T('bon_fiets'), waarde: bonFietsNaam(f), sub: f.bijlagen.length ? T('bestanden_n', f.bijlagen.length) : null, leeg: T('bon_invullen'), stap: 1 },
+      { sleutel: `klacht-${f.sleutel}`, icoon: 'bericht', label: T('bon_klacht'), waarde: controle ? klacht : kort(klacht), leeg: T('bon_invullen'), stap: 1 });
+  });
+  if (s.stap >= 2 || s.naam.trim()) {
+    rijen.push({ sleutel: 'contact', icoon: 'persoon', label: T('bon_contact'), waarde: s.naam.trim(), leeg: T('bon_invullen'), stap: 2,
+      sub: [ingelogd() ? ik.klant.email : s.email.trim(), s.telefoon.trim(), s.zakelijk ? s.bedrijfsnaam.trim() : ''].filter(Boolean).join(' · ') || null });
+  }
+  if (s.opmerking.trim()) rijen.push({ sleutel: 'opmerking', icoon: 'document', label: T('opmerking'), waarde: controle ? s.opmerking.trim() : kort(s.opmerking.trim()), stap: 2 });
+  if (controle && s.whatsapp) rijen.push({ sleutel: 'whatsapp', icoon: 'vink', label: T('bon_updates'), waarde: T('bon_whatsapp'), stap: 2 });
+  bon.zet({ titel: T('bon_titel'), nummer: null, nummerLeeg: T('bon_nr_volgt'), rijen, prijs: bonPrijs(),
+    stempel: { tekst: T('bon_concept'), soort: 'concept' }, wijzig: controle ? { tekst: T('wijzig'), namen: T('stappen'), op: naarStap } : null });
 }
 
 // ---- Tekenen -----------------------------------------------------------------------------------------------------
@@ -269,8 +334,8 @@ function teken() {
   document.documentElement.lang = s.taal;
   document.title = s.taal === 'en' ? 'Request a repair · IkMaakJeFiets' : 'Reparatie aanvragen · IkMaakJeFiets';
   gebiedVak = fastLaneVak = null;
-  if (!podium) maakPodium();
-  werkPodiumBij();
+  if (!kopVak) maakKop();
+  werkKopBij();
   const oud = blad;
   if (s.klaar) blad = h('div', { class: 'aanv-blad' }, bevestiging());
   else {
@@ -278,26 +343,26 @@ function teken() {
     blad = h('div', { class: 'aanv-blad' }, h('form', { class: 'aanv-form', novalidate: true, 'aria-labelledby': 'aanv-titel', onsubmit: e => { e.preventDefault(); verder(); } },
       ...stappen[s.stap](), h('p', { class: 'alleen-lezer', id: 'aanv-meld', 'aria-live': 'polite' }), voet()));
   }
-  // Het podium blijft staan (de 3D-scène en het rijdende fietsje lopen door); alleen het blad wordt vervangen.
-  if (podium.parentElement === app && oud?.parentElement === app) oud.replaceWith(blad);
-  else app.replaceChildren(podium, blad);
+  // De kop en de werkbon blijven staan (het fietsje rijdt door); alleen het blad wordt vervangen.
+  if (kopVak.parentElement === app && oud?.parentElement === app) oud.replaceWith(blad);
+  else app.replaceChildren(balkVak, kopVak, bonVak, blad);
+  werkBonBij();
 }
 
 function voet() {
   const laatste = s.stap === 3;
   return h('div', { class: 'aanv-voet' },
-    s.stap > 0 ? h('button', { type: 'button', class: 'aanv-terug', onclick: () => naarStap(s.stap - 1) }, h('span', { 'aria-hidden': 'true' }, '←'), T('terug')) : null,
+    s.stap > 0 ? h('button', { type: 'button', class: 'aanv-terug', onclick: () => naarStap(s.stap - 1) }, h('span', { 'aria-hidden': 'true' }, '←'), h('span', { class: 'aanv-terug-tekst' }, T('terug'))) : null,
     h('button', { type: 'submit', class: 'primair aanv-verder', disabled: bezig, 'aria-busy': bezig ? 'true' : null },
       bezig ? T('bezig') : laatste ? T('versturen') : T('volgende'), bezig ? null : h('span', { class: 'aanv-pijl', 'aria-hidden': 'true' }, '→')));
 }
 
 function naarStap(n, { geschiedenis = true } = {}) {
-  if (n > s.stap) beeld.duw();
   s.stap = n; bewaar();
   if (geschiedenis) history.pushState({ stap: n }, '');
   teken();
-  const doel = matchMedia('(min-width: 960px)').matches ? 0 : Math.max(0, blad.getBoundingClientRect().top + scrollY - 140);
-  scrollTo({ top: n === 0 ? 0 : doel, behavior: stil() ? 'auto' : 'smooth' });
+  blad.classList.add('wissel');
+  scrollTo({ top: 0, behavior: stil() ? 'auto' : 'smooth' });
   document.getElementById('aanv-titel')?.focus({ preventScroll: true });
 }
 addEventListener('popstate', e => {
@@ -318,20 +383,18 @@ function meldFouten(lijst) {
 // ---- Stap 1: service ---------------------------------------------------------------------------------------------
 let stap1Onder = null;
 function soortKaart(soort) {
-  const foto = BEELDEN[soort];
-  const plaat = h('span', { class: 'aanv-soort-beeld' });
-  if (foto?.src) plaat.append(h('img', { src: foto.src, alt: foto.alt?.[s.taal] || '', loading: 'lazy' }));
-  else plaat.innerHTML = KAART_TEKENING[soort] || '';          // vaste tekening uit fiets-vorm.js
-  return h('label', { class: `aanv-soort${foto?.src ? ' met-foto' : ''}` },
+  const vanaf = instelling.vanaf?.[soort];
+  const chip = soort === 'werkplaats' || vanaf === 0 ? T('chip_geen') : vanaf == null ? null : T(soort === 'op_locatie' ? 'chip_vanaf' : 'chip_vanaf_los', euro(vanaf));
+  return h('label', { class: 'aanv-soort' },
     h('input', { type: 'radio', name: 'soort', value: soort, checked: s.soort === soort, 'aria-describedby': 'aanv-soort-fout', onchange: () => kiesSoort(soort) }),
-    plaat, h('span', { class: 'aanv-soort-vink', 'aria-hidden': 'true' }, icoon('vink')),
-    h('strong', {}, T(`soort_${soort}`)), h('span', { class: 'aanv-soort-tekst' }, T(`soort_${soort}_tekst`)));
+    h('span', { class: 'aanv-soort-icoon' }, icoon(soortIcoon(soort))), h('span', { class: 'aanv-soort-vink', 'aria-hidden': 'true' }, icoon('vink')),
+    h('strong', {}, T(`soort_${soort}`)), h('span', { class: 'aanv-soort-tekst' }, T(`soort_${soort}_tekst`)),
+    chip ? h('span', { class: 'aanv-chip' }, chip) : null);
 }
 function stap1() {
   stap1Onder = h('div', { class: 'aanv-stap1-onder' });
   const fout = h('p', { class: 'v2-veld-fout aanv-soort-fout', role: 'alert', id: 'aanv-soort-fout' });
-  const el = [h('fieldset', { class: 'aanv-soorten-vak' }, h('legend', { class: 'aanv-blad-kop' }, T('kies_kop')),
-    h('p', { class: 'zacht aanv-blad-uitleg' }, T('kies_uitleg')),
+  const el = [h('fieldset', { class: 'aanv-soorten-vak' }, h('legend', { class: 'alleen-lezer' }, T('kies_kop')),
     h('div', { class: `aanv-soorten aantal-${instelling.soorten.length}` }, instelling.soorten.map(soortKaart)), fout), stap1Onder];
   werkStap1Bij();
   return el;
@@ -346,7 +409,7 @@ function werkStap1Bij() {
     pc.invoer.addEventListener('blur', () => { if (pcGeldig(s.postcode)) { s.postcode = pcNetjes(s.postcode); pc.invoer.value = s.postcode; bewaar(); } });
     nr.invoer.addEventListener('input', () => { s.huisnummer = nr.invoer.value; nr.zetFout(null); bewaar(); controleerGebied({ meteen: false }); });
     gebiedVak = h('div', { class: 'aanv-gebied-vak', 'aria-live': 'polite' });
-    delen.push(h('div', { class: 'kaart aanv-adreskaart' }, h('h2', { class: 'aanv-kaart-kop' }, icoon('locatie'), T('adres_vraag')),
+    delen.push(h('div', { class: 'kaart aanv-adreskaart' }, h('h2', { class: 'aanv-kaart-kop' }, icoon('huis'), T('adres_vraag')),
       h('div', { class: 'aanv-rij aanv-rij-pc' }, pc, nr), gebiedVak));
   } else if (s.soort === 'werkplaats') {
     gebiedVak = null;
@@ -425,7 +488,7 @@ function fietsKaart(f, i) {
   if (!f.fiets_id) {
     const tegels = TYPES.map(t => {
       const plaatje = h('span', { class: 'aanv-tegel-beeld' });
-      plaatje.innerHTML = fietsTekening(t);          // vaste tekening uit fiets-vorm.js
+      plaatje.innerHTML = fietsTekening(t);          // vaste tekening uit tekeningen.js
       return keuze({ naam: `type-${f.sleutel}`, waarde: t, aan: f.type === t, klasse: 'aanv-tegel', inhoud: [plaatje, h('span', { class: 'aanv-tegel-naam' }, T('types')[t])],
         opKeuze: w => {
           f.type = w;
@@ -554,7 +617,7 @@ function controleerStap2({ merkFout = null } = {}) {
   return meldFouten(fouten);
 }
 
-// ---- Stap 3: gegevens (hier staat het podium stil) -------------------------------------------------------------------
+// ---- Stap 3: gegevens ------------------------------------------------------------------------------------------------
 let kortingVak = null;
 function stap3() {
   const velden = [h('h2', { class: 'aanv-kaart-kop' }, icoon('persoon'), T('s3_gegevens'))];
@@ -616,7 +679,8 @@ async function pasCodeToe(codeVeld) {
   try {
     const p = await api('/aanvraag/prijs', { body: prijsVraag(code) });
     if (p.kortingscode?.geldig) {
-      s.kortingscode = code; s.code_invoer = code; codeVeld.invoer.value = code; bewaar();
+      s.kortingscode = code; s.code_invoer = code; codeVeld.invoer.value = code;
+      prijsUit = { sleutel: prijsSleutel(), p }; bewaar();
       toonKorting(p);
     } else {
       s.kortingscode = ''; bewaar(); toonKorting();
@@ -633,7 +697,7 @@ function toonKorting(p = null) {
   kortingVak.replaceChildren(h('p', { class: 'aanv-korting goed' }, icoon('vink'),
     h('span', {}, korting != null ? T('code_geldig', s.kortingscode, euro(korting)) : s.kortingscode),
     h('button', { type: 'button', class: 'mini', onclick: () => { s.kortingscode = ''; s.code_invoer = ''; bewaar(); const i = blad.querySelector('[name=kortingscode]'); if (i) { i.value = ''; i.focus(); } toonKorting(); } }, T('code_weg'))));
-  if (!p) api('/aanvraag/prijs', { body: prijsVraag() }).then(x => { if (x.kortingscode?.geldig) toonKorting(x); }).catch(() => {});
+  if (!p) { const sleutel = prijsSleutel(); api('/aanvraag/prijs', { body: prijsVraag() }).then(x => { if (x.kortingscode?.geldig && sleutel === prijsSleutel()) { prijsUit = { sleutel, p: x }; toonKorting(x); werkBonBij(); } }).catch(() => {}); }
 }
 
 function controleerStap3() {
@@ -651,48 +715,22 @@ function controleerStap3() {
   return meldFouten(fouten);
 }
 
-// ---- Stap 4: controleren en indienen -------------------------------------------------------------------------------
-let prijsVak = null;
+// ---- Stap 4: controleren en indienen (het overzicht en de prijs staan op de werkbon) ------------------------------------
 function stap4() {
-  const blok = (titel, stap, ...inhoud) => h('section', { class: 'aanv-overzicht-blok' },
-    h('div', { class: 'aanv-overzicht-kop' }, h('h2', {}, titel), h('button', { type: 'button', class: 'mini', 'aria-label': `${T('wijzig')}: ${titel}`, onclick: () => naarStap(stap) }, T('wijzig'))), ...inhoud);
-  const regel = (ic, ...tekst) => h('p', { class: 'aanv-regel' }, icoon(ic), h('span', {}, ...tekst));
-  prijsVak = h('div', { class: 'aanv-prijs', 'aria-live': 'polite' }, h('p', { class: 'zacht' }, T('laden')));
   laadPrijs();
-  const fout = indienFout ? h('div', { class: 'melding fout', role: 'alert', id: 'aanv-indienfout' }, indienFout) : null;
-  const w = instelling.werkplaats || {};
-  return [h('div', { class: 'kaart aanv-overzicht' },
-      blok(T('overzicht_service'), 0,
-        regel(s.soort === 'werkplaats' ? 'werkplaats' : s.soort === 'ophalen_brengen' ? 'bus' : 'locatie', h('strong', {}, T(`soort_${s.soort}`))),
-        metAdres() ? regel('locatie', `${s.straat} ${s.huisnummer.trim()}, ${pcNetjes(s.postcode)} ${s.plaats}`) : null,
-        s.soort === 'werkplaats' && w.adres ? regel('locatie', w.adres) : null,
-        s.fast_lane ? regel('bliksem', T('fast_lane')) : null),
-      blok(T('overzicht_fietsen'), 1, s.fietsen.map((f, i) => h('div', { class: 'aanv-overzicht-fiets' },
-        regel('fiets', h('strong', {}, fietsNaam(f) || T('fiets_n', i + 1)), f.type && merkVan(f) ? ` (${T('types')[f.type] || f.type})` : '', !merkVan(f) ? h('span', { class: 'zacht' }, ` · ${T('geen_merk')}`) : ''),
-        h('p', { class: 'aanv-klacht-kort' }, klachtTekst(f)),
-        h('p', { class: 'zacht klein' }, f.bijlagen.length ? T('bestanden_n', f.bijlagen.length) : T('geen_bestanden'))))),
-      blok(T('overzicht_gegevens'), 2,
-        regel('persoon', h('strong', {}, s.naam), h('br'), ingelogd() ? ik.klant.email : s.email, h('br'), s.telefoon),
-        s.zakelijk ? regel('info', T('zakelijk_kort', s.bedrijfsnaam)) : null,
-        s.opmerking.trim() ? regel('document', s.opmerking) : null,
-        s.whatsapp ? regel('vink', T('whatsapp_ja')) : null)),
-    h('section', { class: 'kaart aanv-prijskaart' }, h('h2', {}, T('prijs_kop')), prijsVak, h('p', { class: 'zacht klein aanv-prijs-uitleg' }, T('prijs_uitleg'))),
-    fout];
+  return [indienFout ? h('div', { class: 'melding fout', role: 'alert', id: 'aanv-indienfout' }, indienFout) : null];
 }
 async function laadPrijs() {
-  const vak = prijsVak;
+  prijsFout = null;
   try {
     const p = await api('/aanvraag/prijs', { body: prijsVraag() });
     if (s.kortingscode && !p.kortingscode?.geldig) {
       s.kortingscode = ''; bewaar();
       toast(s.taal === 'en' ? T('code_ongeldig') : p.kortingscode?.reden || T('code_ongeldig'), { soort: 'fout' });
     }
-    if (vak !== prijsVak) return;
-    if (!p.regels.length) { vak.replaceChildren(h('p', { class: 'aanv-prijs-geen' }, icoon('vink'), T('prijs_geen'))); return; }
-    vak.replaceChildren(h('dl', { class: 'aanv-prijsregels' },
-      p.regels.map(r => [h('dt', {}, regelTekst(r, s.taal)), h('dd', { class: r.bedrag_cent < 0 ? 'korting' : '' }, r.bedrag_cent < 0 ? `− ${euro(-r.bedrag_cent)}` : euro(r.bedrag_cent))]),
-      h('dt', { class: 'totaal' }, T('prijs_totaal')), h('dd', { class: 'totaal' }, euro(p.totaal_cent ?? 0))));
-  } catch (e) { if (vak === prijsVak) vak.replaceChildren(h('p', { class: 'v2-veld-fout' }, foutTekst(e))); }
+    prijsUit = { sleutel: prijsSleutel(), p };
+  } catch (e) { prijsFout = foutTekst(e); }
+  werkBonBij();
 }
 
 /** Indienen: met fetch zelf, zodat een fout bij een veld (veld, fiets) uit het antwoord bij dat veld komt. */
@@ -719,13 +757,14 @@ async function dienIn() {
       opmerking: s.opmerking, fast_lane: s.fast_lane, kortingscode: s.kortingscode || undefined, whatsapp_toestemming: s.whatsapp, akkoord: s.akkoord,
     });
     const email = ingelogd() ? ik.klant.email : s.email.trim();
-    s = { versie: 1, stap: 0, concept: willekeurig(), taal: s.taal, klaar: { nummer: uit.nummer, token: uit.token, soort: uit.soort, ingelogd: uit.ingelogd, email } };
-    bewaar();
+    const fietsen = s.fietsen.map(bonFietsNaam).filter(Boolean).slice(0, MAX_FIETSEN);   // alleen voor de werkbon op het bedankscherm
+    s = { versie: 1, stap: 0, concept: willekeurig(), taal: s.taal, klaar: { nummer: uit.nummer, token: uit.token, soort: uit.soort, ingelogd: uit.ingelogd, email, fietsen } };
     bezig = false;
+    bewaar();
+    stempelSlaat = true;     // de stempel slaat één keer (de opmaak laat dat weg bij beperkte beweging)
     teken();
     scrollTo({ top: 0 });
     document.getElementById('aanv-titel')?.focus({ preventScroll: true });
-    beeld.feest();
   } catch (e) {
     bezig = false;
     // Een fout bij een veld: terug naar de stap van dat veld, met de melding erbij.
@@ -764,15 +803,11 @@ function bevestiging() {
   const k = s.klaar;
   const stap = (nr, titel, tekst) => h('li', {}, h('span', { class: 'aanv-nu-nr', 'aria-hidden': 'true' }, String(nr)), h('div', {}, h('strong', {}, titel), h('p', { class: 'zacht' }, tekst)));
   const werkplaats = k.soort === 'werkplaats';
-  const foto = BEELDEN.bedankt;
   const w = instelling.werkplaats || {};
   return h('div', { class: 'aanv-klaar' },
-    h('section', { class: 'kaart aanv-nummerkaart' },
-      h('p', { class: 'zacht' }, T('klaar_nummer')), h('p', { class: 'aanv-nummer' }, k.nummer),
+    h('section', { class: 'kaart aanv-klaar-kaart' },
       h('p', {}, T('klaar_tekst', k.nummer)),
-      k.email ? h('p', { class: 'aanv-klaar-mail' }, icoon('mail'), h('span', {}, T('klaar_mail', k.email))) : null,
       werkplaats && w.adres ? h('p', { class: 'aanv-klaar-mail' }, icoon('werkplaats'), h('span', {}, T('klaar_werkplaats', w.adres))) : null),
-    foto?.src ? h('img', { class: 'aanv-klaar-foto', src: foto.src, alt: foto.alt?.[s.taal] || '', loading: 'lazy' }) : null,
     h('section', { class: 'kaart aanv-nu' }, h('h2', {}, T('nu_kop')), h('ol', { class: 'aanv-nu-lijst' },
       stap(1, T('nu_1'), T('nu_1_tekst')),
       stap(2, werkplaats ? T('nu_2_werkplaats') : T('nu_2'), werkplaats ? T('nu_2_werkplaats_tekst') : T('nu_2_tekst')),

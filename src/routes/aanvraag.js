@@ -27,7 +27,7 @@ import { Router } from 'express';
 import { openbaar, beperk, veilig, Fout } from '../auth.js';
 import { eisKlant } from '../accounts.js';
 import { maakAanvraag, aanvraagBijToken, wijzigAanvraag, zetStatus, schrijfLog } from '../aanvragen.js';
-import { berekenIndicatie, schoonCode, SOORTEN } from '../prijs.js';
+import { berekenIndicatie, schoonCode, SOORTEN, vanafPrijzen } from '../prijs.js';
 import { ontvangUpload, bewaarBijlage, haalBijlage, verwijderBijlage, MAX_UPLOAD, stuurBestand, bestandsnaamUit } from '../opslag.js';
 import { klantBijId, fietsenVan, geldigEmail, schoonEmail, schoonPostcode, bevatLink } from '../klanten.js';
 import { zoekAdres } from '../geocode.js';
@@ -125,11 +125,12 @@ function leesAdres(body) {
 }
 
 // ---- Routes: het formulier ------------------------------------------------------------------------------------------
-aanvraag.get('/formulier', openbaar('formulier: welke soorten het aanbiedt en waar de werkplaats is (geen persoonsgegevens)'), beperk(120), veilig(async (_req, res) => {
+aanvraag.get('/formulier', openbaar('formulier: welke soorten het aanbiedt, de laagste vaste kosten per soort en waar de werkplaats is (geen persoonsgegevens)'), beperk(120), veilig(async (_req, res) => {
   const o = await organisatie(1);
   res.set('Cache-Control', 'no-cache');
   res.json({
     soorten: formulierSoorten(o.instellingen),
+    vanaf: await vanafPrijzen(),
     werkplaats: { adres: String(o.instellingen.werkplaats_adres || o.depot_adres || '').trim() || null, open: String(o.instellingen.werkplaats_open || '').trim() || null },
   });
 }));

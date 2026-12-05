@@ -54,6 +54,19 @@ export async function boekKortingscode(code, vraag = q) {
 /** De korting op een bedrag: procent (naar beneden afgerond op hele centen) of een vast bedrag, nooit meer dan het bedrag. */
 export const kortingOp = (rij, bedrag) => Math.min(bedrag, rij.soort === 'procent' ? Math.floor((bedrag * rij.waarde) / 100) : rij.waarde);
 
+/**
+ * De laagste vaste kosten per soort, voor het prijskaartje op de keuzekaarten van het aanvraagformulier (nog zonder adres):
+ * { op_locatie: cent, ophalen_brengen: cent, werkplaats: 0 }. Per regio kunnen de voorrijkosten afwijken; dit is het laagste bedrag.
+ */
+export async function vanafPrijzen(vraag = q) {
+  const inst = (await organisatie(1)).instellingen;
+  const regios = await vraag('SELECT voorrijkosten_cent FROM regios WHERE organisatie_id=1 AND zichtbaar_voor_klant');
+  const bedragen = regios.length ? regios.map(r => r.voorrijkosten_cent ?? inst.voorrijkosten_cent) : [inst.voorrijkosten_cent];
+  const voorrij = Math.round(Math.min(...bedragen.map(Number).filter(Number.isFinite)));
+  const veilig = Number.isFinite(voorrij) ? voorrij : null;
+  return { op_locatie: veilig, ophalen_brengen: veilig == null ? null : veilig + Math.round(inst.ophalen_brengen_cent), werkplaats: 0 };
+}
+
 export async function berekenIndicatie({ soort, postcode, lat, lon, fast_lane = false, kortingscode = null } = {}, vraag = q) {
   if (!SOORTEN.includes(soort)) throw new Fout(400, 'Kies wat voor reparatie het is: op locatie, ophalen en brengen, of in de werkplaats.');
   const inst = (await organisatie(1)).instellingen;

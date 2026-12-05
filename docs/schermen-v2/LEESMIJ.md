@@ -1,10 +1,9 @@
-# Schermafbeeldingen Portaal v2 (versie 0.18 en 0.19)
+# Schermafbeeldingen Portaal v2 (versie 0.18 tot en met 0.20)
 
 Gemaakt op 02-12-2026 in een lokale opstelling met de voorbeeldgegevens van `npm run demo2` (verzonnen namen en adressen), in Chromium.
 
 | Bestand | Wat je ziet |
 |---|---|
-| `02-statuspagina-telefoon.png` | De statuspagina van een reparatie in de werkplaats |
 | `03-account-overzicht-telefoon.png` | Mijn account, het overzicht |
 | `04-kantoor-nieuw-binnen.png` | Kantoor: Nieuw binnen met een aanvraag en de eerste mogelijkheden |
 | `05-kantoor-aanvragen.png` | Kantoor: de lijst Aanvragen met tellers en filters |
@@ -19,9 +18,17 @@ Versie 0.19 (05-12-2026, zelfde opstelling; de letters van Google Fonts waren ni
 
 | Bestand | Wat je ziet |
 |---|---|
-| `12-formulier-stap1-telefoon.png` | Het nieuwe aanvraagformulier, stap 1: op locatie gekozen, adres herkend |
-| `13-formulier-stap2-telefoon.png` | Stap 2: soort fiets, merk (verplicht) en wat er aan de hand is |
-| `14-formulier-bedankt-telefoon.png` | Het bedankscherm met het aanvraagnummer |
-| `15-formulier-breed-donker.png` | Stap 1 op een breed scherm in de donkere weergave, werkplaats gekozen |
 | `16-instellingen-koppelingen.png` | Instellingen > Koppelingen (nog niets ingevuld) |
 | `17-instellingen-aanvraagformulier.png` | Instellingen > Klant en berichten, de kaart Aanvraagformulier |
+
+Versie 0.20 (05-12-2026, zelfde opstelling en dezelfde vervangende letter): het nieuwe donkere ontwerp van het formulier en de statuspagina. Deze vervangen de beelden van het formulier uit 0.19 (met de 3D-fiets en de foto's).
+
+| Bestand | Wat je ziet |
+|---|---|
+| `02-statuspagina-telefoon.png` | De statuspagina met de werkbon en de stempel "Aangemeld" |
+| `12-formulier-stap1-telefoon.png` | Stap 1: op locatie gekozen, adres herkend |
+| `13-formulier-stap2-telefoon.png` | Stap 2: soort fiets, merk (verplicht) en wat er aan de hand is |
+| `14-formulier-bedankt-telefoon.png` | Het bedankscherm: de werkbon met nummer en de stempel "Ontvangen" |
+| `15-formulier-breed.png` | Stap 2 op een breed scherm, met de werkbon die rechts meeloopt |
+| `18-formulier-werkbon-telefoon.png` | Stap 4 op de telefoon: de werkbon als overzicht, met "Wijzig" per stap en de vaste kosten |
+| `19-formulier-controleren-breed.png` | Stap 4 op een breed scherm |
