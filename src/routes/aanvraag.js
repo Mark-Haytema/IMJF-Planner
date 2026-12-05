@@ -1,5 +1,6 @@
 // v2: het openbare deel achter het aanvraagformulier (/) en de statuspagina (/status/<token>). Gemount op /api/aanvraag.
 //
+//   GET    /formulier                  de instellingen van het formulier: welke soorten het aanbiedt, waar de werkplaats is
 //   GET    /ik                         de ingelogde klant (cookie `klant`, optioneel): gegevens en fietsen om voor te stellen
 //   POST   /adres                      postcode en huisnummer: adres (PDOK), servicegebied en de prijsindicatie
 //   POST   /prijs                      de prijsindicatie met Fast Lane en kortingscode
@@ -16,21 +17,42 @@
 // TOEGANG: alles hier is openbaar (openbaar('reden') per route) met een rem per bezoeker (beperk). De klant komt alleen uit
 // de sessie (req.klant); de statuspagina alleen op het geheime token. Een bijlage die niet bij het concept of het token hoort
 // geeft 404. Er gaat hier zelf geen e-mail uit: wat maakAanvraag aan berichten doet, is van de kern.
+//
+// Alleen voor dit formulier (bron `klant`; kantoor en partners hebben eigen routes en houden alles):
+// - de soort moet in de instelling `aanvraag_soorten` staan (standaard op locatie en werkplaats);
+// - elke fiets heeft een merk: ingevuld, of het merk van de eigen fiets uit het account (fiets_id), of bewust
+//   `merk_onbekend: true` ("Weet ik niet"; dan blijft het merk leeg). Een fout bij een veld komt terug als
+//   { fout, veld, fiets } zodat het scherm de melding bij het goede veld zet.
 import { Router } from 'express';
 import { openbaar, beperk, veilig, Fout } from '../auth.js';
 import { eisKlant } from '../accounts.js';
 import { maakAanvraag, aanvraagBijToken, wijzigAanvraag, zetStatus, schrijfLog } from '../aanvragen.js';
 import { berekenIndicatie, schoonCode, SOORTEN } from '../prijs.js';
 import { ontvangUpload, bewaarBijlage, haalBijlage, verwijderBijlage, MAX_UPLOAD, stuurBestand, bestandsnaamUit } from '../opslag.js';
-import { klantBijId, fietsenVan, geldigEmail, schoonEmail, schoonPostcode } from '../klanten.js';
+import { klantBijId, fietsenVan, geldigEmail, schoonEmail, schoonPostcode, bevatLink } from '../klanten.js';
 import { zoekAdres } from '../geocode.js';
-import { q } from '../db.js';
+import { q, organisatie } from '../db.js';
 
 export const aanvraag = Router();
 
 // ---- Grenzen voor wat een bezoeker mag sturen (de kern controleert daarnaast zelf) ----------------------------------
 export const GRENZEN = { fietsen: 10, naam: 200, email: 200, telefoon: 40, bedrijfsnaam: 200, straat: 200, plaats: 120, huisnummer: 20,
   merk: 80, model: 80, klacht: 2000, opmerking: 2000, kortingscode: 40 };
+/** De soorten die het openbare formulier aanbiedt, uit de instelling `aanvraag_soorten` (onzin of leeg: de standaard). */
+export const STANDAARD_FORMULIER_SOORTEN = ['op_locatie', 'werkplaats'];
+export function formulierSoorten(instellingen) {
+  const lijst = Array.isArray(instellingen?.aanvraag_soorten) ? instellingen.aanvraag_soorten.filter(s => SOORTEN.includes(s)) : [];
+  return lijst.length ? [...new Set(lijst)] : [...STANDAARD_FORMULIER_SOORTEN];
+}
+const SOORT_NAAM = { nl: { op_locatie: 'bij jou op locatie', werkplaats: 'in onze werkplaats', ophalen_brengen: 'ophalen en terugbrengen' },
+  en: { op_locatie: 'at your location', werkplaats: 'at our workshop', ophalen_brengen: 'pick-up and return' } };
+/** Een fout bij één veld van het formulier: het scherm zet de melding daar neer. */
+function veldFout(bericht, veld, fiets = null) {
+  const f = new Fout(400, bericht);
+  f.veld = veld;
+  if (fiets != null) f.fiets = fiets;
+  return f;
+}
 const FIETSTYPES = ['stadsfiets', 'e-bike', 'bakfiets', 'racefiets', 'mountainbike', 'kinderfiets', 'vouwfiets', 'speed pedelec', 'anders'];
 
 /** Tekst inkorten en controleren; te lang is een fout (niet stilletjes afknippen, dan verdwijnt er iets van de klant). */
@@ -103,6 +125,15 @@ function leesAdres(body) {
 }
 
 // ---- Routes: het formulier ------------------------------------------------------------------------------------------
+aanvraag.get('/formulier', openbaar('formulier: welke soorten het aanbiedt en waar de werkplaats is (geen persoonsgegevens)'), beperk(120), veilig(async (_req, res) => {
+  const o = await organisatie(1);
+  res.set('Cache-Control', 'no-cache');
+  res.json({
+    soorten: formulierSoorten(o.instellingen),
+    werkplaats: { adres: String(o.instellingen.werkplaats_adres || o.depot_adres || '').trim() || null, open: String(o.instellingen.werkplaats_open || '').trim() || null },
+  });
+}));
+
 aanvraag.get('/ik', openbaar('formulier: gegevens van de ingelogde klant voorstellen (alleen uit de eigen sessie)'), beperk(120), misschienKlant, veilig(async (req, res) => {
   if (!req.klant) return res.json({ klant: null, fietsen: [] });
   const k = await klantBijId(req.klant.id);
@@ -166,9 +197,15 @@ aanvraag.delete('/upload/:id', openbaar('formulier: eigen bestand weghalen (alle
 }));
 
 /** Controleert het hele formulier en maakt er de invoer voor maakAanvraag van. Gooit een Fout met een klanttekst. */
-export function leesFormulier(body, { ingelogd = false } = {}) {
+export function leesFormulier(body, { ingelogd = false, soorten = SOORTEN, eigenMerk = new Map() } = {}) {
   if (!body || typeof body !== 'object') throw new Fout(400, 'Er is geen formulier ontvangen.');
-  const soort = leesSoort(body.soort);
+  const en = body.taal === 'en';
+  const soort = String(body.soort || '');
+  if (!soorten.includes(soort)) {
+    const namen = soorten.map(s => SOORT_NAAM[en ? 'en' : 'nl'][s]);
+    const opsomming = namen.length > 1 ? `${namen.slice(0, -1).join(', ')} ${en ? 'or' : 'of'} ${namen.at(-1)}` : namen[0];
+    throw veldFout(en ? `Choose how we can help you: ${opsomming}.` : `Kies hoe we je kunnen helpen: ${opsomming}.`, 'soort');
+  }
   const k = body.klant || {};
   const naam = tekst(k.naam, GRENZEN.naam, 'je naam');
   const email = schoonEmail(tekst(k.email, GRENZEN.email, 'je e-mailadres'));
@@ -200,8 +237,20 @@ export function leesFormulier(body, { ingelogd = false } = {}) {
     const klacht = tekst(f?.klacht, GRENZEN.klacht, `het probleem bij fiets ${i + 1}`);
     if (!klacht) throw new Fout(400, `Vertel wat er mis is met fiets ${i + 1}.`);
     const bijlagen = (Array.isArray(f?.bijlagen) ? f.bijlagen : []).filter(isId).map(Number).slice(0, 12);
-    return { fiets_id: isId(f?.fiets_id) ? Number(f.fiets_id) : null, merk: tekst(f?.merk, GRENZEN.merk, 'het merk') || null,
-      model: tekst(f?.model, GRENZEN.model, 'het model') || null, type: type || null, klacht, bijlagen };
+    const fietsId = isId(f?.fiets_id) ? Number(f.fiets_id) : null;
+    const onbekend = f?.merk_onbekend === true;
+    const merk = onbekend ? '' : tekst(f?.merk, GRENZEN.merk, 'het merk');
+    const model = tekst(f?.model, GRENZEN.model, 'het model');
+    // Merk en model komen in mails aan de klant: geen webadres (een merk als "Bakfiets.nl" mag wel).
+    if (bevatLink(merk, { domeinMag: true }) || bevatLink(model, { domeinMag: true })) {
+      throw veldFout(en ? `Enter the brand of bike ${i + 1} without a web address.` : `Vul bij het merk van fiets ${i + 1} geen webadres in.`, 'merk', i);
+    }
+    // Het merk is verplicht: ingevuld, van de eigen fiets uit het account, of bewust "weet ik niet".
+    const merkUitAccount = fietsId != null && eigenMerk.get(fietsId);
+    if (!onbekend && !merkUitAccount && !/[\p{L}\p{N}]/u.test(merk)) {
+      throw veldFout(en ? `Enter the brand of bike ${i + 1}. Not sure? Choose "I don't know".` : `Vul het merk van fiets ${i + 1} in. Weet je het niet? Kies dan "Weet ik niet".`, 'merk', i);
+    }
+    return { fiets_id: fietsId, merk: merk || null, model: model || null, type: type || null, klacht, bijlagen };
   });
 
   return {
@@ -219,7 +268,17 @@ export function leesFormulier(body, { ingelogd = false } = {}) {
 aanvraag.post('/indienen', openbaar('formulier: de aanvraag indienen'), beperk(10), misschienKlant, veilig(async (req, res) => {
   // Het lokveld: onzichtbaar voor mensen, bots vullen het in. Dan doen we niets, met een nietszeggende melding.
   if (String(req.body?.website ?? '').trim()) throw new Fout(400, 'Je aanvraag kon niet worden verstuurd. Ververs de pagina en probeer het opnieuw.');
-  const f = leesFormulier(req.body, { ingelogd: !!req.klant });
+  const soorten = formulierSoorten((await organisatie(1)).instellingen);
+  // Het merk van een eigen fiets telt (alleen fietsen van de ingelogde klant; een fiets_id van een ander telt niet).
+  const eigenMerk = new Map();
+  if (req.klant) for (const fiets of await fietsenVan(req.klant.id)) if (String(fiets.merk || '').trim()) eigenMerk.set(fiets.id, fiets.merk);
+  let f;
+  try {
+    f = leesFormulier(req.body, { ingelogd: !!req.klant, soorten, eigenMerk });
+  } catch (e) {
+    if (e.veld) return res.status(e.status).json({ fout: e.message, veld: e.veld, ...(e.fiets != null ? { fiets: e.fiets } : {}) });
+    throw e;
+  }
   if (f.adres) {
     // De coördinaten zoekt de server zelf op (nooit van buiten, anders is het servicegebied te omzeilen).
     const gevonden = await vindAdres(f.adres.postcode, f.adres.huisnummer);

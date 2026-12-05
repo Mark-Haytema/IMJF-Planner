@@ -525,3 +525,26 @@ ALTER TABLE monteurs ADD COLUMN IF NOT EXISTS email text;
 -- v2: berichten rond een aanvraag (src/aanvraagberichten.js) hangen aan de aanvraag in plaats van aan een werkorder.
 ALTER TABLE berichten ADD COLUMN IF NOT EXISTS aanvraag_id int REFERENCES aanvragen(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS berichten_aanvraag ON berichten(aanvraag_id) WHERE aanvraag_id IS NOT NULL;
+
+-- v3: koppelingen die kantoor bij Instellingen > Koppelingen invult (src/koppelingen.js). Geheimen staan per veld
+-- versleuteld (AES-256-GCM, src/geheimen.js, sleutel uit GEHEIMEN_SLEUTEL op de server); nooit een leesbare sleutel hier.
+CREATE TABLE IF NOT EXISTS koppelingen (
+  dienst text PRIMARY KEY,                     -- wati, moneybird, aircall, wilmar (src/integraties/beschrijvingen.js)
+  stand text CHECK (stand IN ('uit', 'nagebootst', 'echt')),   -- NULL = de omgeving van de server beslist
+  velden jsonb NOT NULL DEFAULT '{}',          -- gewone gegevens: adres, administratie, kanaal
+  geheimen jsonb NOT NULL DEFAULT '{}',        -- veld -> versleutelde waarde
+  geheim_gewijzigd jsonb NOT NULL DEFAULT '{}', -- veld -> { op, door }
+  bijgewerkt_op timestamptz,
+  bijgewerkt_door text,
+  laatste_test jsonb                           -- { op, ok, melding, code, door, extra } zonder geheimen
+);
+-- Wie wat wanneer aan een koppeling wijzigde: alleen de namen van de velden, nooit een waarde.
+CREATE TABLE IF NOT EXISTS koppeling_wijzigingen (
+  id serial PRIMARY KEY,
+  op timestamptz NOT NULL DEFAULT now(),
+  dienst text NOT NULL,
+  wat text NOT NULL,
+  velden text[] NOT NULL DEFAULT '{}',
+  door text
+);
+CREATE INDEX IF NOT EXISTS koppeling_wijzigingen_dienst ON koppeling_wijzigingen(dienst, id);

@@ -17,6 +17,8 @@ import { kantoorAanvragen } from './routes/kantoor-aanvragen.js';
 import { kantoorKlanten } from './routes/kantoor-klanten.js';
 import { kantoorPartners } from './routes/kantoor-partners.js';
 import { kantoorInstellingen } from './routes/kantoor-instellingen.js';
+import { kantoorKoppelingen } from './routes/kantoor-koppelingen.js';
+import { laadKoppelingen } from './koppelingen.js';
 import { aanvraag } from './routes/aanvraag.js';
 import { account } from './routes/account.js';
 import { partner } from './routes/partner.js';
@@ -32,6 +34,8 @@ const PUBLIEK = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'p
 
 export async function maakApp() {
   await init();
+  // v3: de koppelingen uit Instellingen (sleutels versleuteld in de database) in het geheugen, vóór het eerste verzoek.
+  await laadKoppelingen().catch(e => console.error('Koppelingen laden mislukt:', e.message));
   const app = express();
   // Achter Caddy staat één tussenstation; alleen dat vertrouwen we voor het adres van de bezoeker (rem op inlogpogingen).
   app.set('trust proxy', process.env.TRUST_PROXY === undefined ? 1 : Number(process.env.TRUST_PROXY) || false);
@@ -75,6 +79,7 @@ export async function maakApp() {
   app.use('/api/beheer', kantoorKlanten);
   app.use('/api/beheer', kantoorPartners);
   app.use('/api/beheer', kantoorInstellingen);
+  app.use('/api/beheer', kantoorKoppelingen);    // v3: Instellingen > Koppelingen (alleen een beheerder)
   app.use('/api/aanvraag', aanvraag);   // v2: aanvraagformulier en statuspagina (openbaar, met openbaar('reden') per route)
   app.use('/api/account', account);     // v2: klantaccount (cookie `klant`)
   app.use('/api/partner', partner);     // v2: partnerportaal (cookie `partner`)

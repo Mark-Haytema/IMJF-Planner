@@ -40,7 +40,7 @@ kantoorTweestap.post('/login/code', beperk(), veilig(async (req, res) => {
   if (!b || b.rol !== 'tweestap') throw verlopen;
   const [g] = await q('SELECT * FROM gebruikers WHERE id=$1 AND actief AND totp_actief', [b.gid]);
   if (!g || stempel(g) !== b.s) throw verlopen;
-  const fout = new Fout(401, 'De code klopt niet. Probeer de volgende code uit de app.');
+  const fout = new Fout(401, req.body?.herstelcode ? 'Deze herstelcode klopt niet of is al gebruikt.' : 'De code klopt niet. Probeer de volgende code uit de app.');
   if (req.body.herstelcode) {
     const over = gebruikHerstelcode(g.herstelcodes, req.body.herstelcode);
     if (!over) throw fout;

@@ -8,6 +8,8 @@
 # Terugzetten: sh deploy/herstel.sh backups/<bestand>.sql.gz  (zet ook de bijlagen met dezelfde naam terug, als die er zijn)
 # Bewaar de back-ups ook buiten deze server (bv. dagelijks kopieren naar een andere plek): een back-up
 # op dezelfde schijf helpt niet als de server zelf verloren gaat.
+# .env zit NIET in deze back-up. Bewaar .env (met GEHEIMEN_SLEUTEL) apart: zonder die sleutel zijn de API-sleutels van de
+# koppelingen na een herstel niet te lezen en moeten ze opnieuw worden ingevuld (deploy/KOPPELINGEN.md).
 set -eu
 mkdir -p backups
 # Met seconden in de naam, zodat twee back-ups kort na elkaar elkaar nooit overschrijven.

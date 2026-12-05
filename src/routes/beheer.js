@@ -110,6 +110,12 @@ beheer.put('/instellingen', veilig(async (req, res) => {
       const u = String(req.body.instellingen[k] || '').trim();
       if (u && !/^https:\/\/[^\s]+$/.test(u)) throw new Fout(400, 'Een adres van het portaal begint met https://');
       inst[k] = u;
+    } else if (k === 'aanvraag_soorten') {
+      // Welke soorten het openbare aanvraagformulier aanbiedt; kantoor en partners houden ze alle drie.
+      const gekozen = req.body.instellingen.aanvraag_soorten;
+      const lijst = Array.isArray(gekozen) ? ['op_locatie', 'ophalen_brengen', 'werkplaats'].filter(s => gekozen.includes(s)) : [];
+      if (!lijst.length) throw new Fout(400, 'Kies minstens één soort reparatie voor het aanvraagformulier');
+      inst.aanvraag_soorten = lijst;
     } else if (k === 'whatsapp_sjablonen') {
       // WATI-sjabloonnamen per soort bericht: kleine letters, cijfers en lage streepjes, zoals WATI ze noemt.
       const uit = {};

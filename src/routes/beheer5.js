@@ -235,7 +235,8 @@ beheer5.post('/nieuw/:id/goedkeuren', veilig(async (req, res) => {
 async function werkAf(wo, door) {
   if (wo.status === 'dag_gekozen') {
     const [rit] = await q('SELECT datum FROM ritten WHERE id=$1', [wo.rit_id]);
-    await log(wo.id, `Goedgekeurd en ingepland op ${rit.datum}, ${wo.tijdvak_code} (Nieuw binnen)`, door);
+    const tv = (await organisatie(wo.organisatie_id || 1)).instellingen.tijdvakken?.find(t => t.code === wo.tijdvak_code);
+    await log(wo.id, `Goedgekeurd en ingepland op ${datumTekst(rit.datum)}, ${tv?.label || wo.tijdvak_code} (Nieuw binnen)`, door);
     await stuurKlantbericht(wo, 'bevestiging', { datum: rit.datum });
     meldPortaal(wo.id);
   } else {

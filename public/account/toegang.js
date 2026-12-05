@@ -188,7 +188,7 @@ export function wachtwoordKiezen(code, soort, eersteKeer = false) {
   return {
     titel, taalknop: true,
     inhoud: [held(titel, intro), formulier(verstuur, melding, ww, knop(t('ww_opslaan')),
-      h('p', { class: 'acc-form-links' }, link('/account/wachtwoord-vergeten', {}, t('link_verlopen'))))],
+      h('p', { class: 'acc-form-links' }, link('/account/wachtwoord-vergeten', {}, t('link_werkt_niet'))))],
   };
 }
 
@@ -260,7 +260,7 @@ export function linkGebruiken(code) {
         await vraag('/account/inloglink/gebruik', { body: { code } });
         await naInloggen();
       }, { opFout: e => { melding.zet(e.message); } }), melding, knop(t('inloggen')),
-      h('p', { class: 'acc-form-links' }, link('/account/inloglink', {}, t('link_verlopen'))))],
+      h('p', { class: 'acc-form-links' }, link('/account/inloglink', {}, t('link_werkt_niet'))))],
   };
 }
 

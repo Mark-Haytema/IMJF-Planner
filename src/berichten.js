@@ -8,6 +8,16 @@ export function basisUrl() {
   if (process.env.REPLIT_DEV_DOMAIN) return `https://${process.env.REPLIT_DEV_DOMAIN}`;
   return `http://localhost:${process.env.PORT || 3000}`;
 }
+/**
+ * De voornaam voor de aanhef ("Hoi Nina,"), zoals in alle mails van IkMaakJeFiets. Een aanspreekvorm vooraan
+ * ("Dhr. Jansen", "Fam. de Vries") geeft geen voornaam: dan de hele naam, zodat er nooit "Hoi Dhr.," staat.
+ */
+export function voornaam(naam) {
+  const n = String(naam || '').trim().replace(/\s+/g, ' ');
+  if (!n) return '';
+  if (/^(dhr|mevr|mw|mr|mrs|ms|fam|familie|de heer|mevrouw|heer|ir|dr|drs|prof)\b\.?/i.test(n)) return n;
+  return n.split(' ')[0];
+}
 export const planUrl = wo => `${basisUrl()}/plan/${wo.token}`;
 export const volgUrl = wo => `${basisUrl()}/volg/${wo.token}`;
 
@@ -70,17 +80,22 @@ export async function mailer() {
 }
 
 /** De berichten in het Engels, voor klanten die hun pagina op Engels hebben gezet. */
+// Hoe we het bezoek in het Engels noemen, per soort werk (zoals WAT hieronder voor het Nederlands).
+const WAT_EN = { stop: "our mechanic's visit", ophalen: 'collecting your bike', afleveren: 'bringing your bike back' };
+
 function tekstVoorEn(soort, wo, o, extra) {
-  const groet = `Dear ${wo.klant_naam || 'customer'},`;
+  const bezoek = WAT_EN[wo.soort] || WAT_EN.stop;
+  const groet = `Hi ${voornaam(wo.klant_naam) || 'there'},`;
   const slot = `\n\nKind regards,\n${o.naam}`;
   const tv = o.instellingen.tijdvakken.find(t => t.code === wo.tijdvak_code);
   const dag = extra.datum ? datumTekst(extra.datum, 'en') : '';
   const rond = () => minTekst(Math.ceil(wo.eta_min / 5) * 5);
   switch (soort) {
     case 'planlink':
-      return ['Schedule your appointment', `${groet}\n\nYour repair request has been approved. Pick a day and time slot for our mechanic's visit:\n${planUrl(wo)}${slot}`];
+      if (wo.soort === 'afleveren' && wo.aanvraag_id) return ['Your bike is ready: choose when we bring it back', `${groet}\n\nGood news: your bike is ready. Pick a day and time slot for ${bezoek}:\n${planUrl(wo)}${slot}`];
+      return ['Schedule your appointment', `${groet}\n\nYour repair request has been approved. Pick a day and time slot for ${bezoek}:\n${planUrl(wo)}${slot}`];
     case 'herinnering':
-      return ['Reminder: schedule your appointment', `${groet}\n\nYou have not yet picked a moment for our mechanic's visit. It only takes a minute:\n${planUrl(wo)}\n\nNo longer needed? Then there is nothing you need to do.${slot}`];
+      return ['Reminder: schedule your appointment', `${groet}\n\nYou have not yet picked a moment for ${bezoek}. It only takes a minute:\n${planUrl(wo)}\n\nNo longer needed? Then there is nothing you need to do.${slot}`];
     case 'gewijzigd': {
       const v = klantVenster(wo, o.instellingen);
       return [`New time window: our mechanic will arrive on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}`, `${groet}\n\nThe schedule has changed. Our mechanic now expects to arrive on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}. Apologies for the inconvenience.\n\nFollow the mechanic live:\n${volgUrl(wo)}${slot}`];
@@ -88,7 +103,7 @@ function tekstVoorEn(soort, wo, o, extra) {
     case 'plek':
       return ['A time slot has opened up', `${groet}\n\nYou asked us to let you know when a slot became available in your area. You can now pick a day:\n${planUrl(wo)}${slot}`];
     case 'bevestiging':
-      return [`Appointment confirmed: ${dag}`, `${groet}\n\nYour appointment is scheduled for ${dag}, between ${tv?.label}.\nThe day before the visit you will receive a more precise one-hour window.\n\nView or reschedule your appointment:\n${planUrl(wo)}${slot}`];
+      return [`Appointment confirmed: ${dag}`, `${groet}\n\nYour appointment for ${bezoek} is scheduled for ${dag}, between ${tv?.label}.\nThe day before the visit you will receive a more precise one-hour window.\n\nView or reschedule your appointment:\n${planUrl(wo)}${slot}`];
     case 'tijdvak': {
       const v = klantVenster(wo, o.instellingen);
       return [`Our mechanic will arrive on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}`, `${groet}\n\nOur mechanic expects to arrive on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}. This window may still shift a little on the day itself.\n\nFollow the mechanic live:\n${volgUrl(wo)}${slot}`];
@@ -115,7 +130,7 @@ const WAT = {
 
 function tekstVoor(soort, wo, o, extra) {
   if (wo.taal === 'en') return tekstVoorEn(soort, wo, o, extra);
-  const groet = `Hoi ${wo.klant_naam || 'daar'},`;
+  const groet = `Hoi ${voornaam(wo.klant_naam) || 'daar'},`;
   const slot = `\n\nGroet,\n${o.naam}`;
   const tv = o.instellingen.tijdvakken.find(t => t.code === wo.tijdvak_code);
   const w = WAT[wo.soort] || WAT.stop;
@@ -123,13 +138,15 @@ function tekstVoor(soort, wo, o, extra) {
   const rond = () => minTekst(Math.ceil(wo.eta_min / 5) * 5);
   switch (soort) {
     case 'planlink':
+      // Terugbrengen na een reparatie in de werkplaats: dit is ook het bericht dat de fiets klaar is (een aparte mail "klaar" komt er dan niet).
+      if (wo.soort === 'afleveren' && wo.aanvraag_id) return ['Je fiets is klaar: kies wanneer we hem terugbrengen', `${groet}\n\nGoed nieuws: je fiets is klaar. Je kunt nu zelf een dag en tijdvak kiezen voor ${w.bezoek}:\n${planUrl(wo)}${slot}`];
       return ['Plan jouw afspraak eenvoudig in!', `${groet}\n\nJe kunt nu zelf een dag en tijdvak kiezen voor ${w.bezoek}:\n${planUrl(wo)}${slot}`];
     case 'herinnering':
       return ['Herinnering: plan nu je afspraak!', `${groet}\n\nJe hebt nog geen moment gekozen voor ${w.bezoek}. Kiezen kan in een minuut:\n${planUrl(wo)}\n\nKomt het niet meer uit? Dan hoef je niets te doen.${slot}`];
     case 'plek':
       return ['Er is plek vrijgekomen', `${groet}\n\nJe vroeg om een seintje zodra er bij jou in de buurt een moment vrij is. Je kunt nu een dag kiezen:\n${planUrl(wo)}${slot}`];
     case 'bevestiging':
-      return [`Bevestiging van jouw afspraak: ${dag}`, `${groet}\n\nJe afspraak staat gepland op ${dag}, tussen ${tv?.label}.\nDe dag ervoor krijg je een nauwkeuriger tijdvak van een uur.\n\nAfspraak bekijken of verzetten:\n${planUrl(wo)}${slot}`];
+      return [`Bevestiging van jouw afspraak: ${dag}`, `${groet}\n\nJe afspraak voor ${w.bezoek} staat gepland op ${dag}, tussen ${tv?.label}.\nDe dag ervoor krijg je een nauwkeuriger tijdvak van een uur.\n\nAfspraak bekijken of verzetten:\n${planUrl(wo)}${slot}`];
     case 'tijdvak': {
       const v = klantVenster(wo, o.instellingen);
       return [`${w.komt} ${dag} tussen ${minTekst(v.van)} en ${minTekst(v.tot)}`, `${groet}\n\n${w.komt} ${dag} tussen ${minTekst(v.van)} en ${minTekst(v.tot)}. Dit tijdvak kan op de dag zelf nog iets verschuiven.\n\n${w.volg}:\n${volgUrl(wo)}${slot}`];
@@ -262,7 +279,7 @@ export function sjabloonVariabelen(soort, wo, o, extra = {}) {
   const tv = o.instellingen.tijdvakken.find(t => t.code === wo.tijdvak_code), w = WAT[wo.soort] || WAT.stop;
   const v = wo.gepland_aankomst_min != null ? klantVenster(wo, o.instellingen) : null;
   return {
-    naam: wo.klant_naam || 'daar', bedrijf: o.naam, wat: w.bezoek, referentie: wo.extern_ref,
+    naam: voornaam(wo.klant_naam) || 'daar', bedrijf: o.naam, wat: w.bezoek, referentie: wo.extern_ref,
     link: ['planlink', 'herinnering', 'plek', 'bevestiging', 'afgezegd'].includes(soort) ? planUrl(wo) : volgUrl(wo),
     datum: extra.datum ? datumTekst(extra.datum, wo.taal) : '', tijdvak: tv?.label || '',
     van: v ? minTekst(v.van) : '', tot: v ? minTekst(v.tot) : '', tijd: wo.eta_min != null ? minTekst(Math.ceil(wo.eta_min / 5) * 5) : '',

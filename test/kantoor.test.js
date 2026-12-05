@@ -132,7 +132,7 @@ test('kantoor en automatisering', { skip: !heeftDb && 'DATABASE_URL niet gezet' 
     assert.equal((await roep(`/api/plan/${tokW}`)).data.afspraak.datum_tekst, 'Tuesday 17 November');
     const mail = (await berichten('bevestiging'))[0];
     assert.equal(mail.onderwerp, 'Appointment confirmed: Tuesday 17 November');
-    assert.match(mail.tekst, /^Dear Wachter,/);
+    assert.match(mail.tekst, /^Hi Wachter,/);
     assert.equal((await roep(`/api/plan/${tokW}/opmerking`, { body: { tekst: '  Bel aan bij nummer 3  ' } })).status, 200);
     assert.equal((await roep(`/api/plan/${tokW}`)).data.klant_opmerking, 'Bel aan bij nummer 3');
     assert.equal((await roep(`/api/plan/${tokW}`)).data.op_wachtlijst, false, 'na het kiezen is de wachtlijst leeg');

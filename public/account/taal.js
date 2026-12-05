@@ -77,6 +77,8 @@ const W = {
   link_gebruik_titel: ['Inloggen', 'Log in'],
   link_gebruik_intro: ['Tik op de knop om in te loggen.', 'Tap the button to log in.'],
   link_verlopen: ['Deze link is verlopen of al gebruikt. Vraag een nieuwe aan.', 'This link has expired or was already used. Please request a new one.'],
+  // Onder het formulier (geen foutmelding: de link kan nog prima werken)
+  link_werkt_niet: ['Werkt de link niet meer? Vraag een nieuwe aan', 'Link not working any more? Request a new one'],
   email_bev_titel: ['Nieuw e-mailadres', 'New email address'],
   email_bev_intro: ['Tik op de knop om je nieuwe e-mailadres te bevestigen.', 'Tap the button to confirm your new email address.'],
   email_bev_knop: ['Bevestig mijn nieuwe e-mailadres', 'Confirm my new email address'],
@@ -126,6 +128,7 @@ const W = {
   opmerking: ['Je opmerking', 'Your note'],
   prijsindicatie: ['Prijsindicatie', 'Price estimate'],
   prijs_uitleg: ['Een indicatie, geen factuur.', 'An estimate, not an invoice.'],
+  met_korting: ['inclusief {bedrag} korting met code {code}', 'including {bedrag} off with code {code}'],
   fast_lane: ['Fast Lane', 'Fast Lane'],
   ja: ['Ja', 'Yes'],
   jouw_fotos: ["Je foto's en bestanden", 'Your photos and files'],

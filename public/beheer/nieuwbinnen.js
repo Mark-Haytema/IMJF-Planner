@@ -65,6 +65,8 @@ export function maakNieuwBinnen({ icoon, details, ritKleur, naarPlanbord, bijGew
   let schuif = null, toonGekozen = false; // waar de lijst stond voor een verversing, en of het gekozen kaartje daarna in beeld moet komen
 
   const telEl = h('p', { class: 'nb-tel' });
+  // "Fiets ophalen (ophalen)" is dubbel: het soort werk tussen haakjes alleen als de naam het niet al zegt.
+  const soortNaam = w => (w.soort && w.soort !== 'stop' && !w.naam.toLowerCase().includes(w.soort.slice(0, 5)) ? `${w.naam} (${w.soort})` : w.naam);
   const proefEl = h('span', { class: 'nb-proef', hidden: true }, 'Proef · nagebootst portaal');
   const statusEl = h('div', { class: 'nb-status', role: 'status', 'aria-live': 'polite' });
   const lijstEl = h('div', { class: 'nb-lijst', role: 'listbox', 'aria-label': 'Nieuwe werkorders', tabindex: '-1' });
@@ -195,7 +197,7 @@ export function maakNieuwBinnen({ icoon, details, ritKleur, naarPlanbord, bijGew
       const soortEl = h('select', { 'data-fk': 'nb-soort', 'aria-label': 'Soort klus', disabled: !werksoorten || bezig,
         onchange: e => { const ws = werksoorten.find(w => w.code === e.target.value); k.werksoort = ws?.code; k.duur_min = ws?.duur_min; herbereken(); } },
         !code ? h('option', { value: '' }, 'Geen werksoort') : null,
-        (werksoorten || (code ? [{ code, naam: code }] : [])).map(w => h('option', { value: w.code, selected: w.code === code }, w.soort && w.soort !== 'stop' ? `${w.naam} (${w.soort})` : w.naam)));
+        (werksoorten || (code ? [{ code, naam: code }] : [])).map(w => h('option', { value: w.code, selected: w.code === code }, soortNaam(w))));
       const duurEl = h('input', { type: 'number', min: 5, max: 600, step: 5, value: duur, 'data-fk': 'nb-duur', 'aria-label': 'Duur in minuten', inputmode: 'numeric', disabled: bezig,
         onchange: e => { const n = Math.round(Number(e.target.value)); if (!(n >= 5 && n <= 600)) { e.target.value = duur; return; } k.duur_min = n; if (!k.werksoort && d?.werksoort) k.werksoort = d.werksoort; herbereken(); } });
       klus = h('div', { class: 'nb-feit nb-klus' }, icoon('werksoorten'), h('span', { class: 'alleen-lezer' }, 'Soort klus en duur'), soortEl, h('span', { class: 'nb-duur' }, duurEl, 'min'));

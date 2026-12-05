@@ -2,8 +2,12 @@
 // de fietsen met hun fase, de afspraak met de link om te plannen of te volgen, en wat de klant nu kan doen: de opmerking
 // aanpassen, een foto nasturen, annuleren (zolang dat mag). Wie alleen de link heeft, ziet geen telefoon, straat of volledig
 // e-mailadres (dat filtert de server al: src/routes/aanvraag.js, voorDeLink). Teksten: /aanvraag/teksten.js.
-import { api, h, merk, paginaKop, tokenUitPad, statuslijn, leeg, toast, bevestig, bestandskiezer, icoon, euro, veld } from '/gedeeld.js';
+// Opmaak zoals het formulier: het zwarte podium met de fiets (alleen het stilstaande beeld; deze pagina blijft rustig)
+// en daaronder het blad met de statuslijn en de kaarten.
+import { api, h, merk, tokenUitPad, statuslijn, leeg, toast, bevestig, icoon, euro } from '/gedeeld.js';
 import { teksten, beginTaal, bewaarTaal } from '/aanvraag/teksten.js';
+import { maakBeeld } from '/aanvraag/podium.js';
+import { podiumKop, taalVeld, uploadKnop } from '/aanvraag/delen.js';
 
 const app = document.getElementById('app');
 const token = tokenUitPad();
@@ -12,26 +16,34 @@ let T = teksten(taal);
 let huisstijl = null, a = null;
 
 const datum = d => new Date(d).toLocaleString(taal === 'en' ? 'en-GB' : 'nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Amsterdam' });
-const fietsNaam = f => [f.merk, f.model].filter(Boolean).join(' ') || (f.type ? T('types')[f.type] || f.type : T('fiets_n', ''));
+const fietsNaam = f => [f.merk, f.model].filter(Boolean).join(' ') || (f.type ? T('types')[f.type] || f.type : T('fiets_n', '').trim());
 const foutTekst = e => (e?.status === 429 ? T('te_veel') : e?.status ? e.message : T('fout_verbinding'));
 const bijlageUrl = b => `/api/aanvraag/status/${token}/bijlage/${b.id}`;
 
 function taalKnop() {
   return h('button', { type: 'button', class: 'mini aanv-taal', lang: T('taal_wissel_lang'), onclick: () => { taal = taal === 'en' ? 'nl' : 'en'; T = teksten(taal); bewaarTaal(taal); laad(); } }, T('taal_wissel'));
 }
-const kop = () => paginaKop({ merk: huisstijl, extra: taalKnop() });
+const beeld = maakBeeld({ stand: 'geheel' });
+/** Het zwarte podium met de kop, de titel en de fiets; `tekst` zijn de regels eronder. */
+function podium(oogje, kop, nadruk, ...tekst) {
+  return h('section', { class: 'aanv-podium', 'data-stap': 'status', 'aria-labelledby': 'aanv-titel' },
+    podiumKop({ huisstijl, rechts: [taalKnop()] }),
+    h('div', { class: 'aanv-podium-tekst' }, oogje ? h('p', { class: 'oogje' }, oogje) : null,
+      h('h1', { id: 'aanv-titel', class: 'aanv-h1', tabindex: '-1' }, kop, ' ', h('em', {}, nadruk)), ...tekst),
+    beeld);
+}
 
 async function laad({ stil = false } = {}) {
-  if (!stil && !a) app.replaceChildren(kop(), h('p', { class: 'zacht', role: 'status' }, T('laden')));
+  if (!stil && !a) app.replaceChildren(podium(null, T('st_kop'), T('st_nadruk')), h('div', { class: 'aanv-blad' }, h('p', { class: 'zacht', role: 'status' }, T('laden'))));
   try {
     a = await api(`/aanvraag/status/${token}?taal=${taal}`);
   } catch (e) {
     document.title = `${T('st_onbekend_kop')} · IkMaakJeFiets`;
-    if (e.status === 404) {
-      app.replaceChildren(kop(), leeg({ icoon: 'info', titel: T('st_onbekend_kop'), tekst: T('st_onbekend_tekst'), knop: h('a', { class: 'knop primair', href: '/' }, T('st_nieuw')) }));
-    } else {
-      app.replaceChildren(kop(), leeg({ icoon: 'info', titel: T('fout_kop'), tekst: foutTekst(e), knop: h('button', { type: 'button', class: 'primair', onclick: () => laad() }, T('st_ververs')) }));
-    }
+    document.documentElement.lang = taal;
+    const melding = e.status === 404
+      ? leeg({ icoon: 'info', titel: T('st_onbekend_kop'), tekst: T('st_onbekend_tekst'), knop: h('a', { class: 'knop primair', href: '/' }, T('st_nieuw')) })
+      : leeg({ icoon: 'info', titel: T('fout_kop'), tekst: foutTekst(e), knop: h('button', { type: 'button', class: 'primair', onclick: () => laad() }, T('st_ververs')) });
+    app.replaceChildren(podium(null, T('st_kop'), T('st_nadruk')), h('div', { class: 'aanv-blad' }, melding));
     return;
   }
   teken();
@@ -40,16 +52,15 @@ async function laad({ stil = false } = {}) {
 function teken() {
   document.documentElement.lang = taal;
   document.title = `${T('st_oog', a.nummer)} · IkMaakJeFiets`;
-  app.replaceChildren(...[kop(),
-    h('section', { class: 'held aanv-held aanv-st-held' },
-      h('p', { class: 'oogje' }, T('st_oog', a.nummer)),
-      h('h1', { tabindex: '-1' }, T('st_kop'), ' ', h('em', {}, T('st_nadruk'))),
-      h('p', {}, a.voornaam ? T('st_hallo', a.voornaam) : T('st_soort')[a.soort]),
+  app.replaceChildren(
+    podium(T('st_oog', a.nummer), T('st_kop'), T('st_nadruk'),
+      h('p', { class: 'aanv-intro' }, a.voornaam ? T('st_hallo', a.voornaam) : T('st_soort')[a.soort]),
       h('p', { class: 'aanv-st-soort' }, icoon(a.soort === 'werkplaats' ? 'werkplaats' : a.soort === 'ophalen_brengen' ? 'bus' : 'locatie'), T('st_soort')[a.soort],
         a.fast_lane ? h('span', { class: 'aanv-st-fl' }, icoon('bliksem'), 'Fast Lane') : null)),
-    h('div', { 'aria-live': 'polite' }, statuslijn(a.klant_status)),
-    a.reden ? h('div', { class: 'melding let-op' }, T('st_reden', a.reden)) : null,
-    afspraak(), fietsen(), doen(), geschiedenis(), contact()].filter(Boolean));
+    h('div', { class: 'aanv-blad' }, ...[
+      h('div', { 'aria-live': 'polite' }, statuslijn(a.klant_status)),
+      a.reden ? h('div', { class: 'melding let-op' }, T('st_reden', a.reden)) : null,
+      afspraak(), fietsen(), doen(), geschiedenis(), contact()].filter(Boolean)));
 }
 
 function afspraak() {
@@ -84,7 +95,7 @@ function duimpjes(lijst) {
 function doen() {
   const delen = [];
   if (a.mag.opmerking) {
-    const v = veld({ label: T('st_opmerking'), naam: 'opmerking', type: 'textarea', waarde: a.klant_opmerking || '', hulp: T('st_opmerking_hulp'), maxlength: 2000, rows: 3, verplicht: false });
+    const v = taalVeld(T, { label: T('st_opmerking'), naam: 'opmerking', type: 'textarea', waarde: a.klant_opmerking || '', hulp: T('st_opmerking_hulp'), maxlength: 2000, rows: 3, verplicht: false });
     let bezig = false;
     const knop = h('button', { type: 'button', onclick: async () => {
       if (bezig) return;
@@ -97,7 +108,7 @@ function doen() {
   }
   if (a.mag.upload) {
     delen.push(h('div', { class: 'aanv-st-blok' }, h('p', { class: 'aanv-label' }, T('st_foto')), h('p', { class: 'v2-veld-hulp' }, T('st_foto_hulp')),
-      bestandskiezer({ uploadUrl: `/api/aanvraag/status/${token}/upload`, tekst: T('fotos_knop'), max: Math.max(0, 12 - a.bijlagen.length),
+      uploadKnop({ T, uploadUrl: `/api/aanvraag/status/${token}/upload`, tekst: T('fotos_knop'), max: Math.max(0, 12 - a.bijlagen.length),
         opGeupload: () => { toast(T('st_foto_klaar')); laad({ stil: true }); } })));
   }
   if (a.mag.annuleren) {

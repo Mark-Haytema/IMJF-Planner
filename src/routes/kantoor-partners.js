@@ -22,7 +22,7 @@ import { eisBeheer, eisBeheerder, veilig, Fout, beperk } from '../auth.js';
 import { maakCode, stuurAccountMail } from '../accounts.js';
 import { lijstAanvragen } from '../aanvragen.js';
 import { geldigEmail, schoonEmail, schoonPostcode } from '../klanten.js';
-import { basisUrl } from '../berichten.js';
+import { basisUrl, voornaam } from '../berichten.js';
 import { nu, nuMoment } from '../tijd.js';
 
 export const kantoorPartners = Router();
@@ -72,7 +72,7 @@ async function nodigUit(g, partnerNaam) {
   const code = await maakCode('partner', g.id, 'wachtwoord_vergeten', { minuten: UITNODIGING_UREN * 60 });
   return stuurAccountMail({
     aan: g.email, onderwerp: `Je account voor het partnerportaal van IkMaakJeFiets`,
-    tekst: `Hoi ${g.naam},\n\nJe bent toegevoegd als contactpersoon van ${partnerNaam} in het partnerportaal van IkMaakJeFiets. Daar meld je reparaties aan en volg je ze.\n\nKies via deze link je wachtwoord:\n\n${basisUrl()}/partner/nieuw-wachtwoord?code=${code}\n\nDe link werkt één keer en is ${UITNODIGING_UREN} uur geldig.`,
+    tekst: `Hoi${voornaam(g.naam) ? ` ${voornaam(g.naam)}` : ''},\n\nJe bent toegevoegd als contactpersoon van ${partnerNaam} in het partnerportaal van IkMaakJeFiets. Daar meld je reparaties aan en volg je ze.\n\nKies via deze link je wachtwoord:\n\n${basisUrl()}/partner/nieuw-wachtwoord?code=${code}\n\nDe link werkt één keer en is ${UITNODIGING_UREN} uur geldig.`,
   });
 }
 /** Mail aan iedereen van de partner (contactadres en actieve contactpersonen, elk adres één keer). */
@@ -185,7 +185,7 @@ kantoorPartners.post('/partners/:id/besluit', eisBeheerder, schrijfRem, metVeld(
       blokkeren: `Het partneraccount van ${p.naam} is geblokkeerd. Je kunt voorlopig niet inloggen in het partnerportaal.`,
       deblokkeren: `Het partneraccount van ${p.naam} werkt weer. Je kunt inloggen via ${basisUrl()}/partner`,
     }[besluit];
-    mail = await mailPartner(p, onderwerp, naam => `Hoi${naam ? ` ${naam}` : ''},\n\n${kern}${bericht ? `\n\n${bericht}` : ''}\n\nGroet,\nIkMaakJeFiets`);
+    mail = await mailPartner(p, onderwerp, naam => `Hoi${voornaam(naam) ? ` ${voornaam(naam)}` : ''},\n\n${kern}${bericht ? `\n\n${bericht}` : ''}\n\nGroet,\nIkMaakJeFiets`);
   }
   res.json({ partner: p, mail });
 }));

@@ -98,18 +98,30 @@ const kopieer = async (tekst, wat) => {
 };
 const inGroepjes = geheim => geheim.replace(/(.{4})/g, '$1 ').trim();
 
-/** Een venster dat om het wachtwoord vraagt; geeft het wachtwoord of null. */
-function vraagWachtwoord({ titel, tekst, ja, gevaarlijk = false }) {
+/**
+ * Een venster dat om het wachtwoord vraagt en daarmee `doe(wachtwoord)` uitvoert. Klopt het wachtwoord niet, dan blijft
+ * het venster open met de melding bij het veld (je hoeft niet opnieuw te beginnen). Geeft de uitkomst van doe() of null.
+ */
+function vraagWachtwoord({ titel, tekst, ja, gevaarlijk = false, doe }) {
   return new Promise(klaar => {
     const ww = invoerVeld('Je wachtwoord', { type: 'password', autocomplete: 'current-password', required: true });
     let uit = null;
+    const knop = h('button', { class: gevaarlijk ? 'primair gevaar-vol' : 'primair', type: 'submit' }, ja);
     const dlg = h('dialog', { class: 'v2-venster', 'aria-labelledby': 'kant-ww-titel' },
-      h('form', { method: 'dialog', novalidate: true, onsubmit: e => {
-        if (!ww.invoer.value) { e.preventDefault(); ww.zetFout('Vul je wachtwoord in.'); return; }
-        uit = ww.invoer.value;
+      h('form', { method: 'dialog', novalidate: true, onsubmit: async e => {
+        e.preventDefault();
+        if (knop.disabled) return;
+        if (!ww.invoer.value) { ww.zetFout('Vul je wachtwoord in.'); return ww.invoer.focus(); }
+        knop.disabled = true; ww.zetFout(null);
+        try { uit = await doe(ww.invoer.value); dlg.close(); }
+        catch (err) {
+          knop.disabled = false;
+          if (err.status === 401 && /wachtwoord/i.test(err.message)) { ww.zetFout(err.message); ww.invoer.select(); return ww.invoer.focus(); }
+          uit = { fout: err }; dlg.close();
+        }
       } },
       h('h2', { id: 'kant-ww-titel' }, titel), tekst ? h('p', {}, tekst) : null, ww,
-      h('div', { class: 'v2-venster-knoppen' }, h('button', { type: 'button', onclick: () => dlg.close() }, 'Terug'), h('button', { class: gevaarlijk ? 'primair gevaar-vol' : 'primair', type: 'submit' }, ja))));
+      h('div', { class: 'v2-venster-knoppen' }, h('button', { type: 'button', onclick: () => dlg.close() }, 'Terug'), knop)));
     dlg.addEventListener('close', () => { dlg.remove(); klaar(uit); });
     document.body.append(dlg);
     dlg.showModal();
@@ -144,31 +156,34 @@ export async function mijnAccount(ctx) {
   const rol = { beheerder: 'Beheerder', planner: 'Planner', werkplaats: 'Werkplaats' }[st.rol] || st.rol;
   const kop = h('section', { class: 'held kant-held' }, h('div', {}, h('p', { class: 'oogje' }, 'Mijn account'), h('h1', {}, st.naam), h('p', { class: 'kant-held-sub' }, rol)));
   const blok = h('section', { class: 'kaart kant-tweestap', 'aria-labelledby': 'kant-ts-kop', 'aria-live': 'polite' });
-  const opnieuw = () => ctx.ververs();
+  // Na opnieuw tekenen de focus op de kop van het blok, niet verloren op de pagina (toetsenbord en schermlezer).
+  const opnieuw = () => Promise.resolve(ctx.ververs()).then(() => document.getElementById('kant-ts-kop')?.focus());
 
   if (!st.eigen_account) {
-    blok.append(h('h2', { id: 'kant-ts-kop' }, 'Tweede stap bij het inloggen'),
+    blok.append(h('h2', { id: 'kant-ts-kop', tabindex: '-1' }, 'Tweede stap bij het inloggen'),
       h('p', {}, 'Je bent ingelogd met het algemene beheerwachtwoord. Dat is de noodingang en heeft geen eigen account, dus ook geen tweede stap.'),
       h('p', { class: 'zacht' }, 'Vraag een beheerder om een eigen account (Gebruikers) en log daarmee in om de tweede stap aan te zetten.'));
     return [kop, blok];
   }
 
   if (st.actief) {
-    blok.append(h('div', { class: 'kant-ts-stand' }, h('span', { class: 'label goed' }, 'Aan'), h('h2', { id: 'kant-ts-kop' }, 'Tweede stap bij het inloggen')),
+    blok.append(h('div', { class: 'kant-ts-stand' }, h('span', { class: 'label goed' }, 'Aan'), h('h2', { id: 'kant-ts-kop', tabindex: '-1' }, 'Tweede stap bij het inloggen')),
       h('p', {}, 'Na je wachtwoord vraagt de planner om de code uit je app. Zo komt niemand binnen met alleen je wachtwoord.'),
-      h('p', { class: st.herstelcodes_over <= 2 ? 'melding let-op' : 'zacht' }, st.herstelcodes_over === 1 ? 'Je hebt nog 1 herstelcode.' : `Je hebt nog ${st.herstelcodes_over} herstelcodes.`, st.herstelcodes_over <= 2 ? ' Maak nieuwe aan zolang je nog kunt inloggen.' : ''),
+      h('p', { class: st.herstelcodes_over <= 2 ? 'melding let-op' : 'zacht' }, st.herstelcodes_over === 0 ? 'Je hebt geen herstelcodes meer.' : st.herstelcodes_over === 1 ? 'Je hebt nog 1 herstelcode.' : `Je hebt nog ${st.herstelcodes_over} herstelcodes.`, st.herstelcodes_over <= 2 ? ' Maak nieuwe aan zolang je nog kunt inloggen.' : ''),
       h('div', { class: 'rij' },
         h('button', { onclick: async () => {
-          const ww = await vraagWachtwoord({ titel: 'Nieuwe herstelcodes', tekst: 'De codes die je nu hebt vervallen.', ja: 'Maak nieuwe codes' });
-          if (!ww) return;
-          try { const u = await ctx.api('/beheer/tweestap/herstelcodes', { body: { wachtwoord: ww } }); toonHerstelcodes(u.herstelcodes, opnieuw); }
-          catch (e) { if (e.status === 401 && !/Wachtwoord/i.test(e.message)) return ctx.uitgelogd(); toast(e.message, { soort: 'fout' }); }
+          const u = await vraagWachtwoord({ titel: 'Nieuwe herstelcodes', tekst: 'De codes die je nu hebt vervallen.', ja: 'Maak nieuwe codes',
+            doe: ww => ctx.api('/beheer/tweestap/herstelcodes', { body: { wachtwoord: ww } }) });
+          if (!u) return;
+          if (u.fout) { if (u.fout.status === 401) return ctx.uitgelogd(); return toast(u.fout.message, { soort: 'fout' }); }
+          toonHerstelcodes(u.herstelcodes, opnieuw);
         } }, 'Nieuwe herstelcodes'),
         h('button', { class: 'gevaar', onclick: async () => {
-          const ww = await vraagWachtwoord({ titel: 'Tweede stap uitzetten?', tekst: 'Daarna is alleen je wachtwoord nodig om in te loggen. Je kunt hem later opnieuw aanzetten.', ja: 'Uitzetten', gevaarlijk: true });
-          if (!ww) return;
-          try { await ctx.api('/beheer/tweestap/uit', { body: { wachtwoord: ww } }); toast('De tweede stap staat uit.'); opnieuw(); }
-          catch (e) { if (e.status === 401 && !/Wachtwoord/i.test(e.message)) return ctx.uitgelogd(); toast(e.message, { soort: 'fout' }); }
+          const u = await vraagWachtwoord({ titel: 'Tweede stap uitzetten?', tekst: 'Daarna is alleen je wachtwoord nodig om in te loggen. Je kunt hem later opnieuw aanzetten.', ja: 'Uitzetten', gevaarlijk: true,
+            doe: ww => ctx.api('/beheer/tweestap/uit', { body: { wachtwoord: ww } }) });
+          if (!u) return;
+          if (u.fout) { if (u.fout.status === 401) return ctx.uitgelogd(); return toast(u.fout.message, { soort: 'fout' }); }
+          toast('De tweede stap staat uit.'); opnieuw();
         } }, 'Tweede stap uitzetten')));
     return [kop, blok];
   }
@@ -179,7 +194,7 @@ export async function mijnAccount(ctx) {
     try { toonInstellen(await ctx.api('/beheer/tweestap/start', { body: {} })); }
     catch (e) { start.disabled = false; if (e.status === 401) return ctx.uitgelogd(); toast(e.message, { soort: 'fout' }); }
   } }, 'Tweede stap aanzetten');
-  blok.append(h('div', { class: 'kant-ts-stand' }, h('span', { class: 'label' }, 'Uit'), h('h2', { id: 'kant-ts-kop' }, 'Tweede stap bij het inloggen')),
+  blok.append(h('div', { class: 'kant-ts-stand' }, h('span', { class: 'label' }, 'Uit'), h('h2', { id: 'kant-ts-kop', tabindex: '-1' }, 'Tweede stap bij het inloggen')),
     h('p', {}, 'Met de tweede stap aan vraagt de planner na je wachtwoord ook een code uit een app op je telefoon. Dan komt niemand binnen met alleen je wachtwoord.'),
     h('p', { class: 'zacht' }, 'Je hebt een app nodig zoals Google Authenticator, Microsoft Authenticator of 1Password.'), start);
 
@@ -202,7 +217,7 @@ export async function mijnAccount(ctx) {
         code.zetFout(err.message); code.invoer.select(); code.invoer.focus();
       }
     } }, code, h('div', { class: 'rij' }, knop, h('button', { type: 'button', onclick: opnieuw }, 'Annuleren')));
-    blok.replaceChildren(h('h2', { id: 'kant-ts-kop' }, 'Tweede stap aanzetten'),
+    blok.replaceChildren(h('h2', { id: 'kant-ts-kop', tabindex: '-1' }, 'Tweede stap aanzetten'),
       h('ol', { class: 'kant-stappen' },
         h('li', {}, h('strong', {}, 'Voeg een account toe in je app. '), 'Kies "sleutel invoeren" (of "handmatig") en neem de sleutel hieronder over. Op de telefoon zelf kun je ook de link openen.',
           h('div', { class: 'kant-sleutel' }, h('span', { class: 'kant-sleutel-label' }, 'Sleutel'), h('code', { class: 'kant-sleutel-waarde', tabindex: '0', 'aria-label': `Sleutel: ${geheim.split('').join(' ')}` }, inGroepjes(geheim)),

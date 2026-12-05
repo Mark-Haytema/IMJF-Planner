@@ -105,7 +105,9 @@ async function toonDetail(ctx, teken, el, id) {
         const u = await vraag(`/beheer/garantie/${g.id}/besluit`, { body: { besluit: keus, uitleg: uitleg.invoer.value, soort: soort.invoer.value, mail_klant: mail.invoer.checked } });
         toast(keus === 'toekennen' ? `Garantie toegekend${u.nieuwe_aanvraag ? `: aanvraag ${u.nieuwe_aanvraag.nummer} staat in Nieuw binnen` : ''}.` : 'Garantie afgewezen.', { ms: 6000 });
         if (u.mail) { const [t, s] = mailStatus(u.mail); if (s !== 'goed') toast(t, { soort: s, ms: 7000 }); }
-        teken();
+        // Daarna de focus op het vastgelegde besluit (de knop zelf is weg), zodat toetsenbord en schermlezer erbij blijven.
+        await teken();
+        document.querySelector('.kant-rel-besluit.klaar')?.focus();
       } catch (e) { if (e.data?.veld === 'uitleg') uitleg.zetFout(e.message); else fout.textContent = e.message; ok.disabled = false; }
       finally { ok.removeAttribute('aria-busy'); }
     });
@@ -115,7 +117,7 @@ async function toonDetail(ctx, teken, el, id) {
     } }, 'Oppakken') : null;
     besluit = h('div', { class: 'kant-rel-blok kant-rel-besluit' }, h('div', { class: 'rij tussen' }, h('p', { class: 'oogje' }, 'Besluit'), oppakken), keuzes, soort, uitleg, mail, fout, h('div', { class: 'rij' }, ok));
   } else {
-    besluit = h('div', { class: 'kant-rel-blok kant-rel-besluit klaar' }, h('p', { class: 'oogje' }, 'Besluit'),
+    besluit = h('div', { class: 'kant-rel-blok kant-rel-besluit klaar', tabindex: '-1' }, h('p', { class: 'oogje' }, 'Besluit'),
       h('p', {}, h('strong', {}, g.status === 'goedgekeurd' ? 'Toegekend' : 'Afgewezen'), ` door ${g.beslist_door || 'kantoor'} op ${datumTijd(g.beslist_op)}`),
       g.besluit ? h('blockquote', { class: 'kant-rel-citaat' }, g.besluit) : null,
       d.nieuwe_aanvraag ? h('button', { type: 'button', class: 'kant-rel-aanvraag', onclick: () => ctx.openAanvraag?.(d.nieuwe_aanvraag.id) },

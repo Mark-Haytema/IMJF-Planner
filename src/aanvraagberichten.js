@@ -17,11 +17,10 @@
 // Uitzetten: instelling aanvraag_berichten = 0.
 // De functie gooit nooit: een bericht dat niet lukt mag een aanvraag of een besluit niet tegenhouden.
 import { q, organisatie } from './db.js';
-import { mailer, alsHtml, basisUrl } from './berichten.js';
+import { mailer, alsHtml, basisUrl, voornaam } from './berichten.js';
 
 export const AANVRAAG_BERICHTEN = ['ingediend', 'afwachting', 'afgewezen', 'goedgekeurd', 'klaar', 'geannuleerd'];
 
-const voornaam = naam => String(naam || '').trim().split(/\s+/)[0] || '';
 const fietsTekst = (fietsen, taal) => {
   const namen = fietsen.map(f => [f.merk, f.model].filter(Boolean).join(' ') || f.type || (taal === 'en' ? 'bike' : 'fiets'));
   if (namen.length <= 1) return namen[0] || (taal === 'en' ? 'your bike' : 'je fiets');
@@ -177,6 +176,9 @@ export async function stuurAanvraagbericht(aanvraagId, soort, extra = {}) {
   }
 }
 
-/** Wat er bij een aanvraag is verstuurd, nieuwste eerst (voor kantoor). */
+/** Wat er bij een aanvraag is verstuurd, nieuwste eerst (voor kantoor): de berichten van hier en die van de planner over
+ *  de werkorders van deze aanvraag (planlink, bevestiging, onderweg ...). Meldingen aan het portaal tellen niet mee. */
 export const berichtenVanAanvraag = aanvraagId =>
-  q('SELECT id, soort, aan, onderwerp, tekst, status, aangemaakt_op FROM berichten WHERE aanvraag_id=$1 ORDER BY id DESC', [Number(aanvraagId)]);
+  q(`SELECT b.id, b.soort, b.aan, b.onderwerp, b.tekst, b.status, b.aangemaakt_op, w.extern_ref AS werkorder
+       FROM berichten b LEFT JOIN werkorders w ON w.id=b.werkorder_id
+      WHERE (b.aanvraag_id=$1 OR w.aanvraag_id=$1) AND b.soort <> 'webhook' ORDER BY b.id DESC`, [Number(aanvraagId)]);

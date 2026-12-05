@@ -124,3 +124,36 @@ test('v2: berichten rond een aanvraag', { skip: !heeftDb && 'geen DATABASE_URL' 
     assert.equal(k.telefoon, '0622222222', 'kantoor vult een lege telefoon wel aan');
   });
 });
+
+// De aanhef is in alle mails de voornaam (planner en v2 gelijk); een aanspreekvorm vooraan geeft de hele naam.
+test('aanhef: voornaam, ook in de mails van de planner', async () => {
+  const { voornaam } = await import('../src/berichten.js');
+  assert.equal(voornaam('Nina Nieuw'), 'Nina');
+  assert.equal(voornaam('  Jan   de  Vries '), 'Jan');
+  assert.equal(voornaam('Dhr. Jansen'), 'Dhr. Jansen');
+  assert.equal(voornaam('fam de Vries'), 'fam de Vries');
+  assert.equal(voornaam('Mevrouw Bakker'), 'Mevrouw Bakker');
+  assert.equal(voornaam('Mark'), 'Mark');
+  assert.equal(voornaam(''), '');
+  assert.equal(voornaam(null), '');
+});
+
+// Ophalen en brengen: de mail om het terugbrengen te plannen zegt ook dat de fiets klaar is (een aparte "klaar"-mail
+// komt er bij deze soort niet); de bevestiging zegt waarvoor de afspraak is.
+test('ophalen en brengen: terugbreng-mail meldt dat de fiets klaar is', { skip: !heeftDb && 'geen DATABASE_URL' }, async () => {
+  for (const soort of ['ophalen', 'afleveren']) await db.q("INSERT INTO werksoorten (organisatie_id, code, naam, soort, duur_min) VALUES (1, $1, $1, $1, 15) ON CONFLICT DO NOTHING", [soort]);
+  const a = await A.maakAanvraag(formulier({ soort: 'ophalen_brengen', adres: ADRES, klant: { naam: 'Nina Nieuw', email: 'nina@example.com' } }), { bron: 'kantoor', rol: 'kantoor', door: 'Karin' });
+  await A.zetStatus(a.id, 'goedgekeurd', { door: 'Karin', rol: 'kantoor' });
+  const haal = await A.maakWerkorderVoorAanvraag(a.id, {}, 'Karin');
+  const terug = await A.maakWerkorderVoorAanvraag(a.id, { soort: 'afleveren' }, 'Karin');
+  const mails = await db.q('SELECT werkorder_id, onderwerp, tekst FROM berichten WHERE werkorder_id = ANY($1) ORDER BY id', [[haal.id, terug.id]]);
+  const h = mails.find(m => m.werkorder_id === haal.id), t = mails.find(m => m.werkorder_id === terug.id);
+  assert.equal(h.onderwerp, 'Plan jouw afspraak eenvoudig in!');
+  assert.match(h.tekst, /^Hoi Nina,\n\nJe kunt nu zelf een dag en tijdvak kiezen voor het ophalen van je fiets:/);
+  assert.equal(t.onderwerp, 'Je fiets is klaar: kies wanneer we hem terugbrengen');
+  assert.match(t.tekst, /Goed nieuws: je fiets is klaar\. Je kunt nu zelf een dag en tijdvak kiezen voor het bezorgen van je fiets:/);
+  // Kantoor ziet bij de aanvraag ook de berichten van de planner over de werkorders (niet alleen die van de aanvraag zelf).
+  const bij = await B.berichtenVanAanvraag(a.id);
+  assert.deepEqual(bij.map(b => b.onderwerp), [t.onderwerp, h.onderwerp, 'We hebben je aanvraag ontvangen']);
+  assert.equal(bij[0].werkorder, `${a.nummer}-T`);
+});

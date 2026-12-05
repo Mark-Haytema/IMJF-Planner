@@ -446,7 +446,7 @@ test('v2: het fundament', { skip: !heeftDb && 'DATABASE_URL niet gezet' }, async
     assert.deepEqual([wo.aanvraag_id, wo.extern_ref, wo.status, wo.prioriteit, wo.whatsapp_toestemming], [a1.id, a1.nummer, 'dag_gekozen', 1, true]);
     const na = await aanvragen.aanvraagDetails(a1.id);
     assert.deepEqual([na.status, na.beslist_door, na.werkorders.map(w => w.id), na.klant_status.code], ['goedgekeurd', 'Beheer', [wo.id], 'ingepland']);
-    assert.ok(na.logboek.some(l => /Goedgekeurd in Nieuw binnen: ingepland op/.test(l.tekst)));
+    assert.ok(na.logboek.some(l => /Goedgekeurd in Nieuw binnen: ingepland op [a-z]+dag \d+ [a-z]+, \d\d:\d\d/.test(l.tekst)));
     assert.equal((await post(`/api/beheer/nieuw/${a1.id}/goedkeuren`, { wijze: 'klant_kiest' })).status, 409, 'al beoordeeld');
     nb = wo;
 

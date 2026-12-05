@@ -145,7 +145,7 @@ export async function detail(nummer) {
   const rijen = [[t('soort'), soortTekst(r.soort)]];
   if (r.soort !== 'werkplaats' && r.postcode) rijen.push([t('adres'), [`${r.straat || ''} ${r.huisnummer || ''}`.trim(), `${(r.postcode || '').replace(/^(\d{4})([A-Z]{2})$/, '$1 $2')} ${r.plaats || ''}`.trim()].filter(Boolean).join(', ')]);
   if (r.klant_opmerking) rijen.push([t('opmerking'), r.klant_opmerking]);
-  if (r.prijsindicatie_cent > 0 && !['afgewezen', 'geannuleerd'].includes(r.status)) rijen.push([t('prijsindicatie'), h('span', {}, euro(r.prijsindicatie_cent), h('span', { class: 'zacht klein' }, ` · ${t('prijs_uitleg')}`))]);
+  if (r.prijsindicatie_cent > 0 && !['afgewezen', 'geannuleerd'].includes(r.status)) rijen.push([t('prijsindicatie'), h('span', {}, euro(r.prijsindicatie_cent), r.kortingscode && r.korting_cent > 0 ? h('span', { class: 'zacht klein' }, ` · ${t('met_korting', { code: r.kortingscode, bedrag: euro(r.korting_cent) })}`) : null, h('span', { class: 'zacht klein' }, ` · ${t('prijs_uitleg')}`))]);
   if (r.fast_lane) rijen.push([t('fast_lane'), t('ja')]);
   delen.push(h('section', { class: 'kaart' }, h('h2', {}, t('details')), h('dl', { class: 'acc-gegevens' }, rijen.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]))));
 

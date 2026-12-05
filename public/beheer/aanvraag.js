@@ -323,9 +323,13 @@ export async function scherm(ctx) {
   }
 
   function prijsKaart() {
+    // Opgeslagen zijn alleen de voorrijkosten, de korting en het totaal; wat er verder bij kwam (ophalen en brengen,
+    // Fast Lane) is het verschil. Zo telt de kaart op tot de indicatie.
+    const extraWat = [a.soort === 'ophalen_brengen' ? 'Ophalen en brengen' : null, a.fast_lane ? 'Fast Lane' : null].filter(Boolean);
+    const extra = a.prijsindicatie_cent != null ? a.prijsindicatie_cent + (a.korting_cent || 0) - (a.soort !== 'werkplaats' ? a.voorrijkosten_cent || 0 : 0) : null;
     const regels = [
       a.voorrijkosten_cent != null && a.soort !== 'werkplaats' ? ['Voorrijkosten', euro(a.voorrijkosten_cent)] : null,
-      a.fast_lane ? ['Fast Lane', 'ja'] : null,
+      extraWat.length && extra > 0 ? [extraWat.join(' en '), euro(extra)] : a.fast_lane ? ['Fast Lane', 'ja'] : null,
       a.kortingscode ? [`Kortingscode ${a.kortingscode}`, a.korting_cent ? `− ${euro(a.korting_cent)}` : 'geen korting'] : null,
     ].filter(Boolean);
     return h('section', { class: 'kaart kant-prijs', 'aria-labelledby': 'kant-prijs-kop' }, h('h2', { id: 'kant-prijs-kop' }, 'Prijsindicatie'),

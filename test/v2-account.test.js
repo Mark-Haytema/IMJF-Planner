@@ -238,6 +238,11 @@ test('v2: het klantaccount', { skip: !heeftDb && 'DATABASE_URL niet gezet' }, as
     assert.deepEqual(d.bijlagen.map(b => b.naam), ['rem.png'], 'alleen de foto\'s die de klant zelf stuurde');
     assert.equal(d.mag_annuleren, true);
     assert.equal(d.mag_garantie, false);
+    // De klant ziet welke kortingscode er op de prijsindicatie zit (en hoeveel).
+    assert.deepEqual([d.kortingscode, d.korting_cent], [null, 0]);
+    await db.q(`UPDATE aanvragen SET kortingscode='WELKOM10', korting_cent=250 WHERE id=$1`, [a.id]);
+    const metKorting = (await haal(`/aanvragen/${nummerA}`, 'ans')).data;
+    assert.deepEqual([metKorting.kortingscode, metKorting.korting_cent], ['WELKOM10', 250]);
     const tekst = JSON.stringify(d);
     for (const geheim of ['Geheime memo', 'instructies', 'token', 'memos']) assert.ok(!tekst.includes(geheim), `niet in de details: ${geheim}`);
     const beeld = await roep(`/api/account/aanvragen/${nummerA}/bijlagen/${foto.id}`, { als: 'ans' });

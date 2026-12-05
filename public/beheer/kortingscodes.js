@@ -30,7 +30,7 @@ async function lijst(ctx, teken) {
 
   const rijen = tonen.map(k => {
     const vol = k.maximum ? Math.min(100, Math.round((k.gebruikt / k.maximum) * 100)) : null;
-    return h('tr', { class: ['geldig', 'nog_niet'].includes(k.stand) ? '' : 'kant-rel-gedimd' },
+    return h('tr', { class: ['geldig', 'nog_niet'].includes(k.stand) ? '' : 'kant-rel-gedimd', 'data-code': k.code },
       h('td', {}, h('code', { class: 'kant-rel-code' }, k.code), k.omschrijving ? h('div', { class: 'zacht klein' }, k.omschrijving) : null),
       h('td', { class: 'kant-rel-getal' }, h('strong', {}, korting(k))),
       h('td', {}, geldigheid(k)),
@@ -78,7 +78,14 @@ async function codeVenster(teken, k) {
       if (actief) body.actief = actief.invoer.checked;
       return vraag(k ? `/beheer/kortingscodes/${k.id}` : '/beheer/kortingscodes', { method: k ? 'PUT' : 'POST', body });
     } });
-  if (uit) { toast(k ? 'Kortingscode opgeslagen.' : `Kortingscode ${uit.code} aangemaakt.`); teken(); }
+  if (uit) {
+    toast(k ? 'Kortingscode opgeslagen.' : `Kortingscode ${uit.code} aangemaakt.`);
+    // Na het opnieuw tekenen de focus op de rij van deze code (anders valt hij op de pagina terug, en moet je met het
+    // toetsenbord van boven af opnieuw zoeken).
+    await teken();
+    const code = uit.code || k?.code;
+    (document.querySelector(`tr[data-code="${CSS.escape(code || '')}"] button`) || document.querySelector('.kant-rel button.primair'))?.focus();
+  }
 }
 
 async function zetActief(teken, k, aan) {

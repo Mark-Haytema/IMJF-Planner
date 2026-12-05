@@ -21,7 +21,7 @@ De planner stuurt deze variabelen mee; een sjabloon gebruikt alleen wat het nodi
 
 | Variabele | Inhoud | Gevuld bij |
 |---|---|---|
-| `naam` | naam van de klant | altijd |
+| `naam` | voornaam van de klant (bij "Dhr. Jansen" en dergelijke de hele naam) | altijd |
 | `bedrijf` | IkMaakJeFiets | altijd |
 | `wat` | "het bezoek van onze monteur", "het ophalen van je fiets" of "het bezorgen van je fiets" | altijd |
 | `link` | planlink of volglink, wat bij het bericht hoort | altijd |

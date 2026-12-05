@@ -88,11 +88,34 @@ export function formulierVenster({ titel, intro = null, inhoud = [], velden = {}
       inhoud, melding,
       h('div', { class: 'kant-rel-vensterknoppen' }, h('button', { type: 'button', onclick: () => venster.close('nee') }, 'Annuleren'), ok));
     venster.append(form);
-    venster.addEventListener('close', () => { klaar(venster.returnValue === 'ja' ? uitkomst : null); venster.remove(); });
+    const opener = document.activeElement;
+    venster.addEventListener('close', () => { klaar(venster.returnValue === 'ja' ? uitkomst : null); venster.remove(); focusTerug(opener); });
     document.body.append(venster);
     venster.showModal();
     form.querySelector('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), textarea, select')?.focus();
   });
+}
+/**
+ * Na een venster de focus terug naar de knop die het opende. Vaak tekent het scherm zich daarna opnieuw (de knop is dan
+ * vervangen): dan een knop met dezelfde tekst in het werkvlak. Alleen zolang de focus nergens anders staat, en hooguit
+ * twee seconden lang (het opnieuw tekenen wacht op de server). Zo hoeft wie met het toetsenbord werkt niet van boven af
+ * opnieuw te beginnen.
+ */
+export function focusTerug(opener) {
+  if (!opener || opener === document.body) return;
+  const tekst = opener.textContent?.trim(), fk = opener.dataset?.fk;
+  let n = 0;
+  const probeer = () => {
+    const a = document.activeElement;
+    if (a && a !== document.body && a !== document.documentElement && a !== opener) return; // de gebruiker of het scherm zette de focus al
+    let doel = opener.isConnected ? opener : null;
+    if (!doel && fk) doel = document.querySelector(`#app [data-fk="${CSS.escape(fk)}"]`);
+    if (!doel && tekst) doel = [...document.querySelectorAll('#app button, #app a')].find(b => b.textContent.trim() === tekst && !b.disabled);
+    if (doel && doel !== a) doel.focus();
+    if (++n < 20 && (!doel || !doel.isConnected)) setTimeout(probeer, 100);
+    else if (n < 20 && opener.isConnected === false) setTimeout(probeer, 100); // het scherm kan nog een keer worden vervangen
+  };
+  setTimeout(probeer, 0);
 }
 export const vink = (label, aan = false, extra = {}) => {
   const invoer = h('input', { type: 'checkbox', checked: aan, ...extra });

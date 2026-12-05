@@ -23,6 +23,8 @@ services:
       BASE_URL: https://${DOMEIN}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       SESSION_SECRET: ${SESSION_SECRET}
+      # Versleutelt de sleutels van de koppelingen (Instellingen > Koppelingen). Zie deploy/KOPPELINGEN.md.
+      GEHEIMEN_SLEUTEL: ${GEHEIMEN_SLEUTEL:-}
       PORTAL_API_KEY: ${PORTAL_API_KEY}
       PORTAL_WEBHOOK_URL: ${PORTAL_WEBHOOK_URL:-}
       PORTAL_WEBHOOK_SECRET: ${PORTAL_WEBHOOK_SECRET:-}

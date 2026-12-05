@@ -55,9 +55,9 @@
 // Het portaal weigert een ticket dat al is beoordeeld (409) en meldt bij goedkeuren NIET zelf nog een werkorder bij de
 // planner aan: die staat er dan al (besluit.werkorder). De status van de afspraak gaat terug via meldPortaal
 // (src/berichten.js) naar <portaal>/api/planner/status.
-import { q } from './db.js';
+import { q, organisatie } from './db.js';
 import { Fout } from './auth.js';
-import { nuMoment } from './tijd.js';
+import { nuMoment, datumTekst } from './tijd.js';
 import { AFWACHTING_REDENEN, haalAanvraag, zetStatus, schrijfLog } from './aanvragen.js';
 import { haalBijlage } from './opslag.js';
 
@@ -290,7 +290,9 @@ const eigen = {
     // Eerst de werkorder aan de aanvraag hangen, dan de status: gaat dat laatste mis, dan haalt Nieuw binnen de werkorder weer weg.
     if (besluit.werkorder?.id) await q('UPDATE werkorders SET aanvraag_id=$2 WHERE id=$1', [besluit.werkorder.id, a.id]);
     await zetStatus(a.id, 'goedgekeurd', { door: wie, rol: 'kantoor' });
-    const hoe = { inplannen: `ingepland op ${besluit.datum} (${besluit.tijdvak})`, klant_kiest: 'de klant kiest zelf een moment', zonder_planning: 'zonder planning (werkplaats)' }[besluit.wijze];
+    // Leesbaar in het logboek: "maandag 7 december, 09:00 - 14:00" in plaats van de datum en de code van het tijdvak.
+    const tv = besluit.wijze === 'inplannen' ? (await organisatie(1)).instellingen.tijdvakken?.find(t => t.code === besluit.tijdvak) : null;
+    const hoe = { inplannen: `ingepland op ${besluit.datum ? datumTekst(besluit.datum) : ''}${tv?.label ? `, ${tv.label}` : besluit.tijdvak ? ` (${besluit.tijdvak})` : ''}`, klant_kiest: 'de klant kiest zelf een moment', zonder_planning: 'zonder planning (werkplaats)' }[besluit.wijze];
     await schrijfLog(a.id, `Goedgekeurd in Nieuw binnen: ${hoe}${besluit.werkorder ? `, werkorder ${besluit.werkorder.extern_ref}` : ''}`, { door: wie, rol: 'kantoor', soort: 'werkorder' });
     return { ok: true };
   },

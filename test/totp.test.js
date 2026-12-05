@@ -158,7 +158,9 @@ test('kantoor: inloggen met de tweede stap', { skip: !heeftDb && 'DATABASE_URL n
     const stap1 = await roep('/api/beheer/login', { body: ANNA });
     const ok = await roep('/api/beheer/login/code', { body: { bewijs: stap1.data.bewijs, herstelcode: herstel[0] } });
     assert.deepEqual([ok.status, ok.data.herstelcodes_over], [200, 9]);
-    assert.equal((await roep('/api/beheer/login/code', { body: { bewijs: stap1.data.bewijs, herstelcode: herstel[0] } })).status, 401);
+    const tweede = await roep('/api/beheer/login/code', { body: { bewijs: stap1.data.bewijs, herstelcode: herstel[0] } });
+    assert.equal(tweede.status, 401);
+    assert.match(tweede.data.fout || tweede.data.error || JSON.stringify(tweede.data), /herstelcode klopt niet of is al gebruikt/, 'melding over de herstelcode, niet over de app');
     // Nieuwe herstelcodes: met het wachtwoord; de oude vervallen.
     assert.equal((await roep('/api/beheer/tweestap/herstelcodes', { als: 'anna2', body: { wachtwoord: 'fout' } })).status, 401);
     const nieuw = (await roep('/api/beheer/tweestap/herstelcodes', { als: 'anna2', body: { wachtwoord: ANNA.wachtwoord } })).data.herstelcodes;

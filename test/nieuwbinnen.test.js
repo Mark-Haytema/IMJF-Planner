@@ -249,7 +249,7 @@ test('Nieuw binnen', { skip: !heeftDb && 'DATABASE_URL niet gezet' }, async t =>
     assert.deepEqual(b.map(x => x.soort), ['bevestiging', 'whatsapp']);
     assert.match(b[0].onderwerp, /dinsdag 17 november/);
     const details = (await haal(`/api/beheer/werkorders/${wo.id}/details`)).data;
-    assert.ok(details.geschiedenis.some(g => /Goedgekeurd en ingepland op 2026-11-17, middag/.test(g.tekst) && g.door === 'Beheer'));
+    assert.ok(details.geschiedenis.some(g => /Goedgekeurd en ingepland op dinsdag 17 november, \d\d:\d\d/.test(g.tekst) && g.door === 'Beheer'));
     assert.equal(details.geschiedenis.some(g => /Klant koos/.test(g.tekst)), false, 'het logboek zegt niet dat de klant koos');
     const rij = await stand(t1.id);
     assert.deepEqual([rij.status, rij.besluit.wijze, rij.besluit.datum, rij.besluit.tijdvak, rij.besluit.duur_min, rij.werkorder_id], ['goedgekeurd', 'inplannen', '2026-11-17', 'middag', 50, wo.id]);

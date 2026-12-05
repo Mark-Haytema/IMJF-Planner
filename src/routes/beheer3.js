@@ -83,7 +83,7 @@ beheer3.get('/systeem', eisBeheerder, veilig(async (_req, res) => {
     [(process.env.ADMIN_PASSWORD || '').length >= 12, 'Het algemene wachtwoord is minstens 12 tekens', 'Kies een langer ADMIN_PASSWORD.'],
     [(process.env.PORTAL_API_KEY || '').length >= 24, 'De API-sleutel voor het portaal is lang genoeg', 'Kies een PORTAL_API_KEY van minstens 24 tekens.'],
     [!!process.env.PORTAL_WEBHOOK_URL, 'Statusmeldingen naar het portaal staan aan (PORTAL_WEBHOOK_URL)', 'Het portaal hoort nu niets terug; het kan de status wel zelf opvragen.'],
-    [watiAan() && Object.keys(o.instellingen.whatsapp_sjablonen || {}).length > 0, 'WhatsApp via WATI staat aan en er zijn sjablonen gekozen', watiAan() ? 'Kies bij Instellingen per soort bericht het WATI-sjabloon.' : 'Zet WATI_API_URL en WATI_TOKEN als klanten ook via WhatsApp bericht moeten krijgen.'],
+    [watiAan() && Object.keys(o.instellingen.whatsapp_sjablonen || {}).length > 0, 'WhatsApp via WATI staat aan en er zijn sjablonen gekozen', watiAan() ? 'Kies bij Instellingen per soort bericht het WATI-sjabloon.' : 'Vul bij Instellingen > Koppelingen de gegevens van WATI in als klanten ook via WhatsApp bericht moeten krijgen.'],
     [!!o.instellingen.kantoor_email, 'Er is een e-mailadres voor kantoor ingesteld', 'Vul bij Instellingen een adres in voor meldingen aan kantoor.'],
   ].map(([ok, tekst, advies]) => ({ ok, tekst, advies: ok ? null : advies }));
   res.json({
@@ -113,7 +113,7 @@ beheer3.put('/werksoorten/:id/regels', veilig(async (req, res) => {
 beheer3.post('/systeem/testwhatsapp', eisBeheerder, veilig(async (req, res) => {
   const o = await organisatie(ORG), naar = waNummer(req.body.nummer), soort = String(req.body.soort || 'planlink');
   const sjabloon = o.instellingen.whatsapp_sjablonen?.[soort];
-  if (!watiAan()) throw new Fout(409, 'WATI is nog niet ingesteld: zet WATI_API_URL en WATI_TOKEN op de server.');
+  if (!watiAan()) throw new Fout(409, 'WATI is nog niet ingesteld: vul de gegevens in bij Instellingen > Koppelingen.');
   if (!naar) throw new Fout(400, 'Vul een geldig telefoonnummer in.');
   if (!sjabloon) throw new Fout(409, 'Voor dit soort bericht is bij Instellingen nog geen sjabloon gekozen.');
   const voorbeeld = { id: 0, organisatie_id: ORG, klant_naam: req.gebruiker.naam, extern_ref: 'TEST', token: 'voorbeeld', tijdvak_code: o.instellingen.tijdvakken[0]?.code, gepland_aankomst_min: 630, eta_min: 655, venster_van: 0, soort: 'stop' };

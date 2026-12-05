@@ -153,6 +153,17 @@ Het concept-token maakt het formulier zelf (bv. `crypto.randomUUID()` in de brow
 
 `import { wilmar, moneybird, paynl, plugandpay, aircall, ga4, stand } from '../integraties/index.js'`. Stand per dienst via `INTEGRATIE_WILMAR` enz.: `uit` (standaard; elke functie geeft `null`), `nagebootst` (geloofwaardig antwoord + regel in `integratie_log`), `echt` (fout "nog niet gebouwd"). Behandel `null` als "staat uit". Functies staan bovenaan elk bestand. `ga4.meldGebeurtenis` wordt al aangeroepen bij indienen en goedkeuren.
 
+### Koppelingen in het scherm (v3: `src/koppelingen.js`, `src/geheimen.js`)
+
+Kantoor (alleen een beheerder) vult bij **Instellingen > Koppelingen** de sleutels in van WATI, Moneybird, Aircall en Wilmar, kiest de stand en test de verbinding. Routes in `src/routes/kantoor-koppelingen.js` (`GET /api/beheer/koppelingen`, `PUT /koppelingen/:dienst`, `DELETE /koppelingen/:dienst/sleutel`, `POST /koppelingen/:dienst/test`), scherm in `public/beheer/koppelingen.js`.
+
+- **Een dienst toevoegen** (Pay.nl, Plug&Pay, GA4): één blok in `src/integraties/beschrijvingen.js` (velden, welke geheim zijn, omgevingsvariabele als vangnet, `test({ waarden, haal })`). Verder hoeft er niets te veranderen; de kaart verschijnt vanzelf.
+- **Waarden gebruiken** in een koppeling: `waardenVan('moneybird').waarden` (scherm vóór omgeving; geheimen per dienst niet gemengd). Nooit een waarde loggen; tekst van buiten eerst door `wisGeheimen(tekst, dienst)`.
+- **Stand**: `stand(dienst)` uit `integraties/gedeeld.js` volgt de keuze in het scherm (anders `INTEGRATIE_<DIENST>`). `echt` is in het scherm alleen te kiezen als `echt_gebouwd` in de beschrijving staat; voor Moneybird, Aircall en Wilmar nog niet.
+- **Opslag**: tabel `koppelingen` (geheimen per veld AES-256-GCM, dienst en veld als AAD), wijzigingen in `koppeling_wijzigingen` (alleen veldnamen). Sleutel uit `GEHEIMEN_SLEUTEL`, anders `SESSION_SECRET` (zie `deploy/KOPPELINGEN.md`). Geheugenkopie: `laadKoppelingen()` bij het starten en na elke wijziging (één proces).
+- **Testen**: alleen leesverzoeken, tien seconden, geen doorsturen, geen adressen in het eigen netwerk (behalve met `KOPPELINGEN_TESTADRESSEN=1` buiten productie, voor een nepdienst). Zie `test/v2-koppelingen.test.js`.
+- **Wilmar** (Api v2, `https://api.v2.wilmarinfo.nl`): `POST /api/v1/Account` met `{ apiKey, password }` geeft een toegangsbewijs (alleen in het geheugen, niet bewaard); de test vraagt `GET /api/v1/Stores/all` en laat kantoor de winkel (organisatie en filiaal) kiezen. Voor later: `Repairs/create`, `Repairs/{id}`, `Repairs/{id}/status`, `RepairStatuses`, `Customers`, `WebhookSubscriptions`, `Account/refresh`.
+
 ## Bouwstenen voor schermen (`/gedeeld.js`)
 
 Bestaand: `api(pad, { method, body })`, `h(tag, attrs, ...kinderen)`, `merk()`, `logoVan()`, `tokenUitPad()`. Nieuw (opmaak onder `/* == v2 gedeeld == */`):

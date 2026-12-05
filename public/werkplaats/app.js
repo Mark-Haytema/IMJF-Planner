@@ -256,16 +256,28 @@ function tekenDuur() {
 
 function tekenVandaag() {
   const v = bord.vandaag;
-  const regel = (item, soort) => {
-    const f = fietsVan(item.id);
-    if (!f) return null;
-    return h('li', {}, h('button', { type: 'button', class: `wp-vandaag-item ${soort}`, onclick: () => openPaneel(f.id) },
-      icoon(f.bus ? 'bus' : f.fast_lane ? 'bliksem' : 'fiets'),
-      h('span', { class: 'wp-vandaag-tekst' }, h('strong', {}, f.nummer), ` ${voornaamAchternaam(f.naam)}`, h('span', { class: 'wp-vandaag-reden' }, item.reden))));
+  // Eén regel per aanvraag (twee fietsen van Nina zijn één keer "komt binnen"), met het aantal fietsen erbij.
+  const perAanvraag = lijst => {
+    const groepen = new Map();
+    for (const item of lijst) {
+      const f = fietsVan(item.id);
+      if (!f) continue;
+      const sleutel = `${f.nummer}|${item.reden}`;
+      if (groepen.has(sleutel)) groepen.get(sleutel).aantal++;
+      else groepen.set(sleutel, { f, reden: item.reden, aantal: 1 });
+    }
+    return [...groepen.values()];
   };
-  const blok = (titel, lijst, soort, legeTekst) => h('div', { class: 'wp-vandaag-blok' },
-    h('h2', {}, titel, h('span', { class: 'wp-kolom-aantal' }, String(lijst.length))),
-    lijst.length ? h('ul', {}, lijst.map(i => regel(i, soort))) : h('p', { class: 'zacht wp-vandaag-leeg' }, legeTekst));
+  const regel = ({ f, reden, aantal }, soort) => h('li', {}, h('button', { type: 'button', class: `wp-vandaag-item ${soort}`, onclick: () => openPaneel(f.id) },
+    icoon(f.bus ? 'bus' : f.fast_lane ? 'bliksem' : 'fiets'),
+    h('span', { class: 'wp-vandaag-tekst' }, h('strong', {}, f.nummer), ` ${voornaamAchternaam(f.naam)}`,
+      h('span', { class: 'wp-vandaag-reden' }, aantal > 1 ? `${aantal} fietsen · ${reden.charAt(0).toLowerCase()}${reden.slice(1)}` : reden))));
+  const blok = (titel, lijst, soort, legeTekst) => {
+    const rijen = perAanvraag(lijst);
+    return h('div', { class: 'wp-vandaag-blok' },
+      h('h2', {}, titel, h('span', { class: 'wp-kolom-aantal', title: `${lijst.length} ${lijst.length === 1 ? 'fiets' : 'fietsen'}` }, String(lijst.length))),
+      rijen.length ? h('ul', {}, rijen.map(r => regel(r, soort))) : h('p', { class: 'zacht wp-vandaag-leeg' }, legeTekst));
+  };
   els.vandaag.replaceChildren(
     h('p', { class: 'wp-vandaag-datum' }, 'Vandaag', h('span', {}, bord.datum_tekst)),
     blok('Komt binnen', v.binnen, 'binnen', 'Er wordt niets meer verwacht.'),
@@ -511,7 +523,13 @@ async function vulPaneel() {
     memoBlok(d),
     tijdlijnBlok(d));
   paneel.inhoud.scrollTop = scroll;
-  if (paneel.innemen && d.fiets.fase === 'verwacht') paneel.inhoud.querySelector('.wp-innemen')?.scrollIntoView({ block: 'start' });
+  // Innemen: het blok in beeld ónder de vaste kop (anders valt het vinkje "dit is de goede fiets" erachter), en de focus
+  // op dat vinkje, zodat het ook met het toetsenbord meteen verder kan.
+  if (paneel.innemen && d.fiets.fase === 'verwacht') {
+    const blokEl = paneel.inhoud.querySelector('.wp-innemen');
+    const kopH = paneel.inhoud.querySelector('.wp-p-kop')?.offsetHeight || 0;
+    if (blokEl) { paneel.inhoud.scrollTop = Math.max(0, blokEl.offsetTop - kopH - 12); blokEl.querySelector('#wp-check')?.focus({ preventScroll: true }); }
+  }
 }
 
 const sluitKnop = () => h('button', { type: 'button', class: 'wp-p-sluit', onclick: () => sluitPaneel(), 'aria-label': 'Sluiten' }, icoon('kruis'));

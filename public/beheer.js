@@ -4,6 +4,7 @@ import { maakChat } from '/beheer/gesprek.js';
 import { maakNieuwBinnen } from '/beheer/nieuwbinnen.js';
 import { toast } from '/gedeeld.js';
 import { inlogScherm, mijnAccount } from '/beheer/inloggen.js';
+import { laadKoppelingen } from '/beheer/koppelingen.js';
 let huis = null; // huisstijl uit Instellingen (naam, kleur, logo); komt binnen terwijl het scherm al wordt opgebouwd
 const huisKlaar = merk().then(m => { huis = m; });
 
@@ -770,12 +771,12 @@ async function berichten() {
 async function instellingen() {
   // Alleen een beheerder heeft dit tabblad; wie er via het adres (#instellingen) op uitkomt, gaat naar Vandaag.
   if (ik?.rol !== 'beheerder') { tab = 'vandaag'; history.replaceState(null, '', location.pathname + location.search); tekenBalk(); return vandaagScherm(); }
-  const d = await api('/beheer/instellingen'), i = d.instellingen, motor = await api('/beheer/rekenmotor');
+  const d = await api('/beheer/instellingen'), i = d.instellingen, motor = await api('/beheer/rekenmotor'), kop = await laadKoppelingen({ uitgelogd: toonLogin });
   const naam = h('input', { value: d.naam }), adres = h('input', { value: d.depot_adres });
   const kleur = h('input', { type: 'color', value: i.merkkleur }), logo = h('input', { type: 'url', placeholder: 'https://...', value: i.logo_url || '' });
   const getal = k => h('input', { type: 'number', step: 'any', min: 0, value: i[k] });
   const g = Object.fromEntries(['sluit_uur', 'min_dagen_vooruit', 'max_dagen_vooruit', 'venster_min', 'snelheid_kmh', 'omrijfactor', 'parkeer_min', 'standaard_duur_min', 'pauze_min', 'vertraging_min', 'bewaar_maanden', 'weken_vooruit', 'herinnering_dagen', 'laad_start_min', 'laad_eind_min'].map(k => [k, getal(k)]));
-  const akkoord = h('input', { type: 'checkbox', checked: !!i.akkoord_verplicht }), dank = h('input', { type: 'checkbox', checked: !!i.bedankmail }), aanvraagMails = h('input', { type: 'checkbox', checked: !!Number(i.aanvraag_berichten ?? 1) }), wa = h('input', { value: i.whatsapp_nummer || '', placeholder: '06 12345678' });
+  const akkoord = h('input', { type: 'checkbox', checked: !!i.akkoord_verplicht }), dank = h('input', { type: 'checkbox', checked: !!i.bedankmail }), aanvraagMails = h('input', { type: 'checkbox', checked: !!Number(i.aanvraag_berichten ?? 1) }), soortVak = Object.fromEntries(['op_locatie', 'werkplaats', 'ophalen_brengen'].map(s => [s, h('input', { type: 'checkbox', checked: (Array.isArray(i.aanvraag_soorten) ? i.aanvraag_soorten : ['op_locatie', 'werkplaats']).includes(s) })])), wa = h('input', { value: i.whatsapp_nummer || '', placeholder: '06 12345678' });
   const sj = Object.fromEntries(Object.keys(WA_BERICHTEN).map(k => [k, h('input', { value: i.whatsapp_sjablonen?.[k] || '', placeholder: 'niet via WhatsApp' })]));
   const pUrl = h('input', { type: 'url', value: i.portaal_url || '', placeholder: 'https://portal.ikmaakjefiets.nl' }), pTicket = h('input', { type: 'url', value: i.portaal_ticket_url || '', placeholder: 'https://portal.ikmaakjefiets.nl/ticket/{referentie}' });
   const regelsEl = regelsEditor(i.regels, i, 'Per weekdag andere tijdvakken en sluittijden instellen');
@@ -795,7 +796,7 @@ async function instellingen() {
   const motorTekst = !motor.ingesteld ? 'de ingebouwde rekenmotor (VROOM_URL is niet ingesteld).' : motor.bereikbaar ? `VROOM op ${motor.adres} is bereikbaar.` : `VROOM op ${motor.adres} reageert niet; de ingebouwde rekenmotor neemt het over tot hij terug is.`;
 
   // Precies dezelfde inhoud als altijd: de server en de tests kennen deze vorm.
-  const inhoud = () => ({ naam: naam.value, depot_adres: adres.value, instellingen: { ...Object.fromEntries(Object.entries(g).map(([k, el]) => [k, Number(el.value)])), kantoor_email: kantoorMail.value, pauze_van: naarMin(pauzeVan.value), pauze_tot: naarMin(pauzeTot.value), auto_optimaliseer: autoOpt.checked ? 1 : 0, auto_vastzetten: autoVast.checked ? 1 : 0, merkkleur: kleur.value, logo_url: logo.value.trim(), tijdvakken: tv.filter(t => t.code.value.trim() && t.van.value && t.tot.value).map(t => ({ code: t.code.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_'), label: t.label.value || `${t.van.value} - ${t.tot.value}`, van: naarMin(t.van.value), tot: naarMin(t.tot.value), standaard: t.standaard.checked })), regels: regelsEl.waarde(), akkoord_verplicht: akkoord.checked ? 1 : 0, bedankmail: dank.checked ? 1 : 0, aanvraag_berichten: aanvraagMails.checked ? 1 : 0, review_url: reviewUrl.value.trim(), review_min_sterren: Number(reviewSterren.value), whatsapp_nummer: wa.value, portaal_url: pUrl.value, portaal_ticket_url: pTicket.value, whatsapp_sjablonen: Object.fromEntries(Object.entries(sj).map(([k, el]) => [k, el.value.trim()])) } });
+  const inhoud = () => ({ naam: naam.value, depot_adres: adres.value, instellingen: { ...Object.fromEntries(Object.entries(g).map(([k, el]) => [k, Number(el.value)])), kantoor_email: kantoorMail.value, pauze_van: naarMin(pauzeVan.value), pauze_tot: naarMin(pauzeTot.value), auto_optimaliseer: autoOpt.checked ? 1 : 0, auto_vastzetten: autoVast.checked ? 1 : 0, merkkleur: kleur.value, logo_url: logo.value.trim(), tijdvakken: tv.filter(t => t.code.value.trim() && t.van.value && t.tot.value).map(t => ({ code: t.code.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_'), label: t.label.value || `${t.van.value} - ${t.tot.value}`, van: naarMin(t.van.value), tot: naarMin(t.tot.value), standaard: t.standaard.checked })), regels: regelsEl.waarde(), akkoord_verplicht: akkoord.checked ? 1 : 0, bedankmail: dank.checked ? 1 : 0, aanvraag_berichten: aanvraagMails.checked ? 1 : 0, aanvraag_soorten: Object.keys(soortVak).filter(s => soortVak[s].checked), review_url: reviewUrl.value.trim(), review_min_sterren: Number(reviewSterren.value), whatsapp_nummer: wa.value, portaal_url: pUrl.value, portaal_ticket_url: pTicket.value, whatsapp_sjablonen: Object.fromEntries(Object.entries(sj).map(([k, el]) => [k, el.value.trim()])) } });
   // Geeft een waarschuwing terug als er wel is opgeslagen maar iets niet lukte; gooit een fout als er niets is opgeslagen.
   const bewaar = async () => {
     const u = await api('/beheer/instellingen', { method: 'PUT', body: inhoud() });
@@ -854,6 +855,10 @@ async function instellingen() {
     { id: 'klant', naam: 'Klant en berichten', icoon: 'klant',
       intro: ['Wat de klant van jullie hoort en ziet, van uitnodiging tot bedankje. Welke berichten ook via WhatsApp gaan kies je op het tabblad ', instNaarDeel('whatsapp', 'WhatsApp'), '; wat er is verstuurd zie je bij ', instNaar('berichten'), '.'],
       kaarten: [
+        K('Aanvraagformulier', 'Wat een klant op het formulier kan kiezen. Kantoor en partners kunnen altijd alle drie de soorten aanmaken.',
+          V(null, soortVak.op_locatie, 'De monteur komt bij de klant langs.', 'Bij de klant op locatie'),
+          V(null, soortVak.werkplaats, 'De klant brengt de fiets zelf; geen voorrijkosten.', 'In de werkplaats'),
+          V(null, soortVak.ophalen_brengen, 'Wij halen de fiets op en brengen hem terug. Staat standaard uit. Minstens één soort moet aan staan.', 'Ophalen en terugbrengen')),
         K('Berichten bij een aanvraag', 'Portaal v2: de mails die een klant of partner krijgt over zijn aanvraag, vóórdat er een afspraak is.',
           V(null, aanvraagMails, 'Bevestiging van ontvangst, in afwachting, afgewezen, geannuleerd, "je kunt je fiets brengen" en "je fiets staat klaar". Uit = kantoor laat het zelf weten. Het adres en de openingstijden van de werkplaats stel je in bij Regio\'s, onder Servicegebied.', 'E-mails over aanvragen versturen')),
         K('Tijdvak en vertraging', null, velden(
@@ -885,6 +890,10 @@ async function instellingen() {
         K('Meldingen aan kantoor', null, velden(
           V('E-mailadres van kantoor', kantoorMail, 'Hier komt een bericht bij een niet gelukt bezoek, bij een melding van een monteur en elke dag na het sluitmoment een overzicht voor morgen (alleen als er iets te doen is).'))),
       ] },
+    // v3: de sleutels van de software waarmee de planner praat. Eigen knoppen per kaart (public/beheer/koppelingen.js), los van de balk Opslaan.
+    { id: 'koppelingen', naam: 'Koppelingen', icoon: 'koppelingen',
+      intro: ['De sleutels van de software waarmee de planner praat: WhatsApp (WATI), Moneybird, Aircall en Wilmar. Per dienst sla je op, test je de verbinding en kies je de stand. Een sleutel wordt versleuteld bewaard en is na het opslaan niet meer in te zien.'],
+      kaarten: kop.kaarten },
   ])];
 }
 
@@ -1413,14 +1422,15 @@ new MutationObserver(() => {
   nr.append(h('a', { class: 'kant-nb-link', href: `#aanvraag/${m[1]}`, 'data-nummer': m[1], 'data-fk': 'nb-aanvraag' }, 'Hele aanvraag'));
 }).observe(nieuwBinnen.el, { childList: true, subtree: true });
 
-// Zoek overal. De namen van de zes tabbladen van Instellingen staan hier nog een keer (zie instellingen()); de woorden erachter helpen bij het vinden.
+// Zoek overal. De namen van de tabbladen van Instellingen staan hier nog een keer (zie instellingen()); de woorden erachter helpen bij het vinden.
 const VAAK = ['vandaag', 'aanvragen', 'planning', 'werkorders', 'gesprekken', 'meldingen', 'ritten'];
 const TREFWOORD = { vandaag: 'dashboard overzicht start nieuw binnen beoordelen goedkeuren', planning: 'planbord dag kaart route', ritten: 'vaste week afwezigheid openzetten', regios: 'postcodes werkgebied servicegebied', monteurs: 'voertuigen bussen pincode', werksoorten: 'klussen duur boekregels',
   rapport: 'cijfers beoordelingen csv', gesprekken: 'chat berichten monteurs team', berichten: 'e-mail mail logboek portaal', meldingen: 'team feedback', gebruikers: 'accounts wachtwoord tweede stap', systeem: 'fouten versie rekenmotor testbericht',
   aanvragen: 'reparaties tickets overzicht nieuwe aanvraag telefoon aanmaken', klanten: 'klantenbestand fietsen', partners: 'fietsenzaken lease zakelijk', kortingscodes: 'korting actie code', garantie: 'garantieaanvragen klacht',
   account: 'mijn account tweede stap authenticator code herstelcodes wachtwoord' };
 const INST_DELEN = [['bedrijf', 'Bedrijf en huisstijl', 'naam depot kleur logo'], ['boeken', 'Tijdvakken en boekregels', 'sluittijd dagen vooruit'], ['ritten', 'Ritten en route', 'pauze reistijd laden optimaliseren vastzetten'],
-  ['klant', 'Klant en berichten', 'herinnering akkoord bedankmail review google sterren vertraging aanvraag bevestiging mails'], ['whatsapp', 'WhatsApp', 'wati sjablonen nummer'], ['portaal', 'Portaal en kantoor', 'koppeling ticket e-mailadres']];
+  ['klant', 'Klant en berichten', 'aanvraagformulier soorten op locatie werkplaats ophalen brengen herinnering akkoord bedankmail review google sterren vertraging aanvraag bevestiging mails'], ['whatsapp', 'WhatsApp', 'wati sjablonen nummer'], ['portaal', 'Portaal en kantoor', 'koppeling ticket e-mailadres'],
+  ['koppelingen', 'Koppelingen', 'api sleutel token wati whatsapp moneybird aircall wilmar boekhouding telefonie werkplaatssoftware']];
 // v2: aanvragen in "Zoek overal". zoek.js vraagt de server alleen naar werkorders, ritten en monteurs; hier zoekt beheer.js
 // zelf mee in de aanvragen (zelfde tekst, kort na de laatste toets) en geeft de treffers via schermen() door. Zijn ze binnen,
 // dan laat een nieuw input-event het venster opnieuw tekenen.
@@ -1484,6 +1494,7 @@ const INST_ICOON = {
   klant: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 8l7.5 5.5L19.5 8"/>',
   whatsapp: ICOON.berichten + '<path d="M9.3 9.6c.2 2.6 2.2 4.6 4.9 4.9"/>',
   portaal: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  koppelingen: '<circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16.5 6.5l2.5 2.5M14 9l2 2"/>',
   zoek: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   vink: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
 };

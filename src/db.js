@@ -75,6 +75,9 @@ export const STANDAARD_INSTELLINGEN = {
   voorrijkosten_cent: 2995,     // voorrijkosten op locatie als de regio zelf geen bedrag heeft
   ophalen_brengen_cent: 1500,   // bovenop de voorrijkosten bij ophalen en terugbrengen
   fast_lane_cent: 2500,         // toeslag voor Fast Lane (eerder aan de beurt)
+  // v2 (src/routes/aanvraag.js): welke soorten het openbare aanvraagformulier aanbiedt (en bij indienen toestaat), in deze
+  // volgorde. Toegestaan: 'op_locatie', 'werkplaats', 'ophalen_brengen'. Kantoor en partners houden altijd alle drie.
+  aanvraag_soorten: ['op_locatie', 'werkplaats'],
   // v2 (src/aanvraagberichten.js): berichten aan de klant rond een aanvraag.
   aanvraag_berichten: 1,        // bevestiging, vraag van kantoor, afgewezen, fiets klaar, geannuleerd (0 = uit)
   werkplaats_adres: '',         // waar de klant zijn fiets brengt en ophaalt; leeg = het adres van het depot

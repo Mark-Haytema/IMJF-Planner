@@ -364,7 +364,7 @@ function voorKlant(a, garantie = []) {
   return {
     nummer: a.nummer, status: a.status, soort: a.soort, aangemaakt_op: a.aangemaakt_op, afgerond_op: a.afgerond_op, bron: a.bron,
     straat: a.straat, huisnummer: a.huisnummer, postcode: a.postcode, plaats: a.plaats, klant_opmerking: a.klant_opmerking,
-    prijsindicatie_cent: a.prijsindicatie_cent, fast_lane: a.fast_lane, garantie: a.garantie, reden: a.status === 'afgewezen' ? a.reden : null,
+    prijsindicatie_cent: a.prijsindicatie_cent, kortingscode: a.kortingscode || null, korting_cent: a.korting_cent || 0, fast_lane: a.fast_lane, garantie: a.garantie, reden: a.status === 'afgewezen' ? a.reden : null,
     klant_status: a.klant_status,
     fietsen: a.fietsen.map(f => ({ id: f.id, fiets_id: f.fiets_id, merk: f.merk, model: f.model, type: f.type, klacht: f.klacht, fase: f.werkplaats_fase })),
     bijlagen: a.bijlagen.filter(b => b.rol === 'klant').map(b => ({ id: b.id, soort: b.soort, mime: b.mime, naam: b.naam, grootte: b.grootte })),

@@ -7,6 +7,8 @@
 //   nagebootst  doet alsof: een geloofwaardig antwoord, en een regel in integratie_log, zonder één aanroep naar buiten
 //   echt        de echte dienst. Nog niet gebouwd: gooit een duidelijke fout "nog niet gebouwd"
 // De rest van v2 weet niet welke stand er draait; behandel null als "deze koppeling staat uit".
+// Sinds de koppelingen in het scherm staan (src/koppelingen.js) kiest kantoor de stand ook daar; dat gaat vóór de omgeving.
+// 'echt' is in het scherm alleen te kiezen voor een dienst waarvan de echte functies er zijn (beschrijvingen.js: echt_gebouwd).
 //
 //   stand(dienst)                                      -> 'uit' | 'nagebootst' | 'echt'
 //   koppeling(dienst, { functie: { nagebootst, echt } }) -> een object met die functies, die de stand volgen en loggen
@@ -16,7 +18,14 @@ import { q } from '../db.js';
 export const STANDEN = ['uit', 'nagebootst', 'echt'];
 export const DIENSTEN = ['wilmar', 'moneybird', 'paynl', 'plugandpay', 'aircall', 'ga4'];
 
+// De stand die kantoor bij Instellingen > Koppelingen kiest, gaat vóór de omgeving. src/koppelingen.js meldt zich hier aan
+// (zo hoeft deze module die niet te importeren); zonder die module, of zonder keuze in het scherm, geldt de omgeving.
+let standBron = null;
+export const zetStandBron = fn => { standBron = fn; };
+
 export function stand(dienst) {
+  const gekozen = standBron?.(dienst);
+  if (STANDEN.includes(gekozen)) return gekozen;
   const s = String(process.env[`INTEGRATIE_${dienst.toUpperCase()}`] || 'uit').trim().toLowerCase();
   return STANDEN.includes(s) ? s : 'uit';
 }
@@ -42,7 +51,7 @@ export async function logAanroep({ dienst, wat, stand: s, uitkomst, duur_ms = nu
 }
 
 export class NogNietGebouwd extends Error {
-  constructor(dienst, wat) { super(`De koppeling met ${dienst} (${wat}) is nog niet gebouwd. Zet INTEGRATIE_${dienst.toUpperCase()} op uit of nagebootst.`); this.status = 501; }
+  constructor(dienst, wat) { super(`De koppeling met ${dienst} (${wat}) is nog niet gebouwd. Zet de stand bij Instellingen > Koppelingen (of INTEGRATIE_${dienst.toUpperCase()}) op uit of nagebootst.`); this.status = 501; }
 }
 
 /**
