@@ -97,7 +97,7 @@ before(async () => {
   if (!heeftDb) return;
   db = await import('../src/db.js');
   tijd = await import('../src/tijd.js');
-  await db.db().query('DROP TABLE IF EXISTS geblokkeerd, voertuigen, fouten, meldingen, toestand, gebruikers, gebeurtenissen, weekindeling, afwezigheid, fotos, berichten, posities, werkorders, ritten, werksoorten, regios, monteurs, organisaties CASCADE');
+  await db.db().query('DROP TABLE IF EXISTS monteurberichten, geblokkeerd, voertuigen, fouten, meldingen, toestand, gebruikers, gebeurtenissen, weekindeling, afwezigheid, fotos, berichten, posities, werkorders, ritten, werksoorten, regios, monteurs, organisaties CASCADE');
   tijd.zetKlok('2026-11-19T10:00'); // donderdag
   const { maakApp } = await import('../src/server.js');
   const app = await maakApp();
@@ -161,7 +161,7 @@ test('soorten werk in de praktijk', { skip: !heeftDb && 'DATABASE_URL niet gezet
     assert.deepEqual((await plan(repHaarlem)).dagen, [], 'voor reparatie rijdt er niemand in Haarlem');
     // de uitnodiging past bij het soort werk, in de je-vorm
     const mails = await berichten('planlink');
-    assert.match(mails.find(m => m.klant_naam === 'Ophalen Haarlem').tekst, /^Hoi Ophalen Haarlem,\n\nJe kunt nu zelf een dag en tijdvak kiezen voor het ophalen van je fiets:/);
+    assert.match(mails.find(m => m.klant_naam === 'Ophalen Haarlem').tekst, /^Hoi Ophalen,\n\nJe kunt nu zelf een dag en tijdvak kiezen voor het ophalen van je fiets:/);
     assert.match(mails.find(m => m.klant_naam === 'Brengen Amsterdam').tekst, /voor het bezorgen van je fiets/);
     assert.match(mails.find(m => m.klant_naam === 'Reparatie Amsterdam').tekst, /voor het bezoek van onze monteur/);
     assert.equal(mails[0].onderwerp, 'Plan jouw afspraak eenvoudig in!');
@@ -269,7 +269,7 @@ test('soorten werk in de praktijk', { skip: !heeftDb && 'DATABASE_URL niet gezet
       assert.equal(gezien[0].auth, 'Bearer geheim-token', 'een geplakt "Bearer " wordt niet verdubbeld');
       assert.equal(gezien[0].body.template_name, 'imjf_uitnodiging');
       const par = Object.fromEntries(gezien[0].body.parameters.map(x => [x.name, x.value]));
-      assert.deepEqual([par.naam, par.bedrijf, par.wat, par.referentie], ['Wati Klant', 'IkMaakJeFiets', 'het ophalen van je fiets', 'W-1']);
+      assert.deepEqual([par.naam, par.bedrijf, par.wat, par.referentie], ['Wati', 'IkMaakJeFiets', 'het ophalen van je fiets', 'W-1']);
       assert.ok(par.link.endsWith(`/plan/${k1.token}`));
       assert.equal(par.datum, undefined, 'lege variabelen gaan niet mee');
       const log = (await berichten('whatsapp')).find(b => b.klant_naam === 'Wati Klant');

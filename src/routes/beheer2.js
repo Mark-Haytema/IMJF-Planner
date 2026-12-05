@@ -16,13 +16,14 @@ const ORG = 1;
 beheer2.get('/ik', (req, res) => res.json(req.gebruiker));
 
 // ---- Gebruikers (alleen een beheerder) ---------------------------------------------------------
-const veiligeGebruiker = g => ({ id: g.id, naam: g.naam, email: g.email, rol: g.rol, actief: g.actief, laatst_ingelogd: g.laatst_ingelogd });
+const veiligeGebruiker = g => ({ id: g.id, naam: g.naam, email: g.email, rol: g.rol, actief: g.actief, laatst_ingelogd: g.laatst_ingelogd, tweede_stap: !!g.totp_actief });
 function controleer(b, nieuw) {
   const naam = String(b.naam || '').trim(), email = String(b.email || '').trim().toLowerCase();
   if (!naam) throw new Fout(400, 'Vul een naam in');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Fout(400, 'Vul een geldig e-mailadres in');
   if ((nieuw || b.wachtwoord) && String(b.wachtwoord || '').length < 10) throw new Fout(400, 'Het wachtwoord moet minstens 10 tekens zijn');
-  return { naam, email, rol: b.rol === 'beheerder' ? 'beheerder' : 'planner', actief: b.actief !== false };
+  // v2: de rol werkplaats ziet alleen het werkplaatsbord (zie eisBeheer en eisRol in src/auth.js).
+  return { naam, email, rol: ['beheerder', 'werkplaats'].includes(b.rol) ? b.rol : 'planner', actief: b.actief !== false };
 }
 async function nogEenBeheerder(behalveId) {
   const [{ n }] = await q(`SELECT count(*)::int AS n FROM gebruikers WHERE rol='beheerder' AND actief AND id <> $1`, [behalveId]);

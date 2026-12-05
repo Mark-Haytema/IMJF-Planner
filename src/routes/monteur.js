@@ -1,11 +1,15 @@
 // De monteur-pagina: route van vandaag, stops afmelden en locatie delen.
+// Sinds 0.15 ook: de week vooruit, het dagoverzicht, berichten met kantoor en eerdere bezoeken bij een klant.
 import { Router } from 'express';
 import { q, organisatie } from '../db.js';
 import { veilig, Fout, eisMonteur, teken, zetCookie, gelijk, beperk } from '../auth.js';
 import { berekenEta } from '../planning.js';
-import { stuurKlantbericht, meldPortaal, meldKantoor, waLink } from '../berichten.js';
-import { nu, minTekst, datumTekst } from '../tijd.js';
+import { stuurKlantbericht, meldPortaal, meldKantoor, waLink, klantVenster } from '../berichten.js';
+import { nu, nuMoment, lokaal, datumPlus, minTekst, datumTekst } from '../tijd.js';
 import { log } from '../logboek.js';
+import { schoonHandtekening } from '../akkoord.js';
+import { werkorderAfgerond } from '../aanvragen.js';
+import { gesprek, plaatsBericht, telOngelezen, markeerGelezen, schoonBericht, eigenWerkorder, alsId } from '../monteurberichten.js';
 
 export const monteur = Router();
 
@@ -33,7 +37,8 @@ monteur.get('/vandaag', veilig(async (req, res) => {
   const [m] = await q('SELECT naam FROM monteurs WHERE id=$1', [req.monteurId]);
   const n = nu();
   const rit = await ritVanVandaag(req.monteurId);
-  if (!rit) return res.json({ naam: m.naam, datum_tekst: datumTekst(n.datum), rit: null, stops: [] });
+  const ongelezen = await telOngelezen(req.monteurId, 'kantoor');
+  if (!rit) return res.json({ naam: m.naam, datum_tekst: datumTekst(n.datum), rit: null, stops: [], ongelezen_berichten: ongelezen });
   await berekenEta(rit.id);
   const o = await organisatie(rit.organisatie_id);
   const stops = await q(
@@ -46,6 +51,7 @@ monteur.get('/vandaag', veilig(async (req, res) => {
     rit: { id: rit.id, status: rit.status, start: minTekst(rit.start_min), eind: minTekst(rit.eind_min),
       pauze: rit.pauze_min > 0 && rit.pauze_start_min != null ? { na_min: rit.pauze_start_min, tekst: `${minTekst(rit.pauze_start_min)} - ${minTekst(rit.pauze_start_min + rit.pauze_min)}` } : null },
     depot: { adres: o.depot_adres, lat: o.depot_lat, lon: o.depot_lon }, akkoord_verplicht: !!o.instellingen.akkoord_verplicht,
+    ongelezen_berichten: ongelezen,
     stops: stops.map(s => ({
       whatsapp_url: waLink(s.telefoon, `Hoi ${s.klant_naam || ''}, hier is ${m.naam} van ${o.naam}. `),
       ...s, gepland: minTekst(s.gepland_aankomst_min), verwacht: minTekst(s.eta_min ?? s.gepland_aankomst_min),
@@ -59,7 +65,7 @@ monteur.post('/rit/start', veilig(async (req, res) => {
   if (!rit) throw new Fout(404, 'Geen rit vandaag');
   if (rit.status === 'onderweg') return res.json({ ok: true });
   if (rit.status !== 'vastgezet') throw new Fout(409, 'De rit is nog niet vastgezet door kantoor.');
-  await q(`UPDATE ritten SET status='onderweg', gestart_op=now() WHERE id=$1`, [rit.id]);
+  await q(`UPDATE ritten SET status='onderweg', gestart_op=$2 WHERE id=$1`, [rit.id, nuMoment()]);
   await berekenEta(rit.id);
   res.json({ ok: true });
 }));
@@ -91,7 +97,8 @@ monteur.post('/stop/:id/:actie', veilig(async (req, res, next) => {
   switch (req.params.actie) {
     case 'onderweg':
       if (wo.status !== 'ingepland') throw new Fout(409, 'Deze stop is al gestart of afgemeld');
-      await q(`UPDATE werkorders SET status='ingepland' WHERE rit_id=$1 AND status='onderweg'`, [rit.id]);
+      // Een andere stop die als "onderweg" stond gaat terug naar ingepland; ook dat hoort het portaal te weten.
+      for (const terug of await q(`UPDATE werkorders SET status='ingepland' WHERE rit_id=$1 AND status='onderweg' RETURNING id`, [rit.id])) meldPortaal(terug.id);
       await q(`UPDATE werkorders SET status='onderweg' WHERE id=$1`, [wo.id]);
       await stuurKlantbericht(wo, 'onderweg');
       break;
@@ -110,8 +117,10 @@ monteur.post('/stop/:id/:actie', veilig(async (req, res, next) => {
       let akkoord = null;
       if (!mislukt) {
         const a = req.body.akkoord, o = await organisatie(rit.organisatie_id);
+        // De handtekening (optioneel) is een kleine PNG; iets anders of iets groters wordt geweigerd voordat er iets is opgeslagen.
+        const handtekening = schoonHandtekening(a?.handtekening);
         const [ws] = wo.werksoort_id ? await q('SELECT soort FROM werksoorten WHERE id=$1', [wo.werksoort_id]) : [];
-        if (a && String(a.naam || '').trim()) akkoord = { uitgevoerd: a.uitgevoerd !== false, werkt: a.werkt !== false, toelichting: String(a.toelichting || '').trim().slice(0, 1000) || null, naam: String(a.naam).trim().slice(0, 120), verklaard: a.verklaard === true, op: new Date().toISOString() };
+        if (a && String(a.naam || '').trim()) akkoord = { uitgevoerd: a.uitgevoerd !== false, werkt: a.werkt !== false, toelichting: String(a.toelichting || '').trim().slice(0, 1000) || null, naam: String(a.naam).trim().slice(0, 120), verklaard: a.verklaard === true, op: new Date().toISOString(), ...(handtekening ? { handtekening } : {}) };
         // Bij ophalen valt er nog niets te verklaren; bij een reparatie of bij afleveren wel.
         if (o.instellingen.akkoord_verplicht && ws?.soort !== 'ophalen' && !(akkoord?.verklaard)) throw new Fout(400, 'Laat de klant de akkoordverklaring invullen: naam en akkoord zijn verplicht.');
         if (akkoord) await q('UPDATE werkorders SET akkoord=$2 WHERE id=$1', [wo.id, JSON.stringify(akkoord)]);
@@ -128,6 +137,7 @@ monteur.post('/stop/:id/:actie', veilig(async (req, res, next) => {
   await log(wo.id, `${wat} (${minTekst(n.min)})`, ik?.naam || 'monteur');
   if (req.params.actie === 'niet_gelukt') meldKantoor(`Bezoek niet gelukt: ${wo.klant_naam}`, `${ik?.naam || 'De monteur'} meldde om ${minTekst(n.min)} dat het bezoek bij ${wo.klant_naam} (${wo.extern_ref}) niet is gelukt.\nReden: ${String(req.body.reden || '').slice(0, 300)}\n\nOpen de werkorder om een nieuwe afspraak klaar te zetten.`);
   if (req.params.actie === 'klaar' && (await organisatie(rit.organisatie_id)).instellingen.bedankmail) await stuurKlantbericht(wo, 'afgerond');
+  if (req.params.actie === 'klaar') await werkorderAfgerond(wo.id); // v2: de aanvraag erboven afronden als dat kan (gooit nooit)
   await berekenEta(rit.id);
   meldPortaal(wo.id);
   res.json({ ok: true });
@@ -167,6 +177,121 @@ monteur.post('/melding', eisMonteur, veilig(async (req, res) => {
   if (!tekst) throw new Fout(400, 'Schrijf kort op wat er aan de hand is.');
   const woId = Number(req.body.werkorder_id) || null;
   await q('INSERT INTO meldingen (van, rol, tekst, werkorder_id) VALUES ($1,$2,$3,$4)', [req.monteurNaam, 'monteur', tekst, woId]);
+  // Sinds 0.15 staat de melding ook in het gesprek met kantoor, zodat kantoor daar kan antwoorden.
+  const wo = await eigenWerkorder(req.monteurId, woId);
+  await plaatsBericht({ monteurId: req.monteurId, van: 'monteur', afzender: req.monteurNaam, tekst, werkorderId: wo?.id ?? null });
   meldKantoor(`Melding van ${req.monteurNaam}`, tekst);
   res.status(201).json({ ok: true });
+}));
+
+// ---- Versie 0.15: de week vooruit, het dagoverzicht, berichten met kantoor, eerder bij deze klant ----
+
+/** De zeven dagen na vandaag: rijdt de monteur, hoe laat, hoeveel stops en waar ongeveer. */
+monteur.get('/vooruit', veilig(async (req, res) => {
+  const vandaag = nu().datum, van = datumPlus(vandaag, 1), tot = datumPlus(vandaag, 7);
+  const ritten = await q(
+    `SELECT r.id, r.datum, r.status, r.start_min, r.eind_min,
+            (SELECT string_agg(x.naam, ', ' ORDER BY x.naam) FROM regios x WHERE x.id = r.regio_id OR x.id = ANY(r.extra_regio_ids)) AS regio,
+            (SELECT count(*)::int FROM werkorders w WHERE w.rit_id = r.id AND w.status <> 'geannuleerd') AS stops,
+            (SELECT min(w.gepland_aankomst_min) FROM werkorders w WHERE w.rit_id = r.id AND w.status <> 'geannuleerd') AS eerste
+       FROM ritten r WHERE r.monteur_id=$1 AND r.datum BETWEEN $2 AND $3`, [req.monteurId, van, tot]);
+  const plaatsen = ritten.length ? await q(
+    `SELECT rit_id, plaats FROM werkorders WHERE rit_id = ANY($1) AND status <> 'geannuleerd' AND plaats IS NOT NULL ORDER BY volgorde NULLS LAST, id`, [ritten.map(r => r.id)]) : [];
+  const weg = await q('SELECT van, tot FROM afwezigheid WHERE monteur_id=$1 AND van <= $3 AND tot >= $2', [req.monteurId, van, tot]);
+  const dagen = [];
+  for (let d = van; d <= tot; d = datumPlus(d, 1)) {
+    const r = ritten.find(x => x.datum === d);
+    // Hooguit drie verschillende plaatsnamen, in de volgorde van de route.
+    const namen = [];
+    for (const p of plaatsen.filter(x => r && x.rit_id === r.id)) {
+      const naam = p.plaats.trim();
+      if (naam && namen.length < 3 && !namen.some(x => x.toLowerCase() === naam.toLowerCase())) namen.push(naam);
+    }
+    dagen.push({
+      datum: d, datum_tekst: datumTekst(d), afwezig: weg.some(a => a.van <= d && a.tot >= d),
+      rit: r ? { id: r.id, status: r.status, start: minTekst(r.start_min), eind: minTekst(r.eind_min), regio: r.regio || null, stops: r.stops,
+        eerste: r.eerste != null ? minTekst(r.eerste) : null, definitief: ['vastgezet', 'onderweg', 'klaar'].includes(r.status), plaatsen: namen } : null,
+    });
+  }
+  res.json({ dagen });
+}));
+
+/** Hoe ging de dag: stops, op tijd, werktijd, foto's en wat klanten ervan vonden. */
+monteur.get('/dagoverzicht', veilig(async (req, res) => {
+  const n = nu(), rit = await ritVanVandaag(req.monteurId);
+  const o = await organisatie(rit?.organisatie_id ?? 1);
+  const stops = rit ? await q(
+    `SELECT w.status, w.aankomst_min, w.vertrek_min, w.gepland_aankomst_min, w.venster_van, (SELECT count(*)::int FROM fotos f WHERE f.werkorder_id = w.id) AS fotos
+       FROM werkorders w WHERE w.rit_id=$1 AND w.status <> 'geannuleerd'`, [rit.id]) : [];
+  const afgemeld = stops.filter(s => ['afgerond', 'niet_gelukt'].includes(s.status));
+  // Op tijd: aangekomen binnen het uur dat bij vastzetten aan de klant is gemeld (dezelfde maat als in de rapportage van kantoor).
+  const opTijd = afgemeld.filter(s => {
+    const v = klantVenster({ ...s, eta_min: null }, o.instellingen);
+    return v != null && s.aankomst_min != null && s.aankomst_min >= v.van - 1 && s.aankomst_min <= v.tot;
+  }).length;
+  // Beoordelingen van vandaag: op de stops van vandaag, en wat vandaag nog binnenkwam over een eerdere rit.
+  const beoordelingen = await q(
+    `SELECT w.klant_naam, w.beoordeling, w.beoordeling_tekst FROM werkorders w JOIN ritten r ON r.id = w.rit_id
+      WHERE r.monteur_id=$1 AND w.beoordeling IS NOT NULL AND (r.datum = $2 OR (w.beoordeeld_op AT TIME ZONE 'Europe/Amsterdam')::date = $2::date)
+      ORDER BY w.beoordeeld_op DESC NULLS LAST, w.id DESC LIMIT 50`, [req.monteurId, n.datum]);
+  const [dertig] = await q(
+    `SELECT round(avg(w.beoordeling), 1)::float AS gemiddelde, count(*)::int AS aantal FROM werkorders w JOIN ritten r ON r.id = w.rit_id
+      WHERE r.monteur_id=$1 AND r.datum BETWEEN $2 AND $3 AND w.beoordeling IS NOT NULL`, [req.monteurId, datumPlus(n.datum, -30), n.datum]);
+  res.json({
+    datum_tekst: datumTekst(n.datum),
+    rit: rit ? { status: rit.status, gestart: rit.gestart_op ? minTekst(lokaal(rit.gestart_op).min) : null } : null,
+    stops: stops.length, afgerond: stops.filter(s => s.status === 'afgerond').length, niet_gelukt: stops.filter(s => s.status === 'niet_gelukt').length,
+    open: stops.length - afgemeld.length, op_tijd: opTijd,
+    werk_min: afgemeld.reduce((t, s) => t + (s.aankomst_min != null && s.vertrek_min != null ? Math.max(0, s.vertrek_min - s.aankomst_min) : 0), 0),
+    fotos: stops.reduce((t, s) => t + s.fotos, 0),
+    // Van de klant alleen de voornaam: de monteur hoeft achteraf niet de volledige naam terug te zien.
+    beoordelingen: beoordelingen.map(b => ({ klant: String(b.klant_naam || '').trim().split(/\s+/)[0] || 'Klant', score: b.beoordeling, tekst: b.beoordeling_tekst })),
+    laatste_30_dagen: { gemiddelde: dertig.gemiddelde, aantal: dertig.aantal },
+  });
+}));
+
+/** Het gesprek met kantoor. Ophalen zet nog niets op gelezen; dat doet het scherm zodra de monteur het gesprek echt ziet. */
+monteur.get('/berichten', veilig(async (req, res) => {
+  res.json({ berichten: await gesprek(req.monteurId), ongelezen: await telOngelezen(req.monteurId, 'kantoor') });
+}));
+
+monteur.post('/berichten/gelezen', veilig(async (req, res) => {
+  await markeerGelezen(req.monteurId, 'kantoor');
+  res.json({ ok: true });
+}));
+
+monteur.post('/berichten', veilig(async (req, res) => {
+  const tekst = schoonBericht(req.body.tekst);
+  // Een werkorder die niet op een rit van deze monteur staat wordt stil weggelaten.
+  const wo = await eigenWerkorder(req.monteurId, req.body.werkorder_id);
+  const id = await plaatsBericht({ monteurId: req.monteurId, van: 'monteur', afzender: req.monteurNaam, tekst, werkorderId: wo?.id ?? null });
+  meldKantoor(`Bericht van ${req.monteurNaam}`, `${wo ? `Over ${wo.klant_naam} (${wo.extern_ref}):\n` : ''}${tekst}\n\nAntwoorden kan in de planner, onder Berichten met monteurs.`);
+  res.status(201).json({ ok: true, id });
+}));
+
+/** Eerder bij deze klant: de laatste bezoeken op hetzelfde e-mailadres, of anders op hetzelfde adres. */
+monteur.get('/stop/:id/historie', veilig(async (req, res) => {
+  const rit = await ritVanVandaag(req.monteurId), id = alsId(req.params.id);
+  const [wo] = rit && id ? await q('SELECT id, organisatie_id, email, postcode, huisnummer FROM werkorders WHERE id=$1 AND rit_id=$2', [id, rit.id]) : [];
+  if (!wo) throw new Fout(404, 'Stop niet gevonden');
+  const email = String(wo.email || '').trim().toLowerCase(), pc = String(wo.postcode || '').replace(/\s/g, '').toUpperCase(), nr = String(wo.huisnummer || '').trim().toLowerCase();
+  let waar, waarden;
+  if (email) [waar, waarden] = ['lower(trim(w.email)) = $3', [email]];
+  else if (pc && nr) [waar, waarden] = [`replace(upper(w.postcode), ' ', '') = $3 AND lower(trim(w.huisnummer)) = $4`, [pc, nr]];
+  else return res.json({ eerder: [] });
+  const rijen = await q(
+    `SELECT w.status, w.omschrijving, w.monteur_notitie, w.afmeld_reden, s.naam AS werksoort, m.naam AS monteur,
+            COALESCE(r.datum, (COALESCE(w.vertrokken_op, w.aangemaakt_op) AT TIME ZONE 'Europe/Amsterdam')::date) AS datum
+       FROM werkorders w LEFT JOIN ritten r ON r.id = w.rit_id LEFT JOIN monteurs m ON m.id = r.monteur_id LEFT JOIN werksoorten s ON s.id = w.werksoort_id
+      WHERE w.organisatie_id=$1 AND w.id <> $2 AND w.status IN ('afgerond', 'niet_gelukt') AND ${waar}
+      ORDER BY datum DESC, w.id DESC LIMIT 5`, [wo.organisatie_id, wo.id, ...waarden]);
+  const jaar = nu().datum.slice(0, 4);
+  res.json({
+    eerder: rijen.map(e => ({
+      // Het jaar staat er alleen bij als het een ander jaar is dan nu.
+      datum_tekst: datumTekst(e.datum) + (e.datum.slice(0, 4) === jaar ? '' : ` ${e.datum.slice(0, 4)}`),
+      werksoort: e.werksoort || null, omschrijving: e.omschrijving || null, status: e.status, monteur: e.monteur || null,
+      notitie: e.monteur_notitie || null, reden: e.afmeld_reden || null,
+    })),
+  });
 }));

@@ -2,14 +2,51 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#141414">
 <title>IMJF Route</title>
-<style>body{font:16px/1.5 -apple-system,sans-serif;margin:0;padding:20vh 1.5rem;text-align:center;color:#1F1F1F}button{font:inherit;padding:.8rem 1.4rem;border-radius:8px;border:0;background:#EF8A25;font-weight:700}</style>
+<link rel="stylesheet" href="start.css">
 </head>
 <body>
-<!-- Deze pagina verschijnt alleen als de planner niet bereikbaar is; normaal laadt de app direct de monteur-pagina. -->
-<h1>Geen verbinding</h1>
-<p>De route kan nu niet worden geladen. Controleer je bereik en probeer het opnieuw.</p>
-<button onclick="location.reload()">Opnieuw proberen</button>
+<!--
+  Startscherm van de app. Staat in de app zelf (niet op de server) en doet drie dingen:
+  1. bij de eerste start vragen op welk adres de planner draait, dat controleren en bewaren;
+  2. bij elke volgende start kort tonen waarmee verbonden wordt (met de knop "Ander adres") en dan doorgaan naar <adres>/monteur;
+  3. een nette melding geven als de planner niet bereikbaar is.
+  De logica staat in start.js.
+-->
+<main>
+  <img class="logo" src="logo-donker.svg" alt="IkMaakJeFiets">
+
+  <!-- Bezig met verbinden (elke start, ongeveer twee seconden) -->
+  <section id="scherm-laden" hidden>
+    <div class="draaier" aria-hidden="true"></div>
+    <p class="status" role="status">Verbinden met <strong id="laden-host"></strong>…</p>
+    <button type="button" class="stil" id="knop-ander-1">Ander adres</button>
+  </section>
+
+  <!-- Adres invullen (eerste start, of na "Ander adres") -->
+  <section id="scherm-adres" hidden>
+    <h1>Mijn <em>route</em></h1>
+    <form id="adres-formulier" class="kaart" novalidate>
+      <div id="adres-fout" class="melding" role="alert" hidden></div>
+      <label for="adres-veld">Adres van de planner</label>
+      <input id="adres-veld" name="adres" type="text" inputmode="url" enterkeyhint="go" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="plan.ikmaakjefiets.nl">
+      <p class="hulp">Dit adres krijg je van kantoor. Je vult het één keer in.</p>
+      <button type="submit" class="primair" id="knop-verbinden">Verbinden</button>
+      <button type="button" class="tekstknop" id="knop-terug" hidden>Terug</button>
+    </form>
+  </section>
+
+  <!-- Geen verbinding -->
+  <section id="scherm-geen" hidden>
+    <h1>Geen <em>verbinding</em></h1>
+    <p class="uitleg" id="geen-tekst" role="alert"></p>
+    <button type="button" class="primair" id="knop-opnieuw">Opnieuw proberen</button>
+    <button type="button" class="stil" id="knop-ander-2">Ander adres</button>
+  </section>
+</main>
+<script src="start.js"></script>
 </body>
 </html>

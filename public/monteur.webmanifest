@@ -4,8 +4,8 @@
   "start_url": "/monteur",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#F3F4F5",
-  "theme_color": "#EF8A25",
+  "background_color": "#F6F5F3",
+  "theme_color": "#F18C25",
   "lang": "nl",
   "icons": [
     {

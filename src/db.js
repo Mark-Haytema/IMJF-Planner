@@ -67,8 +67,21 @@ export const STANDAARD_INSTELLINGEN = {
   weken_vooruit: 4,       // zo ver vooruit zet de vaste weekindeling ritten open (0 = uit)
   vertraging_min: 15,     // klant krijgt een bericht als de monteur zoveel minuten later komt dan het gemelde uur (0 = nooit)
   bewaar_maanden: 24,     // klantgegevens van afgehandelde werkorders worden daarna gewist (0 = nooit)
-  merkkleur: '#EF8A25',   // huiskleur op de klantpagina's, de monteur-pagina en in e-mails
+  merkkleur: '#F18C25',   // huiskleur op de klantpagina's, de monteur-pagina en in e-mails
   logo_url: '',           // https-adres van het logo; leeg = bedrijfsnaam als tekst
+  review_url: '',         // https-adres waar de klant een Google-review kan schrijven; leeg = geen uitnodiging
+  review_min_sterren: 4,  // de uitnodiging verschijnt vanaf zoveel sterren (1-5)
+  // v2 (src/prijs.js): de prijsindicatie in het aanvraagformulier. Voorlopige bedragen; kantoor stelt ze in.
+  voorrijkosten_cent: 2995,     // voorrijkosten op locatie als de regio zelf geen bedrag heeft
+  ophalen_brengen_cent: 1500,   // bovenop de voorrijkosten bij ophalen en terugbrengen
+  fast_lane_cent: 2500,         // toeslag voor Fast Lane (eerder aan de beurt)
+  // v2 (src/routes/aanvraag.js): welke soorten het openbare aanvraagformulier aanbiedt (en bij indienen toestaat), in deze
+  // volgorde. Toegestaan: 'op_locatie', 'werkplaats', 'ophalen_brengen'. Kantoor en partners houden altijd alle drie.
+  aanvraag_soorten: ['op_locatie', 'werkplaats'],
+  // v2 (src/aanvraagberichten.js): berichten aan de klant rond een aanvraag.
+  aanvraag_berichten: 1,        // bevestiging, vraag van kantoor, afgewezen, fiets klaar, geannuleerd (0 = uit)
+  werkplaats_adres: '',         // waar de klant zijn fiets brengt en ophaalt; leeg = het adres van het depot
+  werkplaats_open: '',          // openingstijden in gewone woorden, bv. 'maandag tot en met vrijdag van 9 tot 17 uur'
 };
 
 export async function init() {

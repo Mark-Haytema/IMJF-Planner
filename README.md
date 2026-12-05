@@ -1,6 +1,19 @@
-# IMJF planner (versie 0.12.2)
+# IMJF planner en Portaal v2 (versie 0.20)
 
-Eigen routeplanner voor IkMaakJeFiets, als vervanging van Bumbal. Eén losse applicatie met vier schermen en VROOM als rekenmotor:
+Eigen software voor IkMaakJeFiets. Begonnen als routeplanner (vervanging van Bumbal, met VROOM als rekenmotor); sinds versie 0.18 één programma voor het hele werk: aanvragen, beoordelen en inplannen, klantaccount, partnerportaal, werkplaatsbord en kantoor ("Portaal v2").
+
+Sinds 0.18:
+
+| Scherm | Adres | Voor wie | Toegang |
+| --- | --- | --- | --- |
+| Aanvraagformulier | `/` | klant | open; met een account ingevuld |
+| Statuspagina | `/status/<token>` | klant | persoonlijke link uit de mail |
+| Mijn account | `/account` | klant | e-mail en wachtwoord, of een link per mail |
+| Partnerportaal | `/partner` | partners (bedrijven) | e-mail en wachtwoord; kantoor keurt een aanmelding goed |
+| Werkplaatsbord | `/werkplaats` | werkplaats | kantooraccount met de rol werkplaats, planner of beheerder |
+| Kantoor | `/beheer` | kantoor | eigen account, desgewenst met een tweede stap (code uit een app) |
+
+De planner eronder:
 
 | Scherm | Adres | Voor wie | Toegang |
 | --- | --- | --- | --- |
@@ -22,6 +35,149 @@ Het bestaande portaal (op Replit) blijft waar het is. Het enige wat daar verande
 3. Op het sluitmoment wordt elke rit automatisch geoptimaliseerd. Kantoor kan op het planbord bijsturen (slepen, verdelen over monteurs) en klikt **Zet vast**. Elke klant krijgt dan een tijdvak van een uur.
 4. De monteur start zijn dienst op `/monteur`, meldt per stop "ik ga erheen", "aangekomen" en "klaar" of "niet gelukt".
 5. De klant ziet op `/volg/...` het tijdvak van een uur, dat meeschuift met de werkelijke voortgang. Zodra de monteur naar hém onderweg is, verschijnt de kaart met de live positie.
+
+## Nieuw in versie 0.20: het aanvraagformulier opnieuw ontworpen, donker en zonder 3D of foto's
+
+Mark vond de 3D-fiets niet goed genoeg en de foto's (veel groen en wazig) niet mooi. Het formulier en de statuspagina zijn daarom opnieuw ontworpen: donker, speels waar het kan en zakelijk waar het moet.
+
+- **Weg:** de 3D-fiets (`podium.js`, `podium3d.js`, `fiets-vorm.js`) en alle foto's (`public/aanvraag/beelden/`, `beelden.js`). Het formulier laadt daardoor ook sneller.
+- **Altijd donker:** bijna zwart met oranje als enige accentkleur, ook als de telefoon op licht staat. Dat geldt voor het formulier (`/`) en de statuspagina (`/status/<token>`); account, partnerportaal en kantoor zijn niet veranderd.
+- **De werkbon:** een kaartje met ponsgat, scheurlijn en stempel dat zich vult met wat je kiest. Op een breed scherm loopt het rechts mee; op een telefoon is het stap 4 (het overzicht, met per stap een "Wijzig"). Na het versturen krijgt het je aanvraagnummer en de stempel "Ontvangen"; op de statuspagina staat de stand als stempel ("Aangemeld", "Ingepland", ...).
+- **Keuzekaarten zonder foto:** een lijnicoon, één regel uitleg en een prijskaartje ("voorrijkosten vanaf € 24,95", "geen voorrijkosten"). Het bedrag komt uit de instellingen: de laagste voorrijkosten van de regio's die klanten zien.
+- **Geen soort fiets meer kiezen:** IkMaakJeFiets doet alleen e-bikes en bakfietsen, dus de negen tegels (stadsfiets, racefiets, ...) zijn weg. Stap 2 vraagt nog het merk (één rij knopjes met de bekendste merken van e-bikes en bakfietsen, "Ander merk..." of "Weet ik niet"), het model, wat er aan de hand is en eventueel foto's.
+- **Achtergrondvideo:** achter het formulier speelt een rustige lus van zes seconden van een eigen foto uit de fotomap: een monteur die in het donker bij het brandende oranje achterlicht van een fiets werkt; hij pakt de schroevendraaier vast en draait eraan, de rest van het beeld blijft stil (`public/aanvraag/achtergrond.mp4`, 410 kB, gemaakt met Runway Gen-4.5 vanuit de foto). Hij wordt pas opgehaald als het formulier al werkt, en niet bij "minder beweging" of databesparing (dan staat de foto stil).
+- De voortgang blijft een fietsje over vier haltes, nu met een oranje spoor en "Stap 1 van 4". De teksten zijn iets zakelijker.
+- Ontwerp vooraf gemaakt met de beeldgenerator van ElevenLabs: `docs/ontwerp-v2/aanvraagformulier-donker.png` en `aanvraagformulier-donker-stap1.png`.
+
+Tests: 259 (258 geslaagd, 1 overgeslagen zonder VROOM). Schermafbeeldingen: `docs/schermen-v2/` (02, 12 tot en met 15, 18 tot en met 20).
+
+## Nieuw in versie 0.19: koppelingen in het scherm, een speels aanvraagformulier, kritische ronde
+
+**Instellingen > Koppelingen** (alleen een beheerder)
+- De sleutels van **WhatsApp (WATI), Moneybird, Aircall en Wilmar** invullen, per dienst de verbinding testen en de stand kiezen (uit, nagebootst, echt). Een sleutel staat versleuteld in de database (de sleutel daarvoor staat in `.env` als `GEHEIMEN_SLEUTEL`, zie `deploy/KOPPELINGEN.md`) en komt na het opslaan nooit meer terug in het scherm: je ziet alleen "ingesteld" en de laatste vier tekens.
+- De test doet alleen leesverzoeken zonder klantgegevens: sjablonen bij WATI, administraties bij Moneybird, ping bij Aircall, inloggen en de winkels bij Wilmar (Api v2). Na de test kies je de administratie of de winkel.
+- **Eerlijk:** WATI versturen loopt echt via deze gegevens. Voor Moneybird, Aircall en Wilmar kun je nu de sleutel bewaren en testen; de uitwisseling zelf (facturen, bellers, werkorders) is nog niet gebouwd en "echt" is daar nog niet te kiezen. Alles is getest tegen een nagebootste dienst, nog tegen geen enkele echte.
+- Veiligheidscontrole (05-12-2026), vijf punten verwerkt: een bewaarde sleutel gaat niet mee naar een ander adres (wie het adres wijzigt, vult de sleutel opnieuw in); namen die een dienst teruggeeft komen nooit met een sleutel in het scherm of de database; een test die nog liep toen de sleutel werd gewijzigd zet geen "Werkt" bij de nieuwe sleutel; een verzoek gaat naar precies het adres dat is gecontroleerd; alleen gewone internetadressen zijn toegestaan.
+
+**Aanvraagformulier** (`/`)
+- *(In 0.20 vervangen door het donkere ontwerp met de werkbon.)* Speelser: een fiets in 3D op een podium die per stap meedraait en bij het versturen wegrijdt (eigen WebGL-code van ongeveer 31 kB, pas geladen als de pagina staat; zonder WebGL, bij "minder beweging", databesparing of een trage telefoon een stilstaande tekening). De voortgang is een fietsje over vier haltes.
+- De klant kiest alleen **op locatie** of **werkplaats**. Ophalen en brengen staat voor klanten uit; aanzetten kan bij Instellingen > Klant en berichten > Aanvraagformulier. Kantoor en partners kunnen altijd alle drie.
+- **Merk verplicht**: bekende merken per soort fiets als knop, "Ander merk..." om te typen, of "Weet ik niet". De server controleert het ook.
+- *(In 0.20 weggehaald.)* Eigen foto's uit de fotomap op de keuzekaarten en het bedankscherm.
+
+**Kritische ronde over het hele portaal**
+- Mails beginnen overal met de voornaam. Garantie toekennen stuurt één mail (met de link om de reparatie te volgen) in plaats van twee die elkaar tegenspraken.
+- Kleinere verbeteringen in account, partnerportaal, werkplaatsbord en kantoor: focus en toetsenbord in vensters, het werkplaatsbord en de prijskaart bij ophalen en brengen, garantie voor de klant ("Toegekend").
+
+Tests: 259 (258 geslaagd, 1 overgeslagen zonder VROOM). Schermafbeeldingen: `docs/schermen-v2/` (16 en 17; die van het formulier zijn in 0.20 vervangen).
+
+## Nieuw in versie 0.18: Portaal v2, één programma voor het hele werk
+
+Het oude portaal wordt niet verder verbouwd. In deze repository staat nu een nieuw portaal dat voortbouwt op de planner: wat een klant aanvraagt, komt direct bij kantoor onder Nieuw binnen en gaat zonder tussenstap het planbord of de werkplaats op. Bouwtekening: `docs/v2-ontwerp.md`; handleiding voor wie eraan bouwt: `docs/v2-bouwstenen.md`; ontwerpen (ElevenLabs): `docs/ontwerp-v2/`; schermafbeeldingen: `docs/schermen-v2/`.
+
+**Voor de klant**
+- **Aanvraagformulier** op `/` (telefoon eerst, Nederlands en Engels): op locatie, ophalen en brengen, of in de werkplaats; meer fietsen per aanvraag; foto's, video en aankoopnota erbij; adres via de postcode; servicegebied en prijsindicatie meteen zichtbaar; Fast Lane en kortingscode.
+- **Statuspagina** `/status/<token>`: waar de aanvraag staat, wat kantoor heeft besloten, de afspraak of de planlink, per fiets de stand in de werkplaats; een opmerking of extra foto toevoegen.
+- **Mijn account** `/account`: reparaties, fietsen, gegevens en toestemmingen, garantie aanvragen; inloggen met wachtwoord of met een link per mail; e-mailadres wijzigen met bevestiging.
+- **Mails in de huisstijl** bij ontvangst, afwachting, afwijzen, annuleren, "je kunt je fiets brengen" en "je fiets staat klaar", in de taal van de klant. Uit te zetten in Instellingen.
+
+**Voor kantoor** (`/beheer`)
+- Menu in drie groepen (Werk, Relaties, Beheer). **Aanvragen**: lijst met tellers, zoeken en filters; één aanvraag met fietsen, bijlagen, afspraak en werkorders, berichten, logboek en interne memo's; beoordelen via Nieuw binnen; zelf een aanvraag aanmaken voor een klant.
+- Een aanvraag **in afwachting** zet je met "Verder: beoordelen en inplannen" terug in Nieuw binnen zodra het wachten voorbij is; de klant merkt daar niets van.
+- **Klanten** (zoeken, klantkaart, fietsen, samenvoegen, een link sturen om een wachtwoord te kiezen), **Partners** (aanmeldingen beoordelen, gebruikers), **Kortingscodes**, **Garantie**, **Servicegebied** (per regio voorrijkosten, Fast Lane, zichtbaar voor de klant; adres en openingstijden van de werkplaats).
+- **Eigen account met een tweede stap**: code uit een app (TOTP), herstelcodes, door een beheerder uit te zetten.
+
+**Voor de werkplaats** (`/werkplaats`): een bord met kolommen (verwacht, ingenomen, diagnose, in reparatie, klaar, opgehaald), slepen of knoppen, foto's per fiets, zoeken en een streepjescode voor het label.
+
+**Voor partners** (`/partner`): aanmelden, werkorders aanmaken en volgen, bestanden toevoegen, een bericht aan kantoor, eigen bedrijfsgegevens en collega's, lijst als CSV.
+
+**Onder de motorkap**
+- Nieuwe kern: `src/aanvragen.js` (aanvraag boven werkorder), `klanten.js`, `accounts.js`, `totp.js`, `opslag.js` (bestanden op schijf, met controle op wat het bestand echt is), `prijs.js`, `aanvraagberichten.js`. `PORTAAL_BRON=eigen` is nu de standaard: Nieuw binnen leest de eigen aanvragen.
+- Koppelingen naar buiten (Wilmar, Moneybird, Pay.nl, Plug&Pay, Aircall, GA4) hebben een geraamte in `src/integraties/` en staan **uit**; er gaat niets naar buiten.
+- Een bewaker in de tests (`test/routes-toegang.test.js`) die faalt als een route geen toegangscontrole heeft.
+- Na de bouw een **onafhankelijke veiligheidscontrole**; de veertien punten daaruit zijn verwerkt en hebben elk een test (`test/v2-veiligheid.test.js`): onder meer strengere remmen, bescherming tegen het overnemen van een onbevestigd account, een poort voor uploads, en een controle dat wijzigende verzoeken van de eigen pagina's komen.
+- Back-up en herstel nemen de map met bijlagen mee; `docker-compose` heeft een volume `uploads`.
+
+**Nog niet:** echte e-mail, WhatsApp en betalingen vanuit v2; de koppelingen naar buiten; het overzetten van de gegevens uit het oude portaal; de overstap zelf. Zie `docs/besluiten-en-uitgangspunten.md` voor wat niet is getest en welke keuzes nog open staan.
+
+Tests: 230.
+
+## Nieuw in versie 0.17: de echte koppeling met het portaal (in de testopstelling)
+
+"Nieuw binnen" werkt nu ook tegen het echte portaal. Dit is bewezen in een testopstelling waarin portaal en planner naast elkaar draaien; in productie staat het nog nergens aan. Schermafbeeldingen in `docs/schermen-0.17/`.
+
+- **De keten:** een klant dient in het portaal een aanvraag in; het ticket verschijnt in de planner onder Nieuw binnen; kantoor keurt goed en plant in (of laat de klant kiezen, zet in afwachting, wijst af); het portaal voert het besluit uit zonder Bumbal; de planner meldt de afspraak terug; de klant ziet in zijn account bij het portaal "Afspraak ingepland" met dag en tijdvak.
+- **Instellen in de planner:** `PORTAAL_BRON=portaal`, `PORTAAL_API_URL`, `PORTAAL_API_SLEUTEL`, en voor de terugmelding `PORTAL_WEBHOOK_URL` en `PORTAL_WEBHOOK_SECRET`. Wie met het gedeelde wachtwoord is ingelogd handelt als `PORTAAL_GEBRUIKER`; wie een eigen account heeft, handelt onder zijn eigen e-mailadres, dat in het portaal een actieve beheerder moet zijn.
+- **Foto's** bij een ticket haalt de planner op bij het portaal; de sleutel blijft op de server.
+- **Als het portaal niet antwoordt** na een besluit, vraagt de planner na of het besluit is aangekomen. Blijft dat onduidelijk, dan houdt hij de werkorder vast zonder de klant te berichten en zoekt het later uit. Er raakt geen goedgekeurd ticket zonder afspraak zoek.
+- De statusmelding naar het portaal bevat nu ook het tijdvak en de planlink, en gaat ook uit als een stop terugvalt naar ingepland en na een vertragingsbericht.
+- De portaalkant staat in de portaal-repository (tak `claude/koppeling-planner`), achter de schakelaar `PLANNER_KOPPELING`, met een eigen tabel `planner_links`.
+
+Tests: 118.
+
+## Nieuw in versie 0.16: proef "Nieuw binnen" op het startscherm
+
+Eerste bouwsteen van het ene pakket van portaal en planner (`docs/plan-een-pakket.md`). Het ontwerp staat in `docs/ontwerp-0.16/`, schermafbeeldingen in `docs/schermen-0.16/`.
+
+- Op het startscherm **Vandaag** staat, direct onder het zwarte blok, **Nieuw binnen**: links de werkorders die op beoordeling wachten, in het midden het gekozen ticket (klant, adres, fiets en klacht, foto's, soort klus en duur), rechts **Inplannen** met een kaartje en de eerste mogelijkheden voor dat adres.
+- Vier handelingen: **Goedkeuren en inplannen** (boekt het gekozen moment; de klant krijgt de bevestiging), **Klant laten kiezen** (de klant krijgt de planlink), **In afwachting** (met reden) en **Afwijzen** (met reden).
+- Dit is een **proef tegen een nagebootst portaal**: de tickets zijn verzonnen en op het scherm staat "Proef · nagebootst portaal". Het echte portaal is nog niet gekoppeld. De naad zit in `src/portaalbron.js`; de keuze loopt via `PORTAAL_BRON` (`uit` is de standaard, `nagebootst` voor de proef, later `portaal`). Met `uit` bestaat het onderdeel niet en is de planner zoals hij was.
+- De lokale testomgeving (`start-lokaal.command`) start met de proef aan en zet acht proeftickets klaar; `npm run proeftickets` zet de proef terug naar het begin.
+- WhatsApp per werkorder: een werkorder kan nu zonder toestemming voor WhatsApp staan (`whatsapp_toestemming`); dan gaat er geen WhatsApp uit. Bestaande werkorders en de bestaande portaal-API merken er niets van.
+
+Tests: 103.
+
+## Nieuw in versie 0.15: de monteur-pagina wordt een app, kantoor zoekt overal
+
+Na een rondgang door de hele planner: wat ontbrak is toegevoegd. Ontwerpen (ElevenLabs) staan in `docs/ontwerp-0.15/`, schermafbeeldingen van het resultaat in `docs/schermen-0.15/`.
+
+**Monteur-app** (`/monteur`, code nu in `public/monteur/`):
+- Een tabbalk onderaan: **Vandaag**, **Kaart**, **Berichten**, **Meer**.
+- Vandaag: voortgangsring, de volgende stop als grote kaart met een strook kaart, de rest compact; afgemelde stops onderaan.
+- **Berichten** met kantoor, in twee richtingen, met snelle antwoorden ("Ik loop uit", "Klant niet thuis", "Bel me even"). Zonder bereik wacht een bericht in de wachtrij.
+- **Eerder bij deze klant**: bij een stop de vorige bezoeken met de notitie van de monteur van toen.
+- **Handtekening** van de klant op het scherm bij de akkoordverklaring.
+- **Komende dagen**: per dag het aantal stops, de starttijd en of de rit definitief is.
+- **Dagoverzicht** na het beëindigen van de dienst: stops, op tijd, tijd bij klanten, wat klanten zeiden, en morgen.
+- Kiezen tussen Apple Kaarten, Google Maps en Waze.
+- Een melding als kantoor de route aanpast (nieuw, vervallen, volgorde).
+
+**Kantoor** (`/beheer`):
+- **Zoek overal** (Ctrl/Cmd+K of `/`): werkorders, ritten, monteurs en schermen; een datum brengt je naar het planbord van die dag.
+- **Tellers** in het menu en in de titel van het tabblad.
+- **Gesprekken** met monteurs als tabblad en als paneel vanaf Vandaag, het planbord en een werkorder. Het oude tabblad "Berichten" heet nu "Klantberichten".
+- De akkoordverklaring met handtekening in de werkorderdetails.
+- De speld van de bus is ook in donkere modus herkenbaar; de rittabel is op een telefoon een rij blokjes.
+
+**Klant** (`/volg/...`):
+- Na een goede beoordeling de vraag om ook een **Google-review** te schrijven. Adres en minimum aantal sterren stel je in bij Instellingen > Klant en berichten; leeg = geen uitnodiging. Bij 1 of 2 sterren krijgt kantoor een melding.
+
+**Onder de motorkap**: nieuwe tabel `monteurberichten`; pagina's en scripts worden bij elke aanvraag nagevraagd bij de server, zodat een pagina en haar modules na een uitrol niet uit de pas lopen. Tests: 83.
+
+## Nieuw in versie 0.14: duidelijker, sterker, en een iPhone-app
+
+Schermafbeeldingen staan in `docs/schermen-0.14/`.
+
+- **Instellingen in zes tabbladen**: Bedrijf en huisstijl, Tijdvakken en boekregels, Ritten en route, Klant en berichten, WhatsApp, Portaal en kantoor. Elk tabblad zegt in één zin wat je er regelt en verwijst naar verwante menu-items. Bovenaan een zoekveld; onderaan een balk zodra er iets is gewijzigd dat nog niet is opgeslagen, en een vraag als je dan weggaat. Een tabblad heeft een eigen adres (`/beheer#instellingen/whatsapp`). Wat er wordt opgeslagen is niet veranderd.
+- **Planbord**: elke rit een eigen kleur (kaart, spelden, dagverloop, tabel); ritten inklapbaar; in het dagverloop vallen korte klussen niet meer over elkaar en zie je bij aanwijzen het tijdvak van de klant; een stop aanwijzen licht hem op in dagverloop, tabel en kaart. "Nog in te plannen" heeft een zoekveld en per werkorder één knop per rit, en je kunt een werkorder naar een rit slepen.
+- **Monteur-pagina**: donkere tekst op oranje (contrast 7,5 op 1, voor in de zon); alleen de stop die aan de beurt is staat voluit, de rest klap je open; een knop "Kaart" met de route en je eigen positie; een korte bevestiging na elke afmelding; "Vernieuwen" met het tijdstip.
+- **Klantschermen**: nagelopen voor ophalen en afleveren, wachtlijst, afzeggen en smalle schermen (320 breed). De wachtlijstknop staat er alleen nog als hij werkt.
+- **E-mails aan klanten** in dezelfde stijl: zwart blok met logo en onderwerp, witte kaart, oranje pilknop. Het logo is `public/logo-donker.png` zolang er bij Instellingen geen eigen logo staat; de mail haalt het op bij `BASE_URL`.
+- **iPhone-app voor de monteurs** (`app/`): het iOS-project staat in de repository. De app vraagt één keer om het adres van de planner en opent daarna de monteur-pagina; locatie delen gaat door met het scherm uit. Er is een handmatige GitHub-workflow (`.github/workflows/ios.yml`) die naar TestFlight bouwt. **De app is niet gebouwd en niet op een iPhone getest**; de stappen staan in `app/LEESMIJ.md`.
+
+## Nieuw in versie 0.13: de huisstijl van IkMaakJeFiets
+
+Alle schermen zijn opnieuw vormgegeven in de stijl van ikmaakjefiets.nl. Er is niets veranderd aan wat de planner doet, op één ding na (zie het planportaal).
+
+- **Ontwerp eerst.** Voor het dashboard, het planbord, de klantschermen en de monteur-pagina zijn schermontwerpen gemaakt met de beeldgenerator van ElevenLabs (model gpt-image-2). De gekozen ontwerpen staan in `docs/ontwerp-0.13/`; de naam "Fietsfix" daarin is door de generator verzonnen, in de planner staat het echte logo.
+- **Huisstijl.** Het oranje van de website (`#F18C25`) met witte, vette tekst op knoppen; zwarte blokken met een grote kop in kapitalen bovenaan elk scherm; ronde pilknoppen; witte kaarten op warm lichtgrijs. Het logo van IkMaakJeFiets staat in de planner (`public/logo.svg`, en `public/logo-donker.svg` voor op zwart) en verschijnt vanzelf zolang er bij Instellingen geen eigen logo-adres is ingevuld.
+- **Letters.** De website gebruikt PP Neue Corp, een letter waar een licentie voor nodig is. De planner gebruikt voor koppen Archivo (smal en vet, vrij te gebruiken) en voor lopende tekst Plus Jakarta Sans. Met de licentie is het één regel in `public/stijl.css` (`--kop-letter`).
+- **Kantoor** (`/beheer`): zwart menu met logo en iconen, dashboard en planbord volgens het ontwerp, inlogscherm in de huisstijl. Op het planbord staat het door de klant gekozen tijdvak nu onder "Klant ziet".
+- **Planportaal** (`/plan/...`): de klant tikt een tijdvak aan en bevestigt met een knop onderaan het scherm, in plaats van het meldingsvenster van de browser.
+- **Track & trace** (`/volg/...`): tijdvak en voortgang in één zwart blok, daaronder de kaart en wie er komt.
+- **Monteur-pagina** (`/monteur`): inlogscherm en route in de huisstijl, grotere knoppen met iconen, voortgang van de dag bovenaan. De afdrukpagina van een rit heeft het logo en is zuinig met inkt.
+- Schermafbeeldingen van het resultaat staan naast de ontwerpen in `docs/ontwerp-0.13/`.
+- De standaard huiskleur voor een nieuwe installatie is `#F18C25` (was `#EF8A25`); een bestaande installatie houdt de kleur die bij Instellingen staat.
 
 ## Nieuw in versie 0.12.2: Cloudflare ervoor
 

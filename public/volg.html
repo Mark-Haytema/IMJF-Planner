@@ -2,16 +2,16 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Volg uw afspraak</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,800..900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="/stijl.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
-<body>
+<body class="klant">
 <main class="smal">
   <div id="inhoud"><p class="zacht">Laden...</p></div>
   <div id="kaart" class="kaartvlak verborgen"></div>
@@ -20,61 +20,96 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script type="module">
 import { api, h, tokenUitPad, maakKaart, speld, merk, merkKop } from '/gedeeld.js';
-import { t } from '/teksten.js';
+import { t, kopDelen } from '/teksten.js';
 const token = tokenUitPad();
 const inhoud = document.getElementById('inhoud'), kaartEl = document.getElementById('kaart'), onder = document.getElementById('onder');
 const huisstijl = await merk();
-let kaart, busje, huis, gekozenScore = 0, beoordeeld = false, typt = false;
+let kaart, busje, huis, gekozenScore = 0, beoordeeld = false, typt = false, reviewUrl = null, reviewWeg = false;
 
 let T = t('nl');
 const STAP = { planbaar: 0, adres_onbekend: 0, dag_gekozen: 1, ingepland: 2, onderweg: 3, aangekomen: 4, afgerond: 5 };
 const KOP = { planbaar: 'kop_geen', adres_onbekend: 'kop_geen', dag_gekozen: 'kop_gepland', ingepland: 'kop_gepland', onderweg: 'kop_onderweg', aangekomen: 'kop_bij_u', afgerond: 'kop_klaar', niet_gelukt: 'kop_mislukt', geannuleerd: 'kop_geannuleerd' };
 
+// Pictogrammen als inline SVG (geen foto's): wie er komt, het adres en het busje op de kaart.
+const SVG = {
+  persoon: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c0-4.7 3.8-7.6 8.5-7.6s8.5 2.9 8.5 7.6z"/></svg>',
+  huis: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.2 2.8 11h2.7v9h5v-5.6h3V20h5v-9h2.7z"/></svg>',
+  bus: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 6.5h11.5v9.7H2zM14.5 9h3.7l3.8 3.9v3.3h-7.5z"/><circle cx="6.5" cy="17.3" r="2.1" stroke="var(--merk)" stroke-width="1"/><circle cx="17.5" cy="17.3" r="2.1" stroke="var(--merk)" stroke-width="1"/></svg>',
+};
+const rondje = naam => { const el = h('span', { class: 'rondje', 'aria-hidden': 'true' }); el.innerHTML = SVG[naam]; return el; };
+const donker = () => matchMedia('(prefers-color-scheme: dark)').matches;
+const kop = () => h('div', { class: 'bovenbalk' }, merkKop(huisstijl, donker()));
+const streep = tekst => (tekst || '').replace(' - ', ' – ');
+
+// Kop in kapitalen met het laatste deel in de merkkleur.
+function accentKop(sleutel) {
+  const [begin, eind] = kopDelen(T(sleutel), T('nadruk')[sleutel] || 1);
+  return h('h1', {}, begin, begin ? ' ' : '', h('em', {}, eind));
+}
+
 // De status als route met vijf haltes; de afgelegde weg kleurt in de merkkleur.
 const route = (stap, status) => h('ol', { class: 'route', 'aria-label': T('stap', stap, T('haltes')[stap - 1] || '') },
-  T('haltes').map((naam, i) => h('li', { class: `${i < stap ? 'gehad' : ''} ${i === stap - 1 ? `nu ${status}` : ''}` }, naam)));
+  T('haltes').map((naam, i) => h('li', { class: `${i < stap ? 'gehad' : ''} ${i === stap - 1 ? `nu ${status}` : ''}`, 'aria-current': i === stap - 1 ? 'step' : null }, naam)));
 
 async function ververs() {
   if (typt) return; // niet verversen terwijl iemand een opmerking typt
   let d;
   try { d = await api(`/volg/${token}`); }
-  catch (e) { inhoud.replaceChildren(merkKop(huisstijl), h('div', { class: 'melding fout' }, e.message)); return; }
+  catch (e) {
+    inhoud.replaceChildren(kop(), h('div', { class: 'held' }, h('h1', {}, T('fout_titel')), h('p', { class: 'toelichting', role: 'alert' }, e.message)));
+    kaartEl.classList.add('verborgen');
+    onder.replaceChildren(...(huisstijl?.whatsapp ? [h('p', { class: 'onderaan' }, h('a', { class: 'knop wa', href: huisstijl.whatsapp, target: '_blank', rel: 'noopener' }, T('whatsapp')))] : []));
+    onder.dataset.vorm = '';
+    return;
+  }
   T = t(d.taal);
   document.documentElement.lang = d.taal === 'en' ? 'en' : 'nl';
+  const kopSleutel = d.status === 'afgerond' && d.soort !== 'stop' ? `kop_klaar_${d.soort}` : KOP[d.status];
   document.title = `${T(KOP[d.status] || 'kop_gepland')} - ${d.bedrijf}`;
   const stap = STAP[d.status] ?? 0;
-  const delen = [merkKop(huisstijl), h('h1', {}, d.status === 'afgerond' && d.soort !== 'stop' ? T(`kop_klaar_${d.soort}`) : KOP[d.status] ? T(KOP[d.status]) : d.status)];
+  const soort = T(`soort_${d.soort || 'stop'}`);
 
+  // Het zwarte blok. Met een tijd of een dag is die het grootst; de kop staat er dan alleen voor schermlezers.
+  let held;
   if (d.venster) {
-    delen.push(h('div', { class: 'kaart' },
-      h('div', { class: 'zacht klein' }, d.verwacht ? T('verwacht') : `${T('verwacht')}, ${d.afspraak?.datum_tekst || ''}`),
-      h('div', { class: 'groot-tijd' }, d.verwacht ? T('rond', d.verwacht) : `${d.venster.van} - ${d.venster.tot}`),
-      h('div', { class: 'zacht klein' }, d.status === 'onderweg' ? T('volgende') : d.stops_voor_u === 1 ? T('nog_een') : d.stops_voor_u > 1 ? T('nog_meer', d.stops_voor_u) : T('kan_schuiven')),
-      route(stap, d.status)));
-  } else if (d.afspraak && ['dag_gekozen', 'aangekomen', 'afgerond'].includes(d.status)) {
-    delen.push(h('div', { class: 'kaart' },
-      d.status === 'dag_gekozen' ? h('div', { class: 'groot-tijd hoofd' }, d.afspraak.datum_tekst) : h('div', { class: 'zacht' }, T('bezoek_op', d.afspraak.datum_tekst)),
-      d.status === 'dag_gekozen' ? h('p', { style: 'margin:0' }, T('tussen'), h('strong', {}, d.afspraak.label), T('ziet_hier')) : null,
-      route(stap, d.status)));
+    held = [
+      h('h1', { class: 'alleen-lezer' }, T(kopSleutel)),
+      h('div', { class: 'oogje' }, `${T('verwacht')}${d.afspraak?.datum_tekst ? ` · ${d.afspraak.datum_tekst}` : ''}`),
+      h('div', { class: 'groot-tijd' }, d.verwacht ? T('rond', d.verwacht) : `${d.venster.van}\u00a0–\u00a0${d.venster.tot}`),
+      h('p', { class: 'toelichting' }, d.status === 'onderweg' ? T('volgende') : d.stops_voor_u === 1 ? T('nog_een') : d.stops_voor_u > 1 ? T('nog_meer', d.stops_voor_u) : T('kan_schuiven')),
+      route(stap, d.status)];
+  } else if (d.afspraak && d.status === 'dag_gekozen') {
+    held = [
+      h('h1', { class: 'alleen-lezer' }, T(kopSleutel)),
+      h('div', { class: 'oogje' }, T('gepland_op')),
+      h('div', { class: 'groot-tijd dag-tekst' }, d.afspraak.datum_tekst),
+      h('p', { class: 'toelichting' }, T('tussen'), h('strong', {}, streep(d.afspraak.label)), T('ziet_hier')),
+      route(stap, d.status)];
+  } else {
+    const stil = ['niet_gelukt', 'geannuleerd'].includes(d.status);
+    held = [
+      h('div', { class: 'oogje' + (stil ? ' stil' : '') }, d.afspraak && ['aangekomen', 'afgerond'].includes(d.status) ? T('bezoek_op', d.afspraak.datum_tekst) : soort),
+      kopSleutel ? accentKop(kopSleutel) : h('h1', {}, d.status),
+      d.status === 'adres_onbekend' ? h('p', { class: 'toelichting' }, T('adres_onbekend')) : null,
+      d.status === 'planbaar' ? h('div', { class: 'knoppen' }, h('a', { class: 'knop primair', href: `/plan/${token}` }, T('plannen'))) : null,
+      ['aangekomen', 'afgerond'].includes(d.status) ? route(stap, d.status) : null];
   }
+  const delen = [kop(), h('div', { class: 'held' }, held)];
   if (d.status === 'niet_gelukt') delen.push(h('div', { class: 'melding let-op' }, d.reden || T('contact_nieuw')));
-
-  const knoppen = [];
-  if (d.status === 'planbaar') knoppen.push(h('a', { class: 'knop primair', href: `/plan/${token}` }, T('plannen')));
-  if (d.status === 'dag_gekozen') knoppen.push(h('a', { class: 'knop', href: `/plan/${token}` }, T('verzetten')));
-  if (['dag_gekozen', 'ingepland'].includes(d.status)) knoppen.push(h('a', { class: 'knop', href: `/api/plan/${token}/afspraak.ics` }, T('agenda')));
-  if (knoppen.length) delen.push(h('div', { class: 'rij', style: 'margin-bottom:1rem' }, knoppen));
   inhoud.replaceChildren(...delen.filter(Boolean));
 
   // Kaart: alleen zichtbaar terwijl de monteur naar deze klant onderweg is.
   if (d.monteur && d.bestemming && window.L) {
     kaartEl.classList.remove('verborgen');
+    kaartEl.setAttribute('role', 'region');
+    kaartEl.setAttribute('aria-label', T('kaart_titel'));
     if (!kaart) {
       kaart = maakKaart(kaartEl, d.bestemming);
-      huis = L.marker([d.bestemming.lat, d.bestemming.lon], { icon: speld('U', 'depot') }).addTo(kaart);
-      busje = L.marker([d.monteur.lat, d.monteur.lon], { icon: speld('M', 'bus') }).addTo(kaart);
+      huis = L.marker([d.bestemming.lat, d.bestemming.lon], { icon: speld(SVG.huis, 'depot'), title: T('kaart_jij'), alt: T('kaart_jij') }).addTo(kaart);
+      busje = L.marker([d.monteur.lat, d.monteur.lon], { icon: speld(SVG.bus, 'bus'), title: T('kaart_monteur'), alt: T('kaart_monteur'), zIndexOffset: 500 }).addTo(kaart);
     }
     busje.setLatLng([d.monteur.lat, d.monteur.lon]);
+    kaart.invalidateSize();
     kaart.fitBounds(L.latLngBounds([busje.getLatLng(), huis.getLatLng()]).pad(0.3), { maxZoom: 15 });
   } else {
     kaartEl.classList.add('verborgen');
@@ -86,29 +121,51 @@ async function ververs() {
   onder.dataset.vorm = toonVorm ? '1' : '';
   const voet = [];
   if (d.kan_beoordelen) voet.push(beoordeling(d));
-  if (d.monteur_naam) voet.push(h('p', { class: 'zacht' }, T('uw_monteur', d.monteur_naam)));
-  if (d.adres) voet.push(h('p', { class: 'zacht klein' }, d.adres));
-  if (!['afgerond', 'geannuleerd', 'niet_gelukt'].includes(d.status)) voet.push(h('p', { class: 'zacht klein' }, T('ververst')));
-  if (huisstijl?.whatsapp) voet.push(h('p', {}, h('a', { class: 'knop wa', href: huisstijl.whatsapp, target: '_blank', rel: 'noopener' }, T('whatsapp'))));
-  onder.replaceChildren(...voet);
+  voet.push(wie(d));
+  if (!['afgerond', 'geannuleerd', 'niet_gelukt'].includes(d.status)) voet.push(h('p', { class: 'zacht klein', style: 'text-align:center' }, T('ververst')));
+  if (huisstijl?.whatsapp) voet.push(h('p', { class: 'onderaan' }, h('a', { class: 'knop wa', href: huisstijl.whatsapp, target: '_blank', rel: 'noopener' }, T('whatsapp'))));
+  onder.replaceChildren(...voet.filter(Boolean));
+}
+
+// Wit kaartje: wie er komt, het adres en wat je met de afspraak kunt doen.
+function wie(d) {
+  const acties = [];
+  if (d.status === 'dag_gekozen') acties.push(h('a', { class: 'knop', href: `/plan/${token}` }, T('verzetten')));
+  if (['dag_gekozen', 'ingepland'].includes(d.status)) acties.push(h('a', { class: 'knop', href: `/api/plan/${token}/afspraak.ics` }, T('agenda')));
+  if (!d.monteur_naam && !d.adres && !acties.length) return null;
+  let naam = null;
+  if (d.monteur_naam) {
+    const [voor, na] = T('uw_monteur', '\u0000').split('\u0000');
+    naam = h('p', {}, voor, h('strong', {}, d.monteur_naam), na);
+  }
+  return h('div', { class: 'kaart wie' }, rondje(d.monteur_naam ? 'persoon' : 'huis'),
+    h('div', { class: 'tekst' }, naam, d.adres ? h('p', { class: naam ? 'zacht klein' : '' }, d.adres) : null),
+    acties.length ? h('div', { class: 'acties' }, acties) : null);
 }
 
 function beoordeling(d) {
   if (beoordeeld || d.beoordeling) {
     const score = gekozenScore || d.beoordeling;
-    return h('div', { class: 'kaart' }, h('h2', {}, T('bedankt')), h('div', { class: 'sterren', 'aria-label': T('sterren_n', score) }, [1, 2, 3, 4, 5].map(i => h('button', { class: i <= score ? 'aan' : '', disabled: true, 'aria-hidden': 'true' }, '★'))));
+    const dank = h('div', { class: 'kaart' }, h('div', { class: 'oogje' }, T('sterren_n', score)), h('h2', {}, T('bedankt')), h('div', { class: 'sterren', 'aria-hidden': 'true', style: 'margin-bottom:0' }, [1, 2, 3, 4, 5].map(i => h('button', { class: i <= score ? 'aan' : '', disabled: true, tabindex: '-1' }, '★'))));
+    // Na een goede beoordeling: de vraag om die ook op Google te zetten. Het adres komt van de server, alleen als kantoor het heeft ingesteld.
+    const adres = reviewUrl || d.review_url;
+    if (!adres || reviewWeg) return dank;
+    const kaartje = h('div', { class: 'kaart review' }, h('h2', {}, T('review_titel')), h('p', {}, T('review_tekst')),
+      h('a', { class: 'knop primair', href: adres, target: '_blank', rel: 'noopener', style: 'width:100%;min-height:3rem' }, T('review_knop')),
+      h('button', { class: 'tekstknop', onclick: () => { reviewWeg = true; kaartje.remove(); } }, T('review_nee')));
+    return h('div', {}, dank, kaartje);
   }
   const tekst = h('textarea', { rows: 3, placeholder: T('opmerking_vraag'), onfocus: () => { typt = true; }, onblur: () => { typt = false; } });
-  const fout = h('div', {});
-  const sterren = h('div', { class: 'sterren', role: 'group', 'aria-label': T('sterren') }, [1, 2, 3, 4, 5].map(i => h('button', { 'aria-label': i === 1 ? T('ster', i) : T('sterren_n', i), onclick: e => {
+  const fout = h('div', { role: 'alert' });
+  const sterren = h('div', { class: 'sterren', role: 'group', 'aria-label': T('sterren') }, [1, 2, 3, 4, 5].map(i => h('button', { 'aria-label': i === 1 ? T('ster', i) : T('sterren_n', i), 'aria-pressed': 'false', onclick: e => {
     gekozenScore = i;
-    [...e.currentTarget.parentNode.children].forEach((b, k) => b.classList.toggle('aan', k < i));
+    [...e.currentTarget.parentNode.children].forEach((b, k) => { b.classList.toggle('aan', k < i); b.setAttribute('aria-pressed', String(k === i - 1)); });
   } }, '★')));
-  [...sterren.children].forEach((b, k) => b.classList.toggle('aan', k < gekozenScore));
+  [...sterren.children].forEach((b, k) => { b.classList.toggle('aan', k < gekozenScore); b.setAttribute('aria-pressed', String(k === gekozenScore - 1)); });
   return h('div', { class: 'kaart' }, h('h2', {}, T('hoe_ging')), sterren, h('label', {}, T('opmerking'), tekst), fout,
-    h('button', { class: 'primair', onclick: async () => {
+    h('button', { class: 'primair', style: 'width:100%;min-height:3rem', onclick: async () => {
       if (!gekozenScore) { fout.replaceChildren(h('div', { class: 'melding let-op' }, T('kies_sterren'))); return; }
-      try { await api(`/volg/${token}/beoordeling`, { body: { score: gekozenScore, tekst: tekst.value } }); beoordeeld = true; typt = false; ververs(); }
+      try { const uit = await api(`/volg/${token}/beoordeling`, { body: { score: gekozenScore, tekst: tekst.value } }); reviewUrl = uit?.review_url || null; beoordeeld = true; typt = false; ververs(); }
       catch (e) { fout.replaceChildren(h('div', { class: 'melding fout' }, e.message)); }
     } }, T('versturen')));
 }

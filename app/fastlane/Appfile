@@ -1,0 +1,2 @@
+# Vaste gegevens van de app voor fastlane. Het team-ID komt uit de omgeving (zie Fastfile), niet uit dit bestand.
+app_identifier("nl.ikmaakjefiets.monteur")

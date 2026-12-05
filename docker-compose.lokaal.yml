@@ -1,5 +1,6 @@
 # Alles om de planner op je eigen computer te testen:  docker compose -f docker-compose.lokaal.yml up -d --build
-#   http://localhost:3000/beheer   planbord (wachtwoord: test)
+#   http://localhost:3000/         aanvraagformulier voor klanten (Portaal v2)
+#   http://localhost:3000/beheer   kantoor (wachtwoord: test)
 #   http://localhost:3000/monteur  monteur-pagina
 #   http://localhost:8025          testmailbox: alle e-mails aan klanten komen hier binnen, er gaat niets echt de deur uit
 # Zie TESTEN.md voor de stappen.
@@ -30,6 +31,14 @@ services:
       # en zijn terug te lezen onder het tabblad Berichten.
       PORTAL_WEBHOOK_URL: http://localhost:3000/api/testontvanger
       TESTONTVANGER: "1"
+      # Portaal v2: "Nieuw binnen" leest de eigen aanvragen (het formulier op http://localhost:3000/).
+      PORTAAL_BRON: eigen
+      # Bijlagen van aanvragen; blijven bewaard in een eigen volume.
+      UPLOAD_MAP: /app/uploads
+      # Staat toe dat de voorbeeldgegevens van v2 (npm run demo2) in deze lokale database worden gezet.
+      DEMO_TOEGESTAAN: "1"
+    volumes:
+      - uploads-lokaal:/app/uploads
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:3000/gezond"]
       interval: 10s
@@ -68,3 +77,4 @@ services:
 volumes:
   dbdata-lokaal:
   vroom-conf-lokaal:
+  uploads-lokaal:

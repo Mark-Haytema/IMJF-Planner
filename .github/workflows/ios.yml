@@ -1,0 +1,122 @@
+# Bouwt de iPhone-app voor de monteurs (map app/) en stuurt hem naar TestFlight.
+#
+# Start alleen:
+#   - met de hand: tabblad Actions > "iPhone-app naar TestFlight" > Run workflow;
+#   - bij een tag die met app-v begint, bijvoorbeeld app-v1.0.1 (het deel na app-v wordt het versienummer).
+# Een gewone wijziging op main of een andere tak start deze workflow niet.
+#
+# Nodig: zes secrets (Settings > Secrets and variables > Actions). Welke en hoe je eraan komt staat in app/LEESMIJ.md.
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, APPLE_TEAM_ID, DIST_CERT_P12_BASE64, DIST_CERT_PASSWORD
+#
+# Stand: geschreven op Linux en nog nooit gedraaid. Reken bij de eerste keer op bijstellen.
+name: iPhone-app naar TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      versie:
+        description: 'Versienummer, bijvoorbeeld 1.0.1 (leeg = de versie uit app/package.json)'
+        required: false
+        default: ''
+  push:
+    tags: ['app-v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    name: Bouwen en naar TestFlight
+    # Apple neemt sinds april 2026 alleen builds aan die met Xcode 26 of nieuwer zijn gemaakt; macos-26 heeft die.
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: app
+    env:
+      LC_ALL: en_US.UTF-8
+      LANG: en_US.UTF-8
+      FASTLANE_SKIP_UPDATE_CHECK: '1'
+      FASTLANE_OPT_OUT_USAGE: '1'
+      FASTLANE_HIDE_CHANGELOG: '1'
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Controleer of de secrets er zijn
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          DIST_CERT_P12_BASE64: ${{ secrets.DIST_CERT_P12_BASE64 }}
+          DIST_CERT_PASSWORD: ${{ secrets.DIST_CERT_PASSWORD }}
+        run: |
+          ontbreekt=""
+          for naam in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID DIST_CERT_P12_BASE64 DIST_CERT_PASSWORD; do
+            if [ -z "${!naam}" ]; then ontbreekt="$ontbreekt $naam"; fi
+          done
+          if [ -n "$ontbreekt" ]; then
+            echo "::error::Deze secrets ontbreken:$ontbreekt. Zie app/LEESMIJ.md, hoofdstuk B."
+            exit 1
+          fi
+
+      - name: Bepaal het versienummer
+        env:
+          INVOER: ${{ inputs.versie }}
+        run: |
+          versie="$INVOER"
+          if [ -z "$versie" ] && [ "$GITHUB_REF_TYPE" = "tag" ]; then versie="${GITHUB_REF_NAME#app-v}"; fi
+          if [ -n "$versie" ] && ! echo "$versie" | grep -Eq '^[0-9]+(\.[0-9]+){0,2}$'; then
+            echo "::error::'$versie' is geen geldig versienummer. Gebruik cijfers met punten, bijvoorbeeld 1.0.1."
+            exit 1
+          fi
+          echo "APP_VERSIE=$versie" >> "$GITHUB_ENV"
+          echo "Versie: ${versie:-uit package.json}"
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Pakketten installeren
+        run: npm ci
+
+      - name: Het iOS-project bijwerken
+        run: |
+          npx cap sync ios
+          node info-plist.js
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+          working-directory: app
+
+      - name: Welke Xcode
+        run: xcodebuild -version
+
+      - name: Bouwen, ondertekenen en uploaden
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          DIST_CERT_P12_BASE64: ${{ secrets.DIST_CERT_P12_BASE64 }}
+          DIST_CERT_PASSWORD: ${{ secrets.DIST_CERT_PASSWORD }}
+        run: bundle exec fastlane ios beta
+
+      - name: Bouwverslag bewaren als het misging
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: bouwverslag
+          path: |
+            ~/Library/Logs/gym
+            app/fastlane/report.xml
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Startscherm IMJF Route (bron)</title>
+<!--
+  Bron van het startscherm dat iOS toont terwijl de app opstart: 2732 x 2732, zwart met het beeldmerk in het midden.
+  iOS vult het scherm met deze afbeelding en snijdt links en rechts af; op een iPhone blijft alleen de middelste
+  strook (ongeveer 1260 punten breed) in beeld. Houd alles wat ertoe doet dus in het midden.
+-->
+<style>
+  html, body { margin: 0; width: 2732px; height: 2732px; background: #141414; overflow: hidden; }
+  img { position: absolute; left: 50%; top: 50%; width: 560px; transform: translate(-50%, -50%); }
+</style>
+</head>
+<body><img src="beeldmerk.svg" alt=""></body>
+</html>

@@ -40,7 +40,7 @@ before(async () => {
   db = await import('../src/db.js');
   tijd = await import('../src/tijd.js');
   automaat = await import('../src/automaat.js');
-  await db.db().query('DROP TABLE IF EXISTS geblokkeerd, voertuigen, fouten, meldingen, toestand, gebruikers, gebeurtenissen, weekindeling, afwezigheid, fotos, berichten, posities, werkorders, ritten, werksoorten, regios, monteurs, organisaties CASCADE');
+  await db.db().query('DROP TABLE IF EXISTS monteurberichten, geblokkeerd, voertuigen, fouten, meldingen, toestand, gebruikers, gebeurtenissen, weekindeling, afwezigheid, fotos, berichten, posities, werkorders, ritten, werksoorten, regios, monteurs, organisaties CASCADE');
   tijd.zetKlok('2026-11-16T10:00'); // maandag
   const { maakApp } = await import('../src/server.js');
   const app = await maakApp();
@@ -132,7 +132,7 @@ test('kantoor en automatisering', { skip: !heeftDb && 'DATABASE_URL niet gezet' 
     assert.equal((await roep(`/api/plan/${tokW}`)).data.afspraak.datum_tekst, 'Tuesday 17 November');
     const mail = (await berichten('bevestiging'))[0];
     assert.equal(mail.onderwerp, 'Appointment confirmed: Tuesday 17 November');
-    assert.match(mail.tekst, /^Dear Wachter,/);
+    assert.match(mail.tekst, /^Hi Wachter,/);
     assert.equal((await roep(`/api/plan/${tokW}/opmerking`, { body: { tekst: '  Bel aan bij nummer 3  ' } })).status, 200);
     assert.equal((await roep(`/api/plan/${tokW}`)).data.klant_opmerking, 'Bel aan bij nummer 3');
     assert.equal((await roep(`/api/plan/${tokW}`)).data.op_wachtlijst, false, 'na het kiezen is de wachtlijst leeg');

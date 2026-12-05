@@ -39,7 +39,7 @@ before(async () => {
   if (!heeftDb) return;
   db = await import('../src/db.js');
   tijd = await import('../src/tijd.js');
-  await db.db().query('DROP TABLE IF EXISTS geblokkeerd, voertuigen, fouten, meldingen, toestand, gebruikers, gebeurtenissen, weekindeling, afwezigheid, fotos, berichten, posities, werkorders, ritten, werksoorten, regios, monteurs, organisaties CASCADE');
+  await db.db().query('DROP TABLE IF EXISTS monteurberichten, geblokkeerd, voertuigen, fouten, meldingen, toestand, gebruikers, gebeurtenissen, weekindeling, afwezigheid, fotos, berichten, posities, werkorders, ritten, werksoorten, regios, monteurs, organisaties CASCADE');
   tijd.zetKlok('2026-11-16T10:00'); // maandag
   const { maakApp } = await import('../src/server.js');
   const app = await maakApp();
@@ -341,12 +341,12 @@ test('uitbreidingen versie 0.2', { skip: !heeftDb && 'DATABASE_URL niet gezet' }
 
   await t.test('huisstijl, agenda-item, beoordeling, statusfilter en afmelden met eerder tijdstip', async () => {
     // huisstijl: openbaar op te vragen, instelbaar met controle op de invoer
-    assert.deepEqual((await roep('/api/merk')).data, { naam: 'IkMaakJeFiets', kleur: '#EF8A25', logo: null, whatsapp: null });
+    assert.deepEqual((await roep('/api/merk')).data, { naam: 'IkMaakJeFiets', kleur: '#F18C25', logo: null, whatsapp: null });
     assert.equal((await roep('/api/beheer/instellingen', { als: 'beheer', method: 'PUT', body: { instellingen: { merkkleur: 'oranje' } } })).status, 400);
     assert.equal((await roep('/api/beheer/instellingen', { als: 'beheer', method: 'PUT', body: { instellingen: { logo_url: 'javascript:alert(1)' } } })).status, 400);
     assert.equal((await roep('/api/beheer/instellingen', { als: 'beheer', method: 'PUT', body: { instellingen: { merkkleur: '#0a5fd1', logo_url: 'https://example.com/logo.png' } } })).status, 200);
     assert.deepEqual((await roep('/api/merk')).data, { naam: 'IkMaakJeFiets', kleur: '#0A5FD1', logo: 'https://example.com/logo.png', whatsapp: null });
-    await roep('/api/beheer/instellingen', { als: 'beheer', method: 'PUT', body: { instellingen: { merkkleur: '#EF8A25', logo_url: '' } } });
+    await roep('/api/beheer/instellingen', { als: 'beheer', method: 'PUT', body: { instellingen: { merkkleur: '#F18C25', logo_url: '' } } });
 
     const lijst = (await roep('/api/beheer/werkorders', { als: 'beheer' })).data;
     const klaar = lijst.find(w => w.status === 'afgerond' && w.datum === '2026-11-19');

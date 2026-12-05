@@ -1,0 +1,50 @@
+/* Startscherm van de app, in de huisstijl van de monteur-pagina (public/stijl.css): zwart, oranje, koppen in vette kapitalen. */
+@font-face { font-family: "Archivo"; src: url("archivo.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+
+:root { --merk: #F18C25; --inkt: #141414; --zacht: #A9A6A1; --letter: -apple-system, BlinkMacSystemFont, "Plus Jakarta Sans", "Segoe UI", Roboto, sans-serif; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+html, body { margin: 0; min-height: 100%; background: var(--inkt); color: #fff; }
+body { font: 17px/1.5 var(--letter); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+
+main {
+  min-height: 100vh; min-height: 100dvh; max-width: 27rem; margin: 0 auto; display: flex; flex-direction: column;
+  padding: calc(1.25rem + env(safe-area-inset-top)) calc(1.25rem + env(safe-area-inset-right)) calc(2rem + env(safe-area-inset-bottom)) calc(1.25rem + env(safe-area-inset-left));
+}
+.logo { display: block; height: 44px; width: auto; margin: 1rem auto 2.4rem; }
+section { display: flex; flex-direction: column; flex: 1; }
+
+h1 { font-family: "Archivo", "Arial Narrow", var(--letter); font-stretch: 78%; font-weight: 900; text-transform: uppercase; font-size: clamp(3.2rem, 19vw, 4.8rem); line-height: .88; margin: 0 0 1.6rem; letter-spacing: -.01em; overflow-wrap: break-word; }
+h1 em { font-style: normal; display: block; color: var(--merk); }
+#scherm-geen h1 { font-size: clamp(2.6rem, 14.5vw, 4rem); }
+
+.kaart { background: #fff; color: var(--inkt); border-radius: 24px; padding: 1.4rem 1.25rem 1.25rem; }
+label { display: block; font-weight: 700; font-size: 1rem; }
+input { display: block; width: 100%; margin-top: .45rem; min-height: 3.4rem; padding: .7rem 1rem; font: 600 1.1rem/1.3 var(--letter); color: var(--inkt); background: #F6F5F3; border: 2px solid #E3E0DB; border-radius: 14px; -webkit-appearance: none; appearance: none; }
+input:focus { outline: none; border-color: var(--merk); background: #fff; }
+input::placeholder { color: #A9A6A1; font-weight: 500; }
+.hulp { margin: .6rem 0 1.1rem; font-size: .92rem; color: #6B6862; }
+
+button { font: inherit; cursor: pointer; border: 0; border-radius: 999px; min-height: 3.6rem; padding: .8rem 1.6rem; width: 100%; -webkit-appearance: none; appearance: none; }
+button.primair { background: var(--merk); color: var(--inkt); font-weight: 800; font-size: 1.12rem; }
+button.primair:active { filter: brightness(.92); }
+button.primair:disabled { opacity: .6; }
+button.stil { background: transparent; color: #fff; font-weight: 700; border: 2px solid rgba(255, 255, 255, .35); margin-top: .9rem; }
+button.stil:active { background: rgba(255, 255, 255, .12); }
+button.tekstknop { background: transparent; color: var(--inkt); font-weight: 700; min-height: 3rem; margin-top: .4rem; text-decoration: underline; }
+button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.kaart button:focus-visible { outline-color: var(--inkt); }
+
+.melding { background: #FDECEC; color: #8A1C1C; border-radius: 14px; padding: .8rem 1rem; margin-bottom: 1rem; font-size: .95rem; font-weight: 600; }
+.uitleg { margin: 0 0 1.8rem; font-size: 1.05rem; color: #E8E6E2; }
+
+/* Bezig met verbinden: alles in het midden, de knop onderaan */
+#scherm-laden { align-items: center; text-align: center; }
+#scherm-laden .draaier { margin-top: 14vh; }
+#scherm-laden .status { margin: 1.4rem 0 0; color: #E8E6E2; overflow-wrap: anywhere; }
+#scherm-laden .status strong { color: #fff; }
+#scherm-laden button { margin-top: auto; }
+.draaier { width: 44px; height: 44px; border-radius: 50%; border: 5px solid rgba(255, 255, 255, .18); border-top-color: var(--merk); animation: draai .9s linear infinite; }
+@keyframes draai { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .draaier { animation-duration: 2.5s; } }
