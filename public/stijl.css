@@ -1868,6 +1868,16 @@ body.aanv { color-scheme: dark;
   --merk-zacht: color-mix(in srgb, var(--merk) 13%, var(--kaart));
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   background: var(--vlak); color: var(--inkt); }
+/* De achtergrond van het formulier: een stilstaand beeld, en daaroverheen (als het mag) de video; alles ver
+   teruggedraaid en met een donkere waas erover, zodat de tekst leesbaar blijft en niets afleidt. */
+.aanv-achter { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background: var(--vlak); }
+.aanv-achter::before { content: ""; position: absolute; inset: 0; background: url(/aanvraag/achtergrond.jpg) center / cover no-repeat; opacity: .5; }
+.aanv-achter video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.2s ease; }
+.aanv-achter.speelt video { opacity: .5; }
+.aanv-achter.speelt::before { opacity: 0; transition: opacity 1.2s ease; }
+.aanv-achter::after { content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(11, 11, 11, .72) 0%, rgba(11, 11, 11, .5) 45%, rgba(11, 11, 11, .82) 100%); }
+.aanv-achter ~ .aanv-pagina { position: relative; z-index: 1; }
 .aanv-pagina { min-height: 100vh; min-height: 100dvh; max-width: 40rem; margin: 0 auto;
   padding: max(.5rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) calc(3rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
 body.aanv input, body.aanv select, body.aanv textarea { background: #0F0F0F; border-color: var(--lijn-sterk); }
