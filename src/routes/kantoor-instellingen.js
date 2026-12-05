@@ -26,7 +26,7 @@ import { q, tx, organisatie, STANDAARD_INSTELLINGEN } from '../db.js';
 import { eisBeheer, eisBeheerder, veilig, Fout, beperk } from '../auth.js';
 import { berekenIndicatie, servicegebied, schoonCode, SOORTEN } from '../prijs.js';
 import { maakAanvraag, haalAanvraag, schrijfLog } from '../aanvragen.js';
-import { voornaam } from '../berichten.js';
+import { voornaam, basisUrl } from '../berichten.js';
 import { haalBijlage, stuurBestand } from '../opslag.js';
 import { stuurAccountMail } from '../accounts.js';
 import { zoekAdres } from '../geocode.js';
@@ -223,7 +223,7 @@ kantoorInstellingen.post('/garantie/:id/besluit', schrijfRem, metVeld(async (req
         instructies: [`Garantie${orig ? ` op ${orig.nummer}` : ''} (garantieaanvraag ${g.id}), toegekend door ${door}.`, uitleg].filter(Boolean).join(' '),
         taal: klant.taal, whatsapp_toestemming: klant.whatsapp_toestemming,
         extra: { garantieaanvraag_id: g.id, oorspronkelijke_aanvraag: orig?.nummer ?? null },
-      }, { bron: 'kantoor', rol: 'kantoor', door });
+      }, { bron: 'kantoor', rol: 'kantoor', door, zonderBericht: true });
       await q('UPDATE garantieaanvragen SET nieuwe_aanvraag_id=$2 WHERE id=$1', [g.id, nieuw.id]);
       // De foto's van de klant ook bij de nieuwe aanvraag, zodat werkplaats en monteur ze zien (zelfde bestand, geen kopie).
       await q('UPDATE bijlagen SET aanvraag_id=$2 WHERE garantieaanvraag_id=$1 AND aanvraag_id IS NULL', [g.id, nieuw.id]);
@@ -240,12 +240,14 @@ kantoorInstellingen.post('/garantie/:id/besluit', schrijfRem, metVeld(async (req
   if (b.mail_klant !== false && klant?.email) {
     const en = klant.taal === 'en';
     const toe = naar === 'goedgekeurd';
+    // De nieuwe aanvraag stuurt zelf geen ontvangstmail (zonderBericht): deze ene mail zegt het besluit én geeft de link.
+    const volgLink = nieuw?.token ? `${basisUrl()}/status/${nieuw.token}` : null;
     mail = await stuurAccountMail({
       aan: klant.email, taal: klant.taal,
       onderwerp: en ? `Your warranty request: ${toe ? 'approved' : 'not approved'}` : `Je garantieaanvraag is ${toe ? 'toegekend' : 'niet toegekend'}`,
       tekst: en
-        ? `Hi ${voornaam(klant.naam)},\n\n${toe ? `We'll fix this under warranty, at no cost to you.${nieuw ? ` Your repair number is ${nieuw.nummer}; we'll get in touch to schedule it.` : ''}` : 'We have looked at your warranty request and unfortunately cannot approve it.'}${uitleg ? `\n\n${uitleg}` : ''}\n\nKind regards,\nIkMaakJeFiets`
-        : `Hoi ${voornaam(klant.naam)},\n\n${toe ? `We lossen dit onder garantie op, zonder kosten voor jou.${nieuw ? ` Je reparatienummer is ${nieuw.nummer}; we nemen contact met je op om het in te plannen.` : ''}` : 'We hebben je garantieaanvraag bekeken en kunnen hem helaas niet toekennen.'}${uitleg ? `\n\n${uitleg}` : ''}\n\nGroet,\nIkMaakJeFiets`,
+        ? `Hi ${voornaam(klant.naam)},\n\n${toe ? `We'll fix this under warranty, at no cost to you.${nieuw ? ` Your repair number is ${nieuw.nummer}; we'll get in touch to schedule it.${volgLink ? `\n\nYou can follow the repair here:\n\n${volgLink}` : ''}` : ''}` : 'We have looked at your warranty request and unfortunately cannot approve it.'}${uitleg ? `\n\n${uitleg}` : ''}\n\nKind regards,\nIkMaakJeFiets`
+        : `Hoi ${voornaam(klant.naam)},\n\n${toe ? `We lossen dit onder garantie op, zonder kosten voor jou.${nieuw ? ` Je reparatienummer is ${nieuw.nummer}; we nemen contact met je op om het in te plannen.${volgLink ? `\n\nJe kunt de reparatie hier volgen:\n\n${volgLink}` : ''}` : ''}` : 'We hebben je garantieaanvraag bekeken en kunnen hem helaas niet toekennen.'}${uitleg ? `\n\n${uitleg}` : ''}\n\nGroet,\nIkMaakJeFiets`,
     });
   }
   const { was, ...rij } = g;

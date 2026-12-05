@@ -254,6 +254,9 @@ test('kantoor, relaties en instellingen', { skip: !heeftDb && 'geen DATABASE_URL
     assert.ok(g.nieuwe_aanvraag_id);
     const [n] = await db.q('SELECT bron, garantie, klant_id, soort FROM aanvragen WHERE id=$1', [g.nieuwe_aanvraag_id]);
     assert.deepEqual(n, { bron: 'kantoor', garantie: true, klant_id: a1.klant_id, soort: 'op_locatie' });
+    // De klant krijgt één mail over het besluit, niet ook nog "we hebben je aanvraag ontvangen" voor de nieuwe aanvraag.
+    const ontvangst = await db.q(`SELECT soort FROM berichten WHERE aanvraag_id=$1 AND soort='aanvraag_ingediend'`, [g.nieuwe_aanvraag_id]);
+    assert.equal(ontvangst.length, 0, 'geen aparte ontvangstmail bij een toegekende garantie');
     assert.equal((await post(`/api/beheer/garantie/${g1.id}/besluit`, { besluit: 'toekennen' }, 'karin')).status, 409, 'al besloten: geen tweede aanvraag');
     assert.equal((await post('/api/beheer/garantie/999999/besluit', { besluit: 'toekennen' }, 'karin')).status, 404);
   });

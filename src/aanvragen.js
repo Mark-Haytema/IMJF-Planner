@@ -102,7 +102,7 @@ export const memosVan = aanvraagId => q('SELECT * FROM memos WHERE aanvraag_id=$
  * `opties`: { bron: 'klant'|'partner'|'kantoor', rol, door, klantId (uit de sessie), partner: { partner_id, gebruiker_id } (uit de sessie) }.
  * Buiten het servicegebied (op locatie, ophalen en brengen) weigert dit voor klant en partner; kantoor mag het wel.
  */
-export async function maakAanvraag(invoer = {}, { bron = 'klant', rol = bron, door = null, klantId = null, partner = null } = {}) {
+export async function maakAanvraag(invoer = {}, { bron = 'klant', rol = bron, door = null, klantId = null, partner = null, zonderBericht = false } = {}) {
   if (!['klant', 'partner', 'kantoor'].includes(bron)) throw new Error(`Onbekende bron: ${bron}`);
   if (bron === 'partner' && !partner?.partner_id) throw new Error('Een aanvraag van een partner heeft de partner uit de sessie nodig');
   const soort = String(invoer.soort || '');
@@ -196,7 +196,8 @@ export async function maakAanvraag(invoer = {}, { bron = 'klant', rol = bron, do
     return r.id;
   });
   // De klant krijgt een bevestiging met de link naar de statuspagina (een partner ziet zijn werkorder in het portaal).
-  if (bron !== 'partner') await stuurAanvraagbericht(id, 'ingediend');
+  // zonderBericht: de aanroeper stuurt zelf één bericht dat dit dekt (garantie toekennen), anders krijgt de klant er twee.
+  if (bron !== 'partner' && !zonderBericht) await stuurAanvraagbericht(id, 'ingediend');
   const uit = await aanvraagDetails(id, { voor: 'kantoor' });
   ga4.meldGebeurtenis('aanvraag_ingediend', { referentie: uit.nummer, soort, bron }).catch(() => {});
   return uit;
