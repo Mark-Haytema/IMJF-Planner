@@ -83,7 +83,29 @@ Cloudflare (29-11-2026):
 - De koppeling "Cloudflare Developer Platform" kan Workers bekijken en KV, R2, D1 en Hyperdrive beheren, en de documentatie doorzoeken. DNS, tunnels en Zero Trust zitten er niet in; dat gaat via het dashboard. Cloudflare meldt dat deze koppeling is verouderd.
 - Volgens de documentatie van Cloudflare (29-11-2026) is de schijf van een Container tijdelijk en stopt een Container bij inactiviteit; Containers vragen het betaalde Workers-abonnement (5 dollar per maand). De database van de planner kan daar niet draaien, en Cloudflare heeft zelf geen PostgreSQL.
 
-## Stand: versie 0.18 (02-12-2026, op de tak `claude/laughing-ride-60lgyh`, nog niet op `main`)
+## Stand: versie 0.19 (05-12-2026, op de tak `claude/laughing-ride-60lgyh`, nog niet op `main`)
+
+Gevraagd door Mark op 05-12-2026: de API-sleutels van de eigen software in het beheerportaal kunnen invullen (Wilmar, WATI, Moneybird, Aircall), een speelser aanvraagformulier met 3D-animatie, daar alleen op locatie of werkplaats, merk verplicht, de eigen foto's gebruiken, en zelf kritisch kijken en verbeteren. Er draait niets in productie; alles is gezien in een lokale opstelling met verzonnen gegevens.
+
+- **Koppelingen in het scherm:** Instellingen > Koppelingen, alleen voor een beheerder. Sleutels versleuteld in de database (AES-256-GCM, sleutel uit `GEHEIMEN_SLEUTEL` in `.env`, anders `SESSION_SECRET`), nooit terug naar de browser. Per dienst een verbindingstest met alleen leesverzoeken. WATI versturen gebruikt deze gegevens echt; voor Moneybird, Aircall en Wilmar is alleen bewaren en testen gebouwd, "echt" is daar niet te kiezen. Wilmar volgens de Api v2-beschrijving die Mark aanleverde (inloggen met API-sleutel en wachtwoord, daarna de winkels). Zie `deploy/KOPPELINGEN.md` en `docs/v2-bouwstenen.md`.
+- **Aanvraagformulier:** nieuw ontwerp met een 3D-fiets (eigen WebGL-code, geen bibliotheek erbij), voortgang als fietsje over vier haltes, merk verplicht (knoppen per soort fiets, "Ander merk..." of "Weet ik niet"), en alleen op locatie of werkplaats. Welke soorten de klant ziet is een instelling (`aanvraag_soorten`, Instellingen > Klant en berichten); ophalen en brengen staat standaard uit. De server dwingt soort en merk af voor aanvragen van klanten.
+- **Foto's:** Mark zette de fotomap (69 foto's) in Google Drive; alle 69 zijn bekeken en beschreven (alleen gelezen, in Drive niets gewijzigd). Vier staan in het formulier: de bus (op locatie, ophalen en brengen), de werkplaats met de banden aan de wand, en handen met remblokken (bedankscherm). **De repository is openbaar**, dus gekozen zijn alleen foto's zonder herkenbare personen, klantgegevens of leesbare merken van anderen. In de fotomap zitten ook foto's die niet naar buiten mogen zonder bewerking: drie met een scherm waarop klantgegevens leesbaar zijn en twee met een reparatiekaart met een naam erop (de bestandsnamen zijn aan Mark gemeld).
+- **Kritische ronde:** aanhef met de voornaam in alle mails; garantie toekennen stuurt één mail met de volglink; verbeteringen in account, partnerportaal, werkplaatsbord en kantoor (focus en toetsenbord in vensters, prijskaart en bord bij ophalen en brengen, garantie voor de klant).
+- **Veiligheidscontrole (05-12-2026)** door een onafhankelijke controleur op alles sinds 0.18: vijf punten, alle in de koppelingen, alle verwerkt met een test in `test/v2-koppelingen.test.js`. (1) Een bewaarde sleutel ging mee naar een nieuw adres: nu vraagt een ander adres de sleutel(s) opnieuw. (2) Namen die een dienst teruggeeft werden ongezien bewaard: nu gaan ze langs de wisser en sjabloonnamen alleen in het formaat van WATI. (3) Een lopende test kon "Werkt" zetten bij een nieuwe, niet geteste sleutel: de uitslag wordt alleen bewaard als sleutel en adres niet zijn gewijzigd. (4) De naam werd twee keer opgezocht (controle en verzoek): nu één keer, en de verbinding gaat naar precies dat adres. (5) Gaten in de lijst interne IPv6-adressen: nu mogen alleen gewone internetadressen, en IP-adressen als adres worden geweigerd. Formulier en overige wijzigingen: niets gevonden.
+- **Nagelopen in de browser (Chromium):** het formulier van begin tot eind op 390 en 1280 breed, licht en donker, op locatie en werkplaats; de koppelingen en de kaart Aanvraagformulier als beheerder; drie soorten aan en weer uit.
+- Tests: 259 (258 geslaagd, 1 overgeslagen zonder VROOM).
+
+### Keuzes in 0.19 waar Mark iets van moet vinden
+
+- "Weet ik niet" telt als antwoord op het verplichte merk (de monteur ziet het ter plekke). Wil Mark een echt merk afdwingen, dan is dat één regel.
+- Ophalen en brengen is voor klanten uit het formulier (één vinkje in Instellingen om het terug te zetten).
+- De 3D-fiets is eigen code in plaats van een bibliotheek als three.js: klein en zonder afhankelijkheid, maar een ander model (een echte 3D-tekening van een fiets) vraagt meer werk.
+- De teksten in het formulier hebben hier en daar een knipoog ("en hoe minder hij hoeft te raden"). Smaak van Mark.
+- Voor Moneybird is een token met alleen leesrechten genoeg voor de test. Bij Wilmar stuurt de planner het toegangsbewijs als `Bearer`, zoals het oude portaal; de beschrijving van Wilmar noemt alleen de kopregel. Dat blijkt bij de eerste echte test.
+- Bij WATI moet het token opnieuw worden ingevuld als het adres wijzigt. Dat is bewust (veiligheid) en staat bij het veld.
+- De QR-code voor de tweede stap is niet gebouwd (vraagt een bibliotheek; open vraag blijft staan).
+
+## Stand: versie 0.18 (02-12-2026)
 
 Portaal v2, bouwstap 1 (fundament) en 2 (schermen), plus een veiligheidscontrole. Er draait niets in productie; alles hieronder is gezien in een lokale opstelling met verzonnen gegevens.
 
@@ -225,12 +247,14 @@ Gemaakt om door te kunnen bouwen; elk is klein te wijzigen.
 
 ## Nog nooit getest (komt aan bod bij de livegang)
 
+- Versie 0.19, de koppelingen: tegen geen enkele echte dienst getest (alleen een nagebootste dienst op de eigen machine). Niet nagespeeld: een naam die naar het eigen netwerk wijst via echte DNS, en verbinden over IPv6.
+- Versie 0.19, het formulier: alleen in Chromium met nagebootste WebGL; niet op een echte telefoon, niet in Safari of Firefox, niet met een echte grafische kaart, niet met een schermlezer. Foto's toevoegen is in het nieuwe formulier niet via de browser getest (wel op de server). De letters van Google Fonts waren in de bouwomgeving niet te laden; de schermafbeeldingen tonen een vervangende letter.
 - Portaal v2 buiten Chromium: geen Safari, geen Firefox, geen echte iPhone of tablet. Alles is bekeken in Chromium op 390 en 1280 breed, licht en donker.
 - Portaal v2 met echte e-mail: de mails zijn gezien via een nagebootste mailserver, niet in echte mailprogramma's (Gmail, Outlook, Apple Mail).
 - Portaal v2 met veel gegevens: getest met enkele tientallen aanvragen, niet met duizenden.
 - De Docker-image met de map voor bijlagen, en back-up en herstel van die map (Docker draait niet in de bouwomgeving).
 - De uploadpoort onder echte drukte (veel grote video's tegelijk); de grenzen zijn met kleine bestanden en één groot bestand getest.
-- De koppelingen van v2 naar buiten (Wilmar, Moneybird, Pay.nl, Plug&Pay, Aircall, GA4): alleen het geraamte bestaat, alles staat uit.
+- De koppelingen van v2 naar buiten: voor WATI, Moneybird, Aircall en Wilmar kan kantoor sinds 0.19 de sleutel invullen en testen; de uitwisseling zelf bestaat alleen voor WATI. Pay.nl, Plug&Pay en GA4: alleen het geraamte, uit.
 - Het overzetten van gegevens uit het oude portaal: nog niet gebouwd.
 - In de doorloop niet aan bod gekomen (wel in de tests op de server, niet in de browser): Fast Lane, kortingscodes, ophalen en brengen van begin tot eind, meer dan één fiets in een aanvraag, de Engelse schermen (alleen het scherm "wachtwoord kiezen" is in het Engels bekeken), inloggen met de tweede stap, en bedienen met alleen het toetsenbord.
 
@@ -256,6 +280,8 @@ Gemaakt om door te kunnen bouwen; elk is klein te wijzigen.
 
 ## Open vragen
 
+- Versie 0.19: de keuzes in "Keuzes in 0.19 waar Mark iets van moet vinden" hierboven. Voor de proef nodig: een eigen `GEHEIMEN_SLEUTEL` op de server, en de echte sleutels (WATI, Moneybird, Aircall id en token, Wilmar API-sleutel en wachtwoord) die Mark zelf in het scherm invult.
+- Foto's met herkenbare monteurs (de mooiste van de map) staan niet in het formulier omdat de repository openbaar is. Met toestemming van de monteurs kunnen ze erin; of de repository wordt besloten gemaakt.
 - Portaal v2: de keuzes in "Keuzes van de bouwers waar Mark iets van moet vinden" hierboven.
 - Portaal v2: de echte prijzen (voorrijkosten per regio, Fast Lane), het adres en de openingstijden van de werkplaats, en de adressen van de voorwaarden en de privacyverklaring.
 - Portaal v2: mag er voor de QR-code van de tweede stap een kleine bibliotheek bij?

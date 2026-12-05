@@ -168,7 +168,7 @@ Alle mails staan in de testmailbox (http://localhost:8025).
 
 ## Wat je lokaal niet kunt testen
 
-- **De koppelingen van Portaal v2 naar buiten** (Wilmar, Moneybird, Pay.nl, Plug&Pay, Aircall, GA4): die staan uit; er is alleen een geraamte.
+- **De koppelingen naar buiten.** Bij Instellingen > Koppelingen (log in met alleen het wachtwoord `test`, zonder e-mailadres) kun je de schermen bekijken en een sleutel invullen; de test werkt alleen met een echte sleutel van de dienst. Lokaal staat er niets ingevuld. Pay.nl, Plug&Pay en GA4 zijn alleen een geraamte.
 
 - **De monteur-pagina op een echte iPhone.** Een telefoon deelt zijn locatie alleen via HTTPS. Dat werkt pas op de server met een domein (zie README, "Hosten met Docker").
 - **De iPhone-app** uit `app/`, voor locatie delen met het scherm uit. Die bouw je op een Mac met Xcode zodra de server draait; zie `app/LEESMIJ.md`.

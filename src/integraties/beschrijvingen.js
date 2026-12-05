@@ -32,7 +32,7 @@ export const BESCHRIJVINGEN = {
     echt_gebouwd: true,
     velden: [
       { naam: 'adres', label: 'API-adres', soort: 'adres', verplicht: true, omgeving: 'WATI_API_URL', voorbeeld: 'https://live-mt-server.wati.io/123456',
-        hulp: 'Staat in WATI onder Connector > API, met jullie nummer (tenant) erachter.' },
+        hulp: 'Staat in WATI onder Connector > API, met jullie nummer (tenant) erachter. Wijzig je dit adres, vul dan ook het token opnieuw in.' },
       { naam: 'token', label: 'API-token', geheim: true, verplicht: true, omgeving: 'WATI_TOKEN', hulp: 'Het lange token uit WATI (Connector > API), zonder "Bearer" ervoor.' },
       { naam: 'kanaal', label: 'Jullie WhatsApp-nummer (kanaal)', soort: 'telefoon', omgeving: 'WATI_CHANNEL_NUMBER', voorbeeld: '31201234567',
         hulp: 'Alleen cijfers met landcode. Ingevuld: de nieuwe manier van versturen (v3). Leeg: de oude (v2).' },
@@ -45,7 +45,7 @@ export const BESCHRIJVINGEN = {
       if (r.status === 404) r = await haal(`${basis}/api/v1/getMessageTemplates`, { headers: kop });
       const sjablonen = lijst(r.json?.messageTemplates ?? r.json?.message_templates ?? r.json?.templates ?? r.json?.data ?? r.json);
       const goed = sjablonen.filter(s => /approved|goedgekeurd/i.test(String(s?.status ?? 'approved')))
-        .map(s => String(s?.elementName ?? s?.element_name ?? s?.name ?? s?.template_name ?? '').slice(0, 80)).filter(Boolean);
+        .map(s => String(s?.elementName ?? s?.element_name ?? s?.name ?? s?.template_name ?? '')).filter(n => /^[a-z0-9_]{1,80}$/.test(n)); // het formaat van WATI; niets anders komt in het scherm of de database
       const namen = [...new Set(goed)].sort().slice(0, 100);
       return { ok: true, melding: namen.length ? `Werkt: ${namen.length} goedgekeurde ${namen.length === 1 ? 'sjabloon' : 'sjablonen'} gevonden.` : 'Werkt: de sleutel is goed, maar er zijn nog geen goedgekeurde sjablonen.', extra: { sjablonen: namen } };
     },

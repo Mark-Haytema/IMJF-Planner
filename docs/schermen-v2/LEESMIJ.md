@@ -1,10 +1,9 @@
-# Schermafbeeldingen Portaal v2 (versie 0.18)
+# Schermafbeeldingen Portaal v2 (versie 0.18 en 0.19)
 
 Gemaakt op 02-12-2026 in een lokale opstelling met de voorbeeldgegevens van `npm run demo2` (verzonnen namen en adressen), in Chromium.
 
 | Bestand | Wat je ziet |
 |---|---|
-| `01-aanvraagformulier-telefoon.png` | Het aanvraagformulier op `/`, stap 1, op een telefoon |
 | `02-statuspagina-telefoon.png` | De statuspagina van een reparatie in de werkplaats |
 | `03-account-overzicht-telefoon.png` | Mijn account, het overzicht |
 | `04-kantoor-nieuw-binnen.png` | Kantoor: Nieuw binnen met een aanvraag en de eerste mogelijkheden |
@@ -15,3 +14,14 @@ Gemaakt op 02-12-2026 in een lokale opstelling met de voorbeeldgegevens van `npm
 | `09-partnerportaal.png` | Het partnerportaal, het overzicht |
 | `10-instellingen-berichten.png` | Instellingen, Klant en berichten, met de schakelaar voor aanvraagmails |
 | `11-mail-aanvraag-ontvangen.png` | De mail "We hebben je aanvraag ontvangen" |
+
+Versie 0.19 (05-12-2026, zelfde opstelling; de letters van Google Fonts waren niet te laden, dus de koppen staan in een vervangende letter):
+
+| Bestand | Wat je ziet |
+|---|---|
+| `12-formulier-stap1-telefoon.png` | Het nieuwe aanvraagformulier, stap 1: op locatie gekozen, adres herkend |
+| `13-formulier-stap2-telefoon.png` | Stap 2: soort fiets, merk (verplicht) en wat er aan de hand is |
+| `14-formulier-bedankt-telefoon.png` | Het bedankscherm met het aanvraagnummer |
+| `15-formulier-breed-donker.png` | Stap 1 op een breed scherm in de donkere weergave, werkplaats gekozen |
+| `16-instellingen-koppelingen.png` | Instellingen > Koppelingen (nog niets ingevuld) |
+| `17-instellingen-aanvraagformulier.png` | Instellingen > Klant en berichten, de kaart Aanvraagformulier |

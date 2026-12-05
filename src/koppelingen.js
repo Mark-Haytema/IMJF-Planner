@@ -10,6 +10,7 @@
 //   verwijderGeheimen(dienst, door)
 //   testKoppeling(dienst, door)         -> { ok, melding, ... } alleen leesverzoeken, tijdslimiet 10 seconden
 //   controleerAdres(url)                https, geen adres in het eigen netwerk (gooit een Fout met een melding)
+//   veiligVerzoek(url, opties)          het verzoek zelf: geen doorsturen, naam opgezocht en gecontroleerd in één stap
 //   wisGeheimen(tekst, dienst)          haalt bekende geheime waarden en wat erop lijkt uit een tekst (voor logs en meldingen)
 //
 // Waar een waarde vandaan komt: wat in het scherm is ingevuld gaat vóór de omgeving van de server (WATI_API_URL enz.).
@@ -17,10 +18,15 @@
 // het adres uit het scherm ("modus scherm"); anders alleen die uit de omgeving ("modus omgeving"). Zo kan niemand via het
 // scherm een adres invullen waar dan een sleutel uit de omgeving naartoe gaat. Gewone velden (administratie, kanaal) mogen
 // altijd uit het scherm komen.
+// Een bewaarde sleutel verhuist ook niet mee naar een ander adres: wie het adres wijzigt, vult de sleutel(s) opnieuw in
+// (bewaarKoppeling). En een verzoek gaat naar precies het adres dat is gecontroleerd (veiligVerzoek zoekt de naam zelf op).
 //
 // Eén proces: de geheugenkopie wordt bij het starten geladen en na elke wijziging via deze module bijgewerkt. Draaien er
 // ooit meer processen, laad dan ook periodiek opnieuw (laadKoppelingen is goedkoop).
 import dns from 'node:dns/promises';
+import dnsOud from 'node:dns';
+import http from 'node:http';
+import https from 'node:https';
 import net from 'node:net';
 import { q, tx } from './db.js';
 import { Fout } from './auth.js';
@@ -29,9 +35,10 @@ import { BESCHRIJVINGEN, KOPPELBARE_DIENSTEN, TestFout } from './integraties/bes
 import { STANDEN, zonderGeheimen, logAanroep, zetStandBron } from './integraties/gedeeld.js';
 import { nuMoment } from './tijd.js';
 
-const geheugen = new Map(); // dienst -> { stand, velden, geheimen: { veld: waarde }, onleesbaar: [veld], geheim_gewijzigd, bijgewerkt_op, bijgewerkt_door, laatste_test }
+const geheugen = new Map(); // dienst -> { stand, velden, geheimen: { veld: waarde }, versleuteld: { veld: bewaarde vorm }, onleesbaar: [veld], geheim_gewijzigd, bijgewerkt_op, bijgewerkt_door, laatste_test }
 const context = (dienst, veld) => `koppeling:${dienst}:${veld}`;
 const TIJDSLIMIET_MS = 10_000;
+const MAX_ANTWOORD = 2 * 1024 * 1024; // groter leest de planner niet van een dienst
 
 export const beschrijving = dienst => (Object.hasOwn(BESCHRIJVINGEN, dienst) ? BESCHRIJVINGEN[dienst] : null);
 
@@ -45,7 +52,7 @@ function rijNaarGeheugen(r) {
     const w = ontsleutel(opgeslagen, context(r.dienst, veld));
     if (w == null) onleesbaar.push(veld); else geheimen[veld] = w;
   }
-  return { stand: r.stand || null, velden: r.velden || {}, geheimen, onleesbaar, geheim_gewijzigd: r.geheim_gewijzigd || {}, bijgewerkt_op: r.bijgewerkt_op, bijgewerkt_door: r.bijgewerkt_door, laatste_test: r.laatste_test || null };
+  return { stand: r.stand || null, velden: r.velden || {}, geheimen, versleuteld: r.geheimen || {}, onleesbaar, geheim_gewijzigd: r.geheim_gewijzigd || {}, bijgewerkt_op: r.bijgewerkt_op, bijgewerkt_door: r.bijgewerkt_door, laatste_test: r.laatste_test || null };
 }
 
 export async function laadKoppelingen(dienst = null) {
@@ -106,7 +113,12 @@ export function wisGeheimen(tekst, dienst, { extra = [], patronen = true } = {})
 // ---- Adressen controleren ------------------------------------------------------------------------------------
 const intern = new net.BlockList();
 for (const [a, n] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3]]) intern.addSubnet(a, n, 'ipv4');
-for (const [a, n] of [['::', 128], ['::1', 128], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8], ['64:ff9b::', 96], ['2001:db8::', 32]]) intern.addSubnet(a, n, 'ipv6');
+// IPv6 andersom: alleen gewone internetadressen (2000::/3) mogen, zonder de overgangs- en voorbeeldreeksen daarbinnen
+// (Teredo en verwanten, 6to4, documentatie). Alles daarbuiten (::/96, fc00::/7, fe80::/10, fec0::/10, 64:ff9b::/96 ...) is intern.
+const internet6 = new net.BlockList();
+internet6.addSubnet('2000::', 3, 'ipv6');
+const overgang6 = new net.BlockList();
+for (const [a, n] of [['2001::', 23], ['2001:db8::', 32], ['2002::', 16], ['3fff::', 20]]) overgang6.addSubnet(a, n, 'ipv6');
 
 /** Of een IP-adres in het eigen netwerk ligt (localhost, privé, link-local, ...). */
 export function isInternIp(ip) {
@@ -115,7 +127,7 @@ export function isInternIp(ip) {
   if (gemapt) return intern.check(gemapt[1], 'ipv4');
   const soort = net.isIP(s);
   if (soort === 4) return intern.check(s, 'ipv4');
-  if (soort === 6) return intern.check(s, 'ipv6') || /^::ffff:/.test(s);
+  if (soort === 6) return !internet6.check(s, 'ipv6') || overgang6.check(s, 'ipv6');
   return false;
 }
 const interneNaam = host => host === 'localhost' || /\.(localhost|local|internal|lan|home\.arpa|intranet)$/.test(host) || (!net.isIP(host) && !host.includes('.'));
@@ -132,6 +144,7 @@ export function controleerAdres(waarde) {
   const host = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
   if (!test) {
     if (interneNaam(host) || isInternIp(host)) throw fout('Dit adres hoort bij een eigen of intern netwerk. Vul het adres van de dienst op internet in.');
+    if (net.isIP(host)) throw fout('Vul de naam van de dienst in (bijvoorbeeld live-mt-server.wati.io), geen IP-adres.');
     if (u.port && u.port !== '443') throw fout('Gebruik het gewone https-adres, zonder ander poortnummer.');
   }
   return `${u.origin}${u.pathname.replace(/\/+$/, '')}`;
@@ -147,6 +160,38 @@ export async function controleerBestemming(url) {
   let adressen;
   try { adressen = await dns.lookup(host, { all: true, verbatim: true }); } catch { throw new TestFout('Dienst niet bereikbaar: de naam van het adres bestaat niet.'); }
   if (!adressen.length || adressen.some(a => isInternIp(a.address))) throw new TestFout('Dit adres wijst naar een eigen of intern netwerk en is daarom niet toegestaan.');
+}
+
+/** Zoekt de naam op en keurt het adres meteen: de verbinding gaat naar precies wat hier is goedgekeurd (geen tweede opzoeking). */
+function veiligOpzoeken(host, opties, klaar) {
+  dnsOud.lookup(host, { ...opties, all: true }, (fout, gevonden) => {
+    if (fout) return klaar(fout);
+    const adressen = Array.isArray(gevonden) ? gevonden : [{ address: gevonden, family: net.isIP(gevonden) }];
+    if (!adressen.length || (!testAdressen() && adressen.some(a => isInternIp(a.address)))) return klaar(Object.assign(new Error('Het adres wijst naar een eigen of intern netwerk.'), { code: 'EINTERN' }));
+    if (opties.all) klaar(null, adressen); else klaar(null, adressen[0].address, adressen[0].family);
+  });
+}
+
+/**
+ * Een verzoek naar een dienst waarvan het adres uit het scherm kan komen. Geen doorsturen, geen gedeelde verbinding, en de
+ * naam wordt in dezelfde stap opgezocht en gecontroleerd. Geeft { status, ok, tekst }. Roep eerst controleerBestemming aan.
+ */
+export function veiligVerzoek(url, { method = 'GET', headers = {}, body = null, signal } = {}) {
+  return new Promise((klaar, mis) => {
+    const u = new URL(url);
+    const kop = { ...headers };
+    if (body != null) kop['Content-Length'] = Buffer.byteLength(body);
+    const verzoek = (u.protocol === 'https:' ? https : http).request(u, { method, headers: kop, lookup: veiligOpzoeken, agent: false, signal }, antwoord => {
+      const stukken = [];
+      let grootte = 0;
+      antwoord.on('data', d => { grootte += d.length; if (grootte > MAX_ANTWOORD) verzoek.destroy(new Error('Het antwoord van de dienst is te groot.')); else stukken.push(d); });
+      antwoord.on('end', () => klaar({ status: antwoord.statusCode, ok: antwoord.statusCode >= 200 && antwoord.statusCode < 300, tekst: Buffer.concat(stukken).toString('utf8') }));
+      antwoord.on('error', mis);
+    });
+    verzoek.on('error', mis);
+    if (body != null) verzoek.write(body);
+    verzoek.end();
+  });
 }
 
 // ---- Het overzicht voor het scherm -----------------------------------------------------------------------------
@@ -268,6 +313,12 @@ export async function bewaarKoppeling(dienst, invoer = {}, door = 'onbekend') {
       if (w == null) delete nieuwVelden[k]; else nieuwVelden[k] = w;
       gewijzigd.push(k);
     }
+    // Een bewaarde sleutel gaat niet mee naar een ander adres: wie het adres wijzigt, vult in hetzelfde verzoek ook elke
+    // bewaarde sleutel opnieuw in. Anders kan iemand met alleen toegang tot het scherm de sleutel naar een eigen server laten sturen.
+    // Het adres leegmaken mag wel: dan geldt weer het vaste adres of dat uit de omgeving van de server.
+    const bewaard = Object.keys(rij.geheimen || {});
+    if (gewijzigd.includes('adres') && nieuwVelden.adres && bewaard.some(k => !Object.hasOwn(geheimen, k)))
+      throw veldFout('adres', `Bij een ander adres vul je ook ${bewaard.length === 1 ? 'de sleutel' : 'de sleutels'} opnieuw in. Zo gaat een bewaarde sleutel nooit ongemerkt naar een ander adres.`);
     const nieuwGeheimen = { ...(rij.geheimen || {}) }, nieuwGewijzigd = { ...(rij.geheim_gewijzigd || {}) };
     const oud = geheugen.get(dienst)?.geheimen || {};
     for (const [k, w] of Object.entries(geheimen)) {
@@ -310,24 +361,39 @@ function maakHaal(signaal) {
     await controleerBestemming(url);
     let r;
     try {
-      r = await fetch(url, { method, headers, body, redirect: 'manual', signal: signaal });
+      r = await veiligVerzoek(url, { method, headers, body, signal: signaal });
     } catch (e) {
+      if (e?.code === 'EINTERN') throw new TestFout('Dit adres wijst naar een eigen of intern netwerk en is daarom niet toegestaan.');
       if (signaal.aborted || e?.name === 'TimeoutError' || e?.name === 'AbortError') throw new TestFout('Dienst antwoordt niet binnen 10 seconden.', 'onbereikbaar');
       throw new TestFout('Dienst niet bereikbaar.', 'onbereikbaar');
     }
     if (r.status >= 300 && r.status < 400) throw new TestFout(`De dienst stuurt door naar een ander adres (${r.status}). Controleer het API-adres.`);
     if ((r.status === 404 && mag404) || (r.status === 403 && mag403)) return { status: r.status, json: null };
     if (!r.ok) throw new TestFout(UITLEG_STATUS(r.status), r.status === 401 || r.status === 403 ? 'geweigerd' : 'fout');
-    const tekst = await r.text();
+    const tekst = r.tekst;
     let json = null;
     if (tekst.trim()) { try { json = JSON.parse(tekst); } catch { throw new TestFout('Onverwacht antwoord van de dienst (geen JSON). Controleer het API-adres.'); } }
     return { status: r.status, json };
   };
 }
 
+/** Wat een dienst teruggaf en bij de uitslag wordt bewaard (namen van sjablonen, administraties, winkels): nooit een sleutel erin. */
+function schoonExtra(x, dienst, diepte = 0) {
+  if (x == null || diepte > 4) return null;
+  if (typeof x === 'string') return wisGeheimen(x.replace(/[\u0000-\u001f\u007f]/g, ' '), dienst, { patronen: false }).slice(0, 120);
+  if (typeof x === 'number' || typeof x === 'boolean') return x;
+  if (Array.isArray(x)) return x.slice(0, 200).map(y => schoonExtra(y, dienst, diepte + 1));
+  if (typeof x === 'object') return Object.fromEntries(Object.entries(x).slice(0, 20).map(([k, v]) => [String(k).slice(0, 40), schoonExtra(v, dienst, diepte + 1)]));
+  return null;
+}
+
+/** Waar een uitslag bij hoort: de bewaarde sleutels (versleuteld; elke nieuwe sleutel geeft een andere waarde) en het adres van dit moment. */
+const testKenmerk = dienst => { const g = geheugen.get(dienst); return { sleutels: g?.versleuteld || {}, adres: g?.velden?.adres ?? null }; };
+
 export async function testKoppeling(dienst, door = 'onbekend') {
   const b = eisDienst(dienst);
   const { waarden } = waardenVan(dienst);
+  const kenmerk = testKenmerk(dienst);
   const mist = b.velden.filter(v => nodigVoorTest(v) && !waarden[v.naam]);
   if (mist.length) throw new Fout(409, `Vul eerst in: ${mist.map(v => v.label.toLowerCase()).join(', ')}.`);
   const begin = performance.now();
@@ -341,8 +407,16 @@ export async function testKoppeling(dienst, door = 'onbekend') {
         : { ok: false, melding: `Testen is niet gelukt: ${wisGeheimen(e?.message, dienst)}`.slice(0, 200), code: 'fout' };
   }
   // Wat bewaard en getoond wordt komt uit onze eigen teksten; voor de zekerheid toch langs de wisser.
-  const t = { op: nuMoment().toISOString(), ok: !!uit.ok, melding: wisGeheimen(uit.melding, dienst, { patronen: false }).slice(0, 300), code: uit.ok ? null : uit.code || 'fout', door, extra: uit.extra || null };
-  await q(`INSERT INTO koppelingen (dienst, laatste_test) VALUES ($1, $2) ON CONFLICT (dienst) DO UPDATE SET laatste_test=$2`, [dienst, t]);
+  const t = { op: nuMoment().toISOString(), ok: !!uit.ok, melding: wisGeheimen(uit.melding, dienst, { patronen: false }).slice(0, 300), code: uit.ok ? null : uit.code || 'fout', door, extra: schoonExtra(uit.extra, dienst) };
+  // De uitslag hoort bij de sleutel en het adres waarmee de test begon. Zijn die intussen gewijzigd (door een collega),
+  // dan wordt hij niet bewaard: anders staat er "Werkt" bij een sleutel die nooit is getest.
+  const bewaard = await q(`INSERT INTO koppelingen AS k (dienst, laatste_test) VALUES ($1, $2)
+                             ON CONFLICT (dienst) DO UPDATE SET laatste_test=$2 WHERE k.geheimen = $3::jsonb AND k.velden->>'adres' IS NOT DISTINCT FROM $4
+                           RETURNING dienst`, [dienst, t, JSON.stringify(kenmerk.sleutels), kenmerk.adres]);
+  if (!bewaard.length) {
+    await laadKoppelingen(dienst);
+    return { op: t.op, ok: false, code: 'verouderd', door, extra: null, melding: 'De gegevens van deze koppeling zijn tijdens het testen gewijzigd. Test opnieuw.' };
+  }
   await logAanroep({ dienst, wat: 'verbindingstest', stand: 'echt', uitkomst: t.ok ? 'gelukt' : 'mislukt', duur_ms: Math.round(performance.now() - begin), fout: t.ok ? null : t.code });
   await laadKoppelingen(dienst);
   return t;

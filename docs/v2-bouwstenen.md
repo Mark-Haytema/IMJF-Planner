@@ -162,7 +162,15 @@ Kantoor (alleen een beheerder) vult bij **Instellingen > Koppelingen** de sleute
 - **Stand**: `stand(dienst)` uit `integraties/gedeeld.js` volgt de keuze in het scherm (anders `INTEGRATIE_<DIENST>`). `echt` is in het scherm alleen te kiezen als `echt_gebouwd` in de beschrijving staat; voor Moneybird, Aircall en Wilmar nog niet.
 - **Opslag**: tabel `koppelingen` (geheimen per veld AES-256-GCM, dienst en veld als AAD), wijzigingen in `koppeling_wijzigingen` (alleen veldnamen). Sleutel uit `GEHEIMEN_SLEUTEL`, anders `SESSION_SECRET` (zie `deploy/KOPPELINGEN.md`). Geheugenkopie: `laadKoppelingen()` bij het starten en na elke wijziging (één proces).
 - **Testen**: alleen leesverzoeken, tien seconden, geen doorsturen, geen adressen in het eigen netwerk (behalve met `KOPPELINGEN_TESTADRESSEN=1` buiten productie, voor een nepdienst). Zie `test/v2-koppelingen.test.js`.
+- **Regels uit de veiligheidscontrole van 05-12-2026 (houd je eraan):** (1) een bewaarde sleutel gaat nooit mee naar een ander adres: `bewaarKoppeling` weigert een adreswijziging zonder dat elke bewaarde sleutel opnieuw is meegestuurd; (2) alles wat een dienst teruggeeft en wordt bewaard of getoond (`extra`) gaat langs `wisGeheimen`, en namen krijgen een vast formaat waar dat kan; (3) een uitslag wordt alleen bewaard als sleutel en adres sinds het begin van de test niet zijn gewijzigd; (4) een verzoek naar een adres uit het scherm gaat via `veiligVerzoek` (zoekt de naam zelf op en keurt het adres in dezelfde stap; geen `fetch`), na `controleerBestemming`; (5) alleen namen, geen IP-adressen, en bij IPv6 alleen gewone internetadressen (`isInternIp`).
 - **Wilmar** (Api v2, `https://api.v2.wilmarinfo.nl`): `POST /api/v1/Account` met `{ apiKey, password }` geeft een toegangsbewijs (alleen in het geheugen, niet bewaard); de test vraagt `GET /api/v1/Stores/all` en laat kantoor de winkel (organisatie en filiaal) kiezen. Voor later: `Repairs/create`, `Repairs/{id}`, `Repairs/{id}/status`, `RepairStatuses`, `Customers`, `WebhookSubscriptions`, `Account/refresh`.
+
+### Het aanvraagformulier (0.19)
+
+- `public/aanvraag/app.js` (de vier stappen), `podium.js` en `podium3d.js` (de 3D-fiets; eigen WebGL, pas geladen als de pagina staat, met een stilstaande tekening als vangnet), `fiets-vorm.js` (tekeningen), `delen.js`, `teksten.js` (Nederlands en Engels), `beelden.js` (welke eigen foto waar staat).
+- Welke soorten een klant kan kiezen: instelling `aanvraag_soorten` (standaard `['op_locatie', 'werkplaats']`), openbaar op te vragen via `GET /api/aanvraag/formulier`. De server dwingt soort en merk af in `src/routes/aanvraag.js`, alleen voor aanvragen van klanten (bron `klant`); kantoor en partners kunnen alle soorten aanmaken. Een fout komt terug als `{ fout, veld, fiets }`.
+- Merk: een naam, of `merk_onbekend: true` met een leeg merk ("Weet ik niet").
+- `maakAanvraag(invoer, { ..., zonderBericht: true })` slaat de mail "aanvraag ontvangen" over, voor wie zelf een passender mail stuurt (garantie toekennen).
 
 ## Bouwstenen voor schermen (`/gedeeld.js`)
 

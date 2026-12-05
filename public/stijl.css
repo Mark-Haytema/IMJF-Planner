@@ -1867,7 +1867,7 @@ body.aanv { background: var(--vlak); }
 .aanv-h1 { outline: none; }
 
 /* Het podium */
-.aanv-podium { position: relative; isolation: isolate; overflow: hidden; color: #fff; background: radial-gradient(120% 70% at 75% 78%, #2A1806 0%, #120D08 38%, #0B0B0B 70%), #0B0B0B;
+.aanv-podium { position: relative; isolation: isolate; overflow: hidden; overflow: clip; color: #fff; background: radial-gradient(120% 70% at 75% 78%, #2A1806 0%, #120D08 38%, #0B0B0B 70%), #0B0B0B;
   padding: max(.7rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) 4.5rem max(1rem, env(safe-area-inset-left)); min-height: 28rem; }
 .aanv-podium-leeg { min-height: 27rem; }
 .aanv-podium[data-stap="1"], .aanv-podium[data-stap="3"] { min-height: 22rem; }
@@ -1891,6 +1891,10 @@ body.aanv { background: var(--vlak); }
 .aanv-beeld { position: absolute; z-index: 1; right: -16%; bottom: 3.2rem; width: 86%; height: 52%; pointer-events: none; }
 .aanv-podium[data-stap="1"] .aanv-beeld, .aanv-podium[data-stap="3"] .aanv-beeld { right: -8%; width: 78%; height: 56%; }
 .aanv-podium[data-stap="2"] .aanv-beeld { right: -6%; width: 56%; height: 48%; opacity: .55; }
+/* Smal scherm, stap 2 en 4: de fiets staat groot achter de tekst. Hij vervaagt naar links, zodat de regels leesbaar blijven. */
+@media (max-width: 959px) {
+  .aanv-podium[data-stap="1"] .aanv-beeld, .aanv-podium[data-stap="3"] .aanv-beeld, .aanv-podium[data-stap="klaar"] .aanv-beeld { -webkit-mask-image: linear-gradient(90deg, transparent 10%, #000 68%); mask-image: linear-gradient(90deg, transparent 10%, #000 68%); }
+}
 .aanv-beeld-stil, .aanv-beeld-3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transition: opacity .5s ease; }
 .aanv-beeld-3d { opacity: 0; }
 .aanv-beeld.met-3d .aanv-beeld-3d { opacity: 1; }
@@ -1948,6 +1952,16 @@ body.aanv { background: var(--vlak); }
 .aanv-soorten.aantal-1 { grid-template-columns: 1fr; }
 .aanv-soorten.aantal-3 { grid-template-columns: 1fr 1fr; }
 .aanv-soorten.aantal-3 .aanv-soort:last-child { grid-column: 1 / -1; }
+/* Drie soorten: de derde kaart ligt breed (beeld links, tekst rechts) in plaats van één reuzenfoto; vanaf 640px drie naast elkaar. */
+.aanv-soorten.aantal-3 .aanv-soort:last-child { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: auto auto; column-gap: .9rem; align-items: center; text-align: left; min-height: 0; }
+.aanv-soorten.aantal-3 .aanv-soort:last-child .aanv-soort-beeld { grid-row: 1 / 3; margin-bottom: 0; }
+.aanv-soorten.aantal-3 .aanv-soort:last-child strong { align-self: end; }
+.aanv-soorten.aantal-3 .aanv-soort:last-child .aanv-soort-tekst { align-self: start; }
+@media (min-width: 640px) {
+  .aanv-soorten.aantal-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .aanv-soorten.aantal-3 .aanv-soort:last-child { grid-column: auto; display: flex; text-align: center; min-height: 12.5rem; }
+  .aanv-soorten.aantal-3 .aanv-soort:last-child .aanv-soort-beeld { margin-bottom: .3rem; }
+}
 .aanv-soort { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: .2rem; margin: 0; padding: .9rem .7rem 1rem; min-height: 12.5rem;
   background: var(--kaart); border: 2px solid var(--lijn); border-radius: 22px; cursor: pointer; color: var(--inkt); font-size: 1rem; font-weight: 400;
   transition: border-color .15s, background-color .15s, transform .35s cubic-bezier(.3, 1.6, .5, 1), box-shadow .2s; }
@@ -2045,7 +2059,6 @@ body.aanv { background: var(--vlak); }
 .aanv-vraag legend .v2-optioneel, .aanv-label .v2-optioneel { font-family: var(--letter); text-transform: none; font-weight: 400; font-size: .85rem; letter-spacing: 0; }
 .aanv-vraag > .v2-veld-hulp { margin-top: -.25rem; }
 .aanv-tegels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
-@media (min-width: 560px) { .aanv-tegels { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .aanv-tegel, .aanv-knopje { position: relative; margin: 0; font-size: inherit; font-weight: inherit; color: var(--inkt); }
 .aanv-tegel input, .aanv-knopje input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .aanv-keuze-vlak { display: flex; align-items: center; cursor: pointer; background: var(--kaart); border: 1.5px solid color-mix(in srgb, var(--inkt) 16%, var(--kaart)); color: var(--inkt);
@@ -2056,6 +2069,8 @@ body.aanv { background: var(--vlak); }
 .aanv-tegel-beeld .acc { stroke: var(--merk); }
 .aanv-tegel-beeld .acc-vlak { fill: var(--merk); stroke: none; }
 .aanv-tegel-naam { font-size: .8rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+/* Vijf naast elkaar pas als "Mountainbike" op één regel in een tegel past. */
+@media (min-width: 640px) { .aanv-tegels { grid-template-columns: repeat(5, minmax(0, 1fr)); } .aanv-tegel-naam { font-size: .74rem; } }
 .aanv-knopjes { display: flex; flex-wrap: wrap; gap: .45rem; }
 .aanv-knopje .aanv-keuze-vlak { gap: .4rem; min-height: 44px; padding: .5rem 1rem; border-radius: var(--pil); font-size: .95rem; font-weight: 600; }
 .aanv-knopje .aanv-keuze-vlak > .v2-icoon { color: var(--merk); }

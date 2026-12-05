@@ -15,8 +15,14 @@ GEHEIMEN_SLEUTEL=<minstens 32 willekeurige tekens, bv. uit: openssl rand -base64
 - **Back-up:** `deploy/backup.sh` bewaart de database en de bijlagen, niet `.env`. Bewaar `.env` (met `GEHEIMEN_SLEUTEL`) apart en
   veilig, bijvoorbeeld in de wachtwoordkluis. Zonder die sleutel is een teruggezette database wel compleet, maar zijn de koppelingen leeg.
   Een gestolen database-back-up zonder `.env` geeft de sleutels niet prijs.
-- **Let op:** `docker-compose.yml` geeft omgevingsvariabelen één voor één door. Voeg daar onder `environment:` van de planner toe:
-  `GEHEIMEN_SLEUTEL: ${GEHEIMEN_SLEUTEL:-}`. Tot dat is gebeurd, geldt in Docker `SESSION_SECRET` (zie hierboven).
+- `docker-compose.yml` geeft `GEHEIMEN_SLEUTEL` uit `.env` door aan de planner.
+
+## Regels in het scherm
+
+- Een sleutel is na het opslaan niet meer te zien; alleen "ingesteld" en de laatste vier tekens.
+- Wie het API-adres van WATI wijzigt, vult in dezelfde keer ook het token opnieuw in. Een bewaarde sleutel gaat zo nooit ongemerkt naar een ander adres. De adressen van Moneybird, Aircall en Wilmar staan vast.
+- Een adres is altijd een https-adres met een naam (geen IP-adres) op internet, zonder ander poortnummer.
+- Wordt een sleutel gewijzigd terwijl een collega net test, dan telt die test niet; test opnieuw.
 
 ## De omgeving als vangnet
 

@@ -6,7 +6,7 @@
 // Welke sjabloonnaam bij welk bericht hoort, staat in het beheerscherm onder Instellingen > WhatsApp.
 // Stand (in het scherm te kiezen): uit = niets via WhatsApp; nagebootst = doen alsof (niets verstuurd, wel gelogd);
 // echt = versturen. Zonder keuze in het scherm: echt zodra er gegevens zijn, zoals het altijd was.
-import { waardenVan, standUitScherm, wisGeheimen, controleerBestemming } from './koppelingen.js';
+import { waardenVan, standUitScherm, wisGeheimen, controleerBestemming, veiligVerzoek } from './koppelingen.js';
 import { logAanroep } from './integraties/gedeeld.js';
 
 const gegevens = () => waardenVan('wati');
@@ -32,10 +32,18 @@ export async function stuurWati(naar, sjabloon, variabelen = {}, campagne = 'pla
   // Een melding van WATI kan van alles bevatten; nooit het token (en wat erop lijkt) in de status of het log.
   const schoon = t => wisGeheimen(t, 'wati', { patronen: false }).slice(0, 200);
   try {
-    // Een adres uit het scherm: vlak voor het versturen nog eens nagaan dat het niet (meer) naar het eigen netwerk wijst.
-    if (uitScherm) await controleerBestemming(url);
-    const r = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000), ...(uitScherm ? { redirect: 'manual' } : {}) });
-    const tekst = await r.text();
+    const verzoek = { method: 'POST', headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) };
+    let r, tekst;
+    if (uitScherm) {
+      // Een adres uit het scherm: nagaan dat het niet naar het eigen netwerk wijst, en versturen naar precies het adres
+      // dat is gecontroleerd (geen doorsturen, de naam wordt in dezelfde stap opgezocht).
+      await controleerBestemming(url);
+      r = await veiligVerzoek(url, verzoek);
+      tekst = r.tekst;
+    } else {
+      r = await fetch(url, verzoek);
+      tekst = await r.text();
+    }
     let d = {};
     try { d = JSON.parse(tekst); } catch { /* geen JSON: de statuscode zegt genoeg */ }
     if (!r.ok) return { ok: false, status: schoon(`mislukt: WATI antwoordt ${r.status} ${String(d.info || d.message || d.error || tekst).slice(0, 120)}`.trim()) };

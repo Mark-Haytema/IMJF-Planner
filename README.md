@@ -1,4 +1,4 @@
-# IMJF planner en Portaal v2 (versie 0.18)
+# IMJF planner en Portaal v2 (versie 0.19)
 
 Eigen software voor IkMaakJeFiets. Begonnen als routeplanner (vervanging van Bumbal, met VROOM als rekenmotor); sinds versie 0.18 één programma voor het hele werk: aanvragen, beoordelen en inplannen, klantaccount, partnerportaal, werkplaatsbord en kantoor ("Portaal v2").
 
@@ -35,6 +35,26 @@ Het bestaande portaal (op Replit) blijft waar het is. Het enige wat daar verande
 3. Op het sluitmoment wordt elke rit automatisch geoptimaliseerd. Kantoor kan op het planbord bijsturen (slepen, verdelen over monteurs) en klikt **Zet vast**. Elke klant krijgt dan een tijdvak van een uur.
 4. De monteur start zijn dienst op `/monteur`, meldt per stop "ik ga erheen", "aangekomen" en "klaar" of "niet gelukt".
 5. De klant ziet op `/volg/...` het tijdvak van een uur, dat meeschuift met de werkelijke voortgang. Zodra de monteur naar hém onderweg is, verschijnt de kaart met de live positie.
+
+## Nieuw in versie 0.19: koppelingen in het scherm, een speels aanvraagformulier, kritische ronde
+
+**Instellingen > Koppelingen** (alleen een beheerder)
+- De sleutels van **WhatsApp (WATI), Moneybird, Aircall en Wilmar** invullen, per dienst de verbinding testen en de stand kiezen (uit, nagebootst, echt). Een sleutel staat versleuteld in de database (de sleutel daarvoor staat in `.env` als `GEHEIMEN_SLEUTEL`, zie `deploy/KOPPELINGEN.md`) en komt na het opslaan nooit meer terug in het scherm: je ziet alleen "ingesteld" en de laatste vier tekens.
+- De test doet alleen leesverzoeken zonder klantgegevens: sjablonen bij WATI, administraties bij Moneybird, ping bij Aircall, inloggen en de winkels bij Wilmar (Api v2). Na de test kies je de administratie of de winkel.
+- **Eerlijk:** WATI versturen loopt echt via deze gegevens. Voor Moneybird, Aircall en Wilmar kun je nu de sleutel bewaren en testen; de uitwisseling zelf (facturen, bellers, werkorders) is nog niet gebouwd en "echt" is daar nog niet te kiezen. Alles is getest tegen een nagebootste dienst, nog tegen geen enkele echte.
+- Veiligheidscontrole (05-12-2026), vijf punten verwerkt: een bewaarde sleutel gaat niet mee naar een ander adres (wie het adres wijzigt, vult de sleutel opnieuw in); namen die een dienst teruggeeft komen nooit met een sleutel in het scherm of de database; een test die nog liep toen de sleutel werd gewijzigd zet geen "Werkt" bij de nieuwe sleutel; een verzoek gaat naar precies het adres dat is gecontroleerd; alleen gewone internetadressen zijn toegestaan.
+
+**Aanvraagformulier** (`/`)
+- Speelser: een fiets in 3D op een podium die per stap meedraait en bij het versturen wegrijdt (eigen WebGL-code van ongeveer 31 kB, pas geladen als de pagina staat; zonder WebGL, bij "minder beweging", databesparing of een trage telefoon een stilstaande tekening). De voortgang is een fietsje over vier haltes.
+- De klant kiest alleen **op locatie** of **werkplaats**. Ophalen en brengen staat voor klanten uit; aanzetten kan bij Instellingen > Klant en berichten > Aanvraagformulier. Kantoor en partners kunnen altijd alle drie.
+- **Merk verplicht**: bekende merken per soort fiets als knop, "Ander merk..." om te typen, of "Weet ik niet". De server controleert het ook.
+- Eigen foto's uit de fotomap op de keuzekaarten en het bedankscherm (`public/aanvraag/beelden/`, in te stellen in `public/aanvraag/beelden.js`).
+
+**Kritische ronde over het hele portaal**
+- Mails beginnen overal met de voornaam. Garantie toekennen stuurt één mail (met de link om de reparatie te volgen) in plaats van twee die elkaar tegenspraken.
+- Kleinere verbeteringen in account, partnerportaal, werkplaatsbord en kantoor: focus en toetsenbord in vensters, het werkplaatsbord en de prijskaart bij ophalen en brengen, garantie voor de klant ("Toegekend").
+
+Tests: 259 (258 geslaagd, 1 overgeslagen zonder VROOM). Schermafbeeldingen: `docs/schermen-v2/` (12 tot en met 17).
 
 ## Nieuw in versie 0.18: Portaal v2, één programma voor het hele werk
 
