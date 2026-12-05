@@ -117,8 +117,8 @@ async function start() {
   if (!s.klaar && s.soort) controleerGebied();
 }
 
-/** De achtergrond: een eigen foto van IkMaakJeFiets (een fiets in de montagestandaard, in het donker, geen mensen in
- *  beeld) die met Runway tot een rustige lus is gemaakt. De video wordt pas opgehaald als het formulier al bruikbaar
+/** De achtergrond: een eigen foto van IkMaakJeFiets (een monteur bij het brandende achterlicht, in het donker;
+ *  met akkoord van Mark herkenbaar in beeld) die met Runway tot een rustige lus is gemaakt. De video wordt pas opgehaald als het formulier al bruikbaar
  *  is, en niet bij "minder beweging" of databesparing: dan blijft de foto stilstaan. Lukt er iets niet, dan is de
  *  achtergrond gewoon zwart. */
 function zetAchtergrond() {
