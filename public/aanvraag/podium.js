@@ -53,7 +53,10 @@ export function maakBeeld({ stand = 'geheel' } = {}) {
       // Pas tonen als het eerste beeld er staat (dan schuift het stilstaande beeld er zacht onder weg).
       requestAnimationFrame(() => el.classList.add('met-3d'));
       return scene;
-    }).catch(() => { scene = null; el.classList.remove('met-3d'); el.querySelector('canvas')?.remove(); return null; });
+    }).catch(() => {
+      // Geen WebGL (of het lukte niet): deze sessie niet opnieuw proberen, dan laadt de volgende pagina het script niet voor niets.
+      try { sessionStorage.setItem(TRAAG, 'geen webgl'); } catch { /* geen opslag */ }
+      scene = null; el.classList.remove('met-3d'); el.querySelector('canvas')?.remove(); return null; });
     return laden;
   };
   return el;

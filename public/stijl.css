@@ -1884,7 +1884,7 @@ body.aanv { background: var(--vlak); }
 .aanv-podium-tekst .oogje { margin: 0 0 .35rem; }
 .aanv-podium h1 { font-size: clamp(2.35rem, 11.5vw, 3.6rem); line-height: .9; letter-spacing: -.01em; margin: 0 0 .6rem; color: #fff; text-shadow: 0 2px 18px rgba(0, 0, 0, .55); }
 .aanv-podium h1 em { font-style: normal; color: var(--merk); display: block; }
-.aanv-intro { color: var(--held-zacht); margin: 0; max-width: 15.5rem; font-size: .95rem; text-shadow: 0 1px 10px rgba(0, 0, 0, .7); }
+.aanv-intro { color: var(--held-zacht); margin: 0; max-width: 15.5rem; font-size: .95rem; text-shadow: 0 0 3px #0a0a0a, 0 1px 12px #0a0a0a; }
 .aanv-podium[data-stap="2"] .aanv-intro { max-width: 22rem; }
 
 /* De fiets: stilstaand beeld (SVG) met de 3D-scène er precies overheen; klikken gaat erdoorheen */
@@ -1933,7 +1933,8 @@ body.aanv { background: var(--vlak); }
 
 /* Het blad met de vragen: schuift over de onderrand van het podium */
 .aanv-blad { position: relative; z-index: 3; background: var(--vlak); border-radius: 26px 26px 0 0; margin-top: -1.5rem;
-  padding: 1.4rem max(1rem, env(safe-area-inset-right)) calc(3rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+  padding: 1.4rem max(1rem, env(safe-area-inset-right)) calc(3rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  box-shadow: 0 -1px 0 color-mix(in srgb, var(--merk) 35%, transparent), 0 -12px 30px rgba(0, 0, 0, .35); }
 .aanv-blad > * { max-width: 34rem; margin-left: auto; margin-right: auto; }
 .aanv-blad-kop { font-family: var(--kop-letter); font-stretch: 78%; font-weight: 900; text-transform: uppercase; font-size: 1.25rem; line-height: 1.1; color: var(--inkt); padding: 0; margin: 0 0 .2rem; }
 .aanv-blad-kop::after { content: ""; display: block; width: 2rem; height: 3px; border-radius: 2px; background: var(--merk); margin-top: .35rem; }

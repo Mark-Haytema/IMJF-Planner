@@ -27,12 +27,12 @@ async function opbouw(ctx, teken) {
   const open = t.nieuw + t.in_behandeling;
   const detailEl = h('section', { class: 'kaart kant-rel-detail', 'aria-live': 'polite', 'aria-label': 'Gekozen garantieaanvraag' });
   const lijstEl = h('div', { class: 'kant-rel-gar-lijst', role: 'listbox', 'aria-label': 'Garantieaanvragen' });
-  const kies = id => { st.open = id; for (const el of lijstEl.children) el.setAttribute('aria-selected', String(Number(el.dataset.id) === id)); toonDetail(ctx, teken, detailEl, id); };
+  const kies = id => { st.open = id; for (const el of lijstEl.children) el.setAttribute('aria-selected', String(Number(el.dataset.id) === id)); return toonDetail(ctx, teken, detailEl, id); };
   lijstEl.replaceChildren(...d.garantie.map(g => h('div', { role: 'option', tabindex: '0', 'data-id': g.id, class: 'kant-rel-gar-kaartje', 'aria-selected': String(g.id === st.open),
     onclick: () => kies(g.id), onkeydown: e => {
       const i = d.garantie.findIndex(x => x.id === g.id);
       const naar = { ArrowDown: i + 1, ArrowUp: i - 1 }[e.key];
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); kies(g.id); detailEl.querySelector('button, textarea')?.focus(); }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); kies(g.id).then(() => (detailEl.querySelector('input[type=radio]') || detailEl.querySelector('button, textarea'))?.focus()); }
       else if (naar != null && d.garantie[naar]) { e.preventDefault(); kies(d.garantie[naar].id); lijstEl.children[naar].focus(); }
     } },
     h('strong', {}, g.klant_naam || 'Klant'),
@@ -105,9 +105,10 @@ async function toonDetail(ctx, teken, el, id) {
         const u = await vraag(`/beheer/garantie/${g.id}/besluit`, { body: { besluit: keus, uitleg: uitleg.invoer.value, soort: soort.invoer.value, mail_klant: mail.invoer.checked } });
         toast(keus === 'toekennen' ? `Garantie toegekend${u.nieuwe_aanvraag ? `: aanvraag ${u.nieuwe_aanvraag.nummer} staat in Nieuw binnen` : ''}.` : 'Garantie afgewezen.', { ms: 6000 });
         if (u.mail) { const [t, s] = mailStatus(u.mail); if (s !== 'goed') toast(t, { soort: s, ms: 7000 }); }
-        // Daarna de focus op het vastgelegde besluit (de knop zelf is weg), zodat toetsenbord en schermlezer erbij blijven.
+        // De aanvraag verdwijnt uit "Open" en de knop dus ook: zet de focus op de volgende aanvraag in de lijst
+        // (of op het actieve tabje als de lijst leeg is), anders valt toetsenbord en schermlezer terug naar het begin van de pagina.
         await teken();
-        document.querySelector('.kant-rel-besluit.klaar')?.focus();
+        (document.querySelector('.kant-rel-gar-kaartje[aria-selected="true"]') || document.querySelector('.kant-rel-filter[aria-pressed="true"]'))?.focus();
       } catch (e) { if (e.data?.veld === 'uitleg') uitleg.zetFout(e.message); else fout.textContent = e.message; ok.disabled = false; }
       finally { ok.removeAttribute('aria-busy'); }
     });
@@ -117,7 +118,7 @@ async function toonDetail(ctx, teken, el, id) {
     } }, 'Oppakken') : null;
     besluit = h('div', { class: 'kant-rel-blok kant-rel-besluit' }, h('div', { class: 'rij tussen' }, h('p', { class: 'oogje' }, 'Besluit'), oppakken), keuzes, soort, uitleg, mail, fout, h('div', { class: 'rij' }, ok));
   } else {
-    besluit = h('div', { class: 'kant-rel-blok kant-rel-besluit klaar', tabindex: '-1' }, h('p', { class: 'oogje' }, 'Besluit'),
+    besluit = h('div', { class: 'kant-rel-blok kant-rel-besluit klaar' }, h('p', { class: 'oogje' }, 'Besluit'),
       h('p', {}, h('strong', {}, g.status === 'goedgekeurd' ? 'Toegekend' : 'Afgewezen'), ` door ${g.beslist_door || 'kantoor'} op ${datumTijd(g.beslist_op)}`),
       g.besluit ? h('blockquote', { class: 'kant-rel-citaat' }, g.besluit) : null,
       d.nieuwe_aanvraag ? h('button', { type: 'button', class: 'kant-rel-aanvraag', onclick: () => ctx.openAanvraag?.(d.nieuwe_aanvraag.id) },

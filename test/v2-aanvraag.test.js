@@ -171,13 +171,68 @@ test('formulier: ingelogde klant krijgt zijn gegevens; klant en fiets komen alle
 
   // Een ander e-mailadres in het formulier en de fiets van een ander: de sessie wint, de vreemde fiets wordt niet gekoppeld.
   const r = await roep('/api/aanvraag/indienen', { cookie, body: formulier({ concept: undefined, klant: { email: 'ander@example.com', telefoon: '0611111111' },
-    fietsen: [{ fiets_id: eigen.id, klacht: 'Licht stuk' }, { fiets_id: vreemd.id, klacht: 'Band lek' }] }) });
+    fietsen: [{ fiets_id: eigen.id, klacht: 'Licht stuk' }, { fiets_id: vreemd.id, merk: 'Batavus', klacht: 'Band lek' }] }) });
   assert.equal(r.status, 201, JSON.stringify(r.data));
   const [a] = await db.q('SELECT * FROM aanvragen WHERE token=$1', [r.data.token]);
   assert.equal(a.klant_id, sanne.id);
   assert.equal(a.email, 'sanne@example.com');
   const fietsen = await db.q('SELECT fiets_id FROM aanvraag_fietsen WHERE aanvraag_id=$1 ORDER BY volgorde', [a.id]);
   assert.deepEqual(fietsen.map(f => f.fiets_id), [eigen.id, null]);
+
+  // Bij een eigen fiets telt het merk van die fiets; bij de fiets van een ander niet (dan moet het merk erbij).
+  const zonderMerk = await roep('/api/aanvraag/indienen', { cookie, kop: { 'X-Forwarded-For': '10.0.0.5' }, body: formulier({ concept: undefined, fietsen: [{ fiets_id: eigen.id, klacht: 'Rem piept' }, { fiets_id: vreemd.id, klacht: 'Band lek' }] }) });
+  assert.equal(zonderMerk.status, 400);
+  assert.equal(zonderMerk.data.veld, 'merk');
+  assert.equal(zonderMerk.data.fiets, 1);
+});
+
+test('formulier: aanbod komt uit de instelling aanvraag_soorten en wordt bij indienen afgedwongen', { skip: !heeftDb }, async () => {
+  const indien = body => roep('/api/aanvraag/indienen', { body, kop: { 'X-Forwarded-For': '10.0.0.6' } });   // eigen adres: de rem telt per adres
+  let r = await roep('/api/aanvraag/formulier');
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data.soorten, ['op_locatie', 'werkplaats'], 'standaard alleen op locatie en werkplaats');
+  assert.ok('werkplaats' in r.data && 'adres' in r.data.werkplaats);
+
+  r = await indien(formulier({ soort: 'ophalen_brengen' }));
+  assert.equal(r.status, 400);
+  assert.equal(r.data.veld, 'soort');
+  r = await indien(formulier({ soort: 'ophalen_brengen', taal: 'en' }));
+  assert.doesNotMatch(r.data.fout, /\b(je|niet)\b/, 'de melding is in het Engels');
+
+  // Staat ophalen en brengen in de instelling, dan mag het weer (onbekende waarden worden genegeerd).
+  await db.q(`UPDATE organisaties SET instellingen = instellingen || '{"aanvraag_soorten":["ophalen_brengen","onzin","werkplaats"]}' WHERE id=1`);
+  try {
+    assert.deepEqual((await roep('/api/aanvraag/formulier')).data.soorten, ['ophalen_brengen', 'werkplaats']);
+    r = await indien(formulier({ soort: 'ophalen_brengen' }));
+    assert.equal(r.status, 201, JSON.stringify(r.data));
+    r = await indien(formulier());
+    assert.equal(r.status, 400, 'op locatie staat nu uit');
+  } finally {
+    await db.q(`UPDATE organisaties SET instellingen = instellingen - 'aanvraag_soorten' WHERE id=1`);
+  }
+});
+
+test('formulier: merk is verplicht, met "Weet ik niet" als uitweg; geen links in merk of model', { skip: !heeftDb }, async () => {
+  const indien = body => roep('/api/aanvraag/indienen', { body, kop: { 'X-Forwarded-For': '10.0.0.7' } });
+  let r = await indien(formulier({ fietsen: [{ merk: 'Gazelle', klacht: 'Lek' }, { type: 'stadsfiets', klacht: 'Remmen' }] }));
+  assert.equal(r.status, 400);
+  assert.equal(r.data.veld, 'merk');
+  assert.equal(r.data.fiets, 1);
+  r = await indien(formulier({ fietsen: [{ merk: '   ', klacht: 'Lek' }] }));
+  assert.equal(r.data.veld, 'merk', 'alleen spaties telt niet');
+
+  r = await indien(formulier({ fietsen: [{ merk_onbekend: true, type: 'stadsfiets', klacht: 'Lek' }] }));
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  const [f] = await db.q('SELECT af.merk FROM aanvraag_fietsen af JOIN aanvragen a ON a.id=af.aanvraag_id WHERE a.token=$1', [r.data.token]);
+  assert.equal(f.merk, null, '"Weet ik niet" komt niet als tekst in de gegevens');
+
+  r = await indien(formulier({ fietsen: [{ merk: 'https://spam.example', klacht: 'Lek' }] }));
+  assert.equal(r.status, 400);
+  assert.equal(r.data.veld, 'merk');
+  r = await indien(formulier({ fietsen: [{ merk: 'Gazelle', model: 'kijk op www.spam.example/x', klacht: 'Lek' }] }));
+  assert.equal(r.status, 400);
+  r = await indien(formulier({ fietsen: [{ merk: 'Bakfiets.nl', klacht: 'Lek' }] }));
+  assert.equal(r.status, 201, 'een merknaam met een punt erin mag');
 });
 
 test('statuspagina: zonder persoonsgegevens, met opmerking, foto en annuleren', { skip: !heeftDb }, async () => {

@@ -157,3 +157,41 @@ test('ophalen en brengen: terugbreng-mail meldt dat de fiets klaar is', { skip: 
   assert.deepEqual(bij.map(b => b.onderwerp), [t.onderwerp, h.onderwerp, 'We hebben je aanvraag ontvangen']);
   assert.equal(bij[0].werkorder, `${a.nummer}-T`);
 });
+
+// In afwachting: de reden staat in klanttaal in de mail, niet als de aantekening voor kantoor ("Wacht op betaling").
+test('afwachting: de reden in klanttaal, Nederlands en Engels', { skip: !heeftDb && 'geen DATABASE_URL' }, async () => {
+  const a = await A.maakAanvraag(formulier({ klant: { naam: 'Wacht Klant', email: 'wacht@example.com' } }), { bron: 'kantoor', rol: 'kantoor', door: 'Karin' });
+  await A.zetStatus(a.id, 'afwachting', { door: 'Karin', rol: 'kantoor', afwachting_reden: 'betaling' });
+  const b = (await berichten(a.id)).at(-1);
+  assert.match(b.tekst, /maar we hebben eerst je betaling van je nodig\./);
+  assert.doesNotMatch(b.tekst, /Wacht op/);
+  const [rij] = await db.q('SELECT * FROM aanvragen WHERE id=$1', [a.id]);
+  const en = await B.maakAanvraagbericht({ ...rij, taal: 'en' }, 'afwachting');
+  assert.match(en.tekst, /but we need your payment from you first\./);
+  const anders = await B.maakAanvraagbericht({ ...rij, afwachting_reden: 'anders' }, 'afwachting');
+  assert.match(anders.tekst, /maar we hebben eerst nog iets van je nodig\./);
+});
+
+// De knop in de mail: bij ophalen en terugbrengen volg je de bus; de partner bekijkt een werkorder.
+test('mailknoppen: bus bij ophalen en brengen, werkorder voor de partner, Engels per soort werk', { skip: !heeftDb && 'geen DATABASE_URL' }, async () => {
+  const { alsHtml } = await import('../src/berichten.js');
+  const [o] = await db.q('SELECT * FROM organisaties WHERE id=1');
+  const url = 'https://planner.example/volg/abc';
+  assert.match(alsHtml('volg_bus', 'X', `Hoi,\n\n${url}`, o), />Volg onze bus</);
+  assert.match(alsHtml('volg_bus', 'X', `Hi,\n\n${url}`, o, 'en'), />Follow our van</);
+  assert.match(alsHtml('tijdvak', 'X', `Hoi,\n\n${url}`, o), />Monteur volgen</);
+  const p = alsHtml('partner', 'X', 'Hoi,\n\nhttps://planner.example/partner/werkorders/1', o);
+  assert.match(p, />Werkorder bekijken</);
+  assert.match(p, /vanwege een werkorder van je organisatie/);
+  // Engels, terugbrengen: geen "our mechanic"; de tekst komt in de berichtentabel.
+  const a = await A.maakAanvraag(formulier({ soort: 'ophalen_brengen', adres: ADRES, taal: 'en', klant: { naam: 'Emily Clark', email: 'emily@example.com' } }), { bron: 'kantoor', rol: 'kantoor', door: 'Karin' });
+  await A.zetStatus(a.id, 'goedgekeurd', { door: 'Karin', rol: 'kantoor' });
+  const terug = await A.maakWerkorderVoorAanvraag(a.id, { soort: 'afleveren' }, 'Karin');
+  const { stuurKlantbericht } = await import('../src/berichten.js');
+  const [wo] = await db.q('SELECT * FROM werkorders WHERE id=$1', [terug.id]);
+  await stuurKlantbericht({ ...wo, taal: 'en', eta_min: 640, venster_van: 600, venster_tot: 660 }, 'tijdvak', { datum: '2026-11-17' });
+  const [m] = await db.q(`SELECT onderwerp, tekst FROM berichten WHERE werkorder_id=$1 AND soort='tijdvak'`, [terug.id]);
+  assert.match(m.onderwerp, /^We will bring your bike back on /);
+  assert.match(m.tekst, /Follow our van live:/);
+  assert.doesNotMatch(m.tekst, /mechanic/);
+});

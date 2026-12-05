@@ -158,10 +158,12 @@ const W = {
   garantie_stand: ['Stand', 'Status'],
   g_nieuw: ['Ontvangen', 'Received'],
   g_in_behandeling: ['In behandeling', 'Being handled'],
-  g_goedgekeurd: ['Goedgekeurd', 'Approved'],
+  g_goedgekeurd: ['Toegekend', 'Granted'],
   g_afgewezen: ['Afgewezen', 'Declined'],
   besluit: ['Ons besluit', 'Our decision'],
   garantie_op: ['Aangevraagd op {datum}', 'Requested on {datum}'],
+  garantie_reparatie: ['Bekijk de reparatie onder garantie ({nummer})', 'View the warranty repair ({nummer})'],
+  onder_garantie: ['Onder garantie: geen kosten voor jou', 'Under warranty: no cost to you'],
   // Fietsen
   fietsen: ['Fietsen', 'Bikes'],
   mijn_fietsen: ['Mijn fietsen', 'My bikes'],

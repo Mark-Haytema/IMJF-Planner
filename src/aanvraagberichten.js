@@ -27,6 +27,14 @@ const fietsTekst = (fietsen, taal) => {
   return `${namen.slice(0, -1).join(', ')} ${taal === 'en' ? 'and' : 'en'} ${namen.at(-1)}`;
 };
 
+/** Waar we op wachten, in klanttaal. De lijst in aanvragen.js ("Wacht op betaling") is voor kantoor geschreven en leest
+ *  in een mail aan de klant als een interne aantekening. Onbekend of "anders": de algemene zin. */
+const WACHT_OP = {
+  akkoord_klant: ['je akkoord', 'your approval'],
+  betaling: ['je betaling', 'your payment'],
+  informatie: ['wat meer informatie', 'a little more information'],
+};
+
 /** De teksten. Elke functie krijgt { a, o, link, fietsen, werkplaats, redenTekst } en geeft [onderwerp, alinea's]. */
 const TEKST = {
   nl: {
@@ -39,11 +47,11 @@ const TEKST = {
           : 'We kijken je aanvraag na. Daarna krijg je een link om zelf een dag en tijdvak te kiezen.',
       'Je kunt je aanvraag hier volgen:']],
     // Wachten op onderdelen is geen vraag aan de klant: dan een eigen onderwerp en "je hoeft niets te doen".
-    afwachting: ({ a, redenTekst }) => (a.afwachting_reden === 'onderdelen' ? ['Je aanvraag wacht op onderdelen', [
+    afwachting: ({ a }) => (a.afwachting_reden === 'onderdelen' ? ['Je aanvraag wacht op onderdelen', [
       `We zijn bezig met je aanvraag ${a.nummer}, maar we wachten nog op onderdelen. Je hoeft niets te doen: zodra ze binnen zijn, gaan we verder en hoor je van ons.`,
       a.reden || null,
       'Je kunt je aanvraag hier volgen:']] : ['We hebben nog een vraag over je aanvraag', [
-      `We zijn bezig met je aanvraag ${a.nummer}, maar we hebben nog iets van je nodig${redenTekst ? `: ${redenTekst}` : '.'}`,
+      `We zijn bezig met je aanvraag ${a.nummer}, maar we hebben eerst ${WACHT_OP[a.afwachting_reden]?.[0] || 'nog iets'} van je nodig.`,
       a.reden || null,
       'Via de link hieronder kun je een opmerking of een foto toevoegen. Daarna gaan we verder.']]),
     afgewezen: ({ a }) => ['We kunnen je aanvraag helaas niet aannemen', [
@@ -78,7 +86,7 @@ const TEKST = {
       `We are working on your request ${a.nummer}, but we are still waiting for parts. You do not need to do anything: as soon as they arrive we will continue and let you know.`,
       a.reden || null,
       'You can follow your request here:']] : ['We have a question about your request', [
-      `We are working on your request ${a.nummer}, but we need something from you first.`,
+      `We are working on your request ${a.nummer}, but we need ${WACHT_OP[a.afwachting_reden]?.[1] || 'something'} from you first.`,
       a.reden || null,
       'Use the link below to add a note or a photo. We will then continue.']]),
     afgewezen: ({ a }) => ['Unfortunately we cannot accept your request', [
@@ -106,7 +114,7 @@ const TEKST = {
  *  (/partner/werkorders/<id>; wie niet is ingelogd komt daar na het inloggen vanzelf uit). */
 const PARTNER = {
   afwachting: ({ a, redenTekst }) => [`Werkorder ${a.nummer}: we hebben nog iets nodig`, [
-    `We kunnen werkorder ${a.nummer}${a.naam ? ` (${a.naam})` : ''} nog niet inplannen${redenTekst ? `: ${redenTekst}` : '.'}`, a.reden || null,
+    `We kunnen werkorder ${a.nummer}${a.naam ? ` (${a.naam})` : ''} nog niet inplannen${redenTekst ? `: ${redenTekst.charAt(0).toLowerCase()}${redenTekst.slice(1)}.` : '.'}`, a.reden || null,
     'In het partnerportaal kun je de werkorder aanvullen:']],
   afgewezen: ({ a }) => [`Werkorder ${a.nummer} is afgewezen`, [
     `We kunnen werkorder ${a.nummer}${a.naam ? ` (${a.naam})` : ''} helaas niet aannemen.`, a.reden ? `De reden: ${a.reden}` : null,
@@ -139,7 +147,7 @@ export async function maakAanvraagbericht(a, soort, { redenTekst = null } = {}) 
     if (!g?.email) return null;
     const [onderwerp, alineas] = PARTNER[soort](gegevens);
     const tekst = [TEKST.nl.hoi(voornaam(g.naam)), ...alineas.filter(Boolean), `${basisUrl()}/partner/werkorders/${a.id}`, TEKST.nl.groet(o)].join('\n\n');
-    return { aan: g.email, onderwerp, tekst, taal: 'nl', o };
+    return { aan: g.email, onderwerp, tekst, taal: 'nl', o, partner: true };
   }
   if (!a.email) return null;
   const taal = a.taal === 'en' ? 'en' : 'nl';
@@ -163,7 +171,7 @@ export async function stuurAanvraagbericht(aanvraagId, soort, extra = {}) {
     const t = await mailer();
     if (t) {
       try {
-        await t.sendMail({ from: process.env.MAIL_FROM || b.o.naam, to: b.aan, subject: b.onderwerp, text: b.tekst, html: alsHtml('aanvraag', b.onderwerp, b.tekst, b.o, b.taal) });
+        await t.sendMail({ from: process.env.MAIL_FROM || b.o.naam, to: b.aan, subject: b.onderwerp, text: b.tekst, html: alsHtml(b.partner ? 'partner' : 'aanvraag', b.onderwerp, b.tekst, b.o, b.taal) });
         status = 'verzonden';
       } catch (e) { status = `mislukt: ${e.message}`.slice(0, 200); }
     }

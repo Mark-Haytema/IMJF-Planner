@@ -36,8 +36,9 @@ export function tekstOp(kleur) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? '#1F1F1F' : '#FFFFFF';
 }
 
-const KNOP_EN = { aanvraag: 'View your request', account: 'Continue', afgerond: 'Leave a rating', herinnering: 'Schedule appointment', gewijzigd: 'Follow the mechanic', vertraging: 'Follow the mechanic', afgezegd: 'Pick a new moment', planlink: 'Schedule appointment', plek: 'Pick a day', bevestiging: 'View or reschedule', tijdvak: 'Follow the mechanic', onderweg: 'Follow the mechanic' };
-const KNOP = { aanvraag: 'Aanvraag bekijken', account: 'Verder gaan', afgerond: 'Beoordeling geven', herinnering: 'Afspraak plannen', gewijzigd: 'Monteur volgen', plek: 'Dag kiezen', vertraging: 'Monteur volgen', afgezegd: 'Nieuw moment kiezen', planlink: 'Afspraak plannen', bevestiging: 'Afspraak bekijken of verzetten', tijdvak: 'Monteur volgen', onderweg: 'Monteur volgen' };
+// Bij ophalen en terugbrengen volgt de klant de bus, niet de monteur: stuurKlantbericht geeft dan soort 'volg_bus' mee.
+const KNOP_EN = { volg_bus: 'Follow our van',  aanvraag: 'View your request', account: 'Continue', afgerond: 'Leave a rating', herinnering: 'Schedule appointment', gewijzigd: 'Follow the mechanic', vertraging: 'Follow the mechanic', afgezegd: 'Pick a new moment', planlink: 'Schedule appointment', plek: 'Pick a day', bevestiging: 'View or reschedule', tijdvak: 'Follow the mechanic', onderweg: 'Follow the mechanic' };
+const KNOP = { volg_bus: 'Volg onze bus', partner: 'Werkorder bekijken', aanvraag: 'Aanvraag bekijken', account: 'Verder gaan', afgerond: 'Beoordeling geven', herinnering: 'Afspraak plannen', gewijzigd: 'Monteur volgen', plek: 'Dag kiezen', vertraging: 'Monteur volgen', afgezegd: 'Nieuw moment kiezen', planlink: 'Afspraak plannen', bevestiging: 'Afspraak bekijken of verzetten', tijdvak: 'Monteur volgen', onderweg: 'Monteur volgen' };
 
 /** Dezelfde tekst als opgemaakte e-mail in de huisstijl van de schermen: een zwart blok met het logo en het
  *  onderwerp in kapitalen, de tekst in een witte kaart, en de link als oranje pilknop.
@@ -68,7 +69,7 @@ export function alsHtml(soort, onderwerp, tekst, o, taal = 'nl') {
 <div style="height:3px;width:44px;background:${kleur};border-radius:2px;margin:22px 0 14px;font-size:0;line-height:0">&nbsp;</div>
 <h1 style="margin:0;color:#FFFFFF;font-family:${kopletter};font-stretch:78%;font-size:30px;line-height:1.05;font-weight:900;text-transform:uppercase">${esc(onderwerp)}</h1></td></tr>
 <tr><td style="background:#FFFFFF;border:1px solid #E6E3DE;border-top:0;border-radius:0 0 24px 24px;padding:26px 28px 10px">${alineas}</td></tr>
-<tr><td style="padding:16px 8px 0;font-size:13px;line-height:1.5;color:#66635E">${soort === 'aanvraag' ? (taal === 'en' ? `You are receiving this message because of a repair request with ${esc(o.naam)}.` : `Je krijgt dit bericht vanwege een reparatieaanvraag bij ${esc(o.naam)}.`) : taal === 'en' ? `You are receiving this message because you have an appointment with ${esc(o.naam)}.` : `Je krijgt dit bericht omdat je een afspraak hebt bij ${esc(o.naam)}.`}</td></tr>
+<tr><td style="padding:16px 8px 0;font-size:13px;line-height:1.5;color:#66635E">${soort === 'partner' ? `Je krijgt dit bericht vanwege een werkorder van je organisatie bij ${esc(o.naam)}.` : soort === 'aanvraag' ? (taal === 'en' ? `You are receiving this message because of a repair request with ${esc(o.naam)}.` : `Je krijgt dit bericht vanwege een reparatieaanvraag bij ${esc(o.naam)}.`) : taal === 'en' ? `You are receiving this message because you have an appointment with ${esc(o.naam)}.` : `Je krijgt dit bericht omdat je een afspraak hebt bij ${esc(o.naam)}.`}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
@@ -81,10 +82,14 @@ export async function mailer() {
 
 /** De berichten in het Engels, voor klanten die hun pagina op Engels hebben gezet. */
 // Hoe we het bezoek in het Engels noemen, per soort werk (zoals WAT hieronder voor het Nederlands).
-const WAT_EN = { stop: "our mechanic's visit", ophalen: 'collecting your bike', afleveren: 'bringing your bike back' };
+const WAT_EN = {
+  stop: { bezoek: "our mechanic's visit", komt: 'Our mechanic will arrive', loopt: 'Our mechanic is running behind schedule', onderweg: 'Our mechanic is now on the way to you', volg: 'Follow the mechanic live', klaar: 'The job is done' },
+  ophalen: { bezoek: 'collecting your bike', komt: 'We will collect your bike', loopt: 'We are running a little late collecting your bike', onderweg: 'We are on our way to collect your bike', volg: 'Follow our van live', klaar: 'We have collected your bike' },
+  afleveren: { bezoek: 'bringing your bike back', komt: 'We will bring your bike back', loopt: 'We are running a little late bringing your bike back', onderweg: 'We are on our way with your bike', volg: 'Follow our van live', klaar: 'Your bike is back home' },
+};
 
 function tekstVoorEn(soort, wo, o, extra) {
-  const bezoek = WAT_EN[wo.soort] || WAT_EN.stop;
+  const w = WAT_EN[wo.soort] || WAT_EN.stop, bezoek = w.bezoek, monteur = w === WAT_EN.stop;
   const groet = `Hi ${voornaam(wo.klant_naam) || 'there'},`;
   const slot = `\n\nKind regards,\n${o.naam}`;
   const tv = o.instellingen.tijdvakken.find(t => t.code === wo.tijdvak_code);
@@ -98,7 +103,7 @@ function tekstVoorEn(soort, wo, o, extra) {
       return ['Reminder: schedule your appointment', `${groet}\n\nYou have not yet picked a moment for ${bezoek}. It only takes a minute:\n${planUrl(wo)}\n\nNo longer needed? Then there is nothing you need to do.${slot}`];
     case 'gewijzigd': {
       const v = klantVenster(wo, o.instellingen);
-      return [`New time window: our mechanic will arrive on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}`, `${groet}\n\nThe schedule has changed. Our mechanic now expects to arrive on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}. Apologies for the inconvenience.\n\nFollow the mechanic live:\n${volgUrl(wo)}${slot}`];
+      return [`New time window: ${w.komt.charAt(0).toLowerCase()}${w.komt.slice(1)} on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}`, `${groet}\n\nThe schedule has changed. ${w.komt} on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}. Apologies for the inconvenience.\n\n${w.volg}:\n${volgUrl(wo)}${slot}`];
     }
     case 'plek':
       return ['A time slot has opened up', `${groet}\n\nYou asked us to let you know when a slot became available in your area. You can now pick a day:\n${planUrl(wo)}${slot}`];
@@ -106,16 +111,16 @@ function tekstVoorEn(soort, wo, o, extra) {
       return [`Appointment confirmed: ${dag}`, `${groet}\n\nYour appointment for ${bezoek} is scheduled for ${dag}, between ${tv?.label}.\nThe day before the visit you will receive a more precise one-hour window.\n\nView or reschedule your appointment:\n${planUrl(wo)}${slot}`];
     case 'tijdvak': {
       const v = klantVenster(wo, o.instellingen);
-      return [`Our mechanic will arrive on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}`, `${groet}\n\nOur mechanic expects to arrive on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}. This window may still shift a little on the day itself.\n\nFollow the mechanic live:\n${volgUrl(wo)}${slot}`];
+      return [`${w.komt} on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}`, `${groet}\n\n${w.komt} on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}. This window may still shift a little on the day itself.\n\n${w.volg}:\n${volgUrl(wo)}${slot}`];
     }
     case 'vertraging':
-      return [`Our mechanic is running a little late: around ${rond()}`, `${groet}\n\nOur mechanic is running behind schedule. We now expect to arrive around ${rond()}. Apologies for the inconvenience.\n\nFollow the mechanic live:\n${volgUrl(wo)}${slot}`];
+      return [`${monteur ? 'Our mechanic is' : 'We are'} running a little late: around ${rond()}`, `${groet}\n\n${w.loopt}. We now expect to arrive around ${rond()}. Apologies for the inconvenience.\n\n${w.volg}:\n${volgUrl(wo)}${slot}`];
     case 'afgezegd':
       return ['Your appointment has been cancelled', `${groet}\n\nYour appointment on ${dag} has been cancelled. You can pick a new moment whenever it suits you:\n${planUrl(wo)}${slot}`];
     case 'afgerond':
-      return [`Thank you for choosing ${o.naam}`, `${groet}\n\nThe job is done. Thank you for choosing us!\n\nWe would love to hear how it went. Leaving a rating takes half a minute:\n${volgUrl(wo)}${slot}`];
+      return [`Thank you for choosing ${o.naam}`, `${groet}\n\n${w.klaar}. Thank you for choosing us!\n\nWe would love to hear how it went. Leaving a rating takes half a minute:\n${volgUrl(wo)}${slot}`];
     case 'onderweg':
-      return ['Our mechanic is on the way', `${groet}\n\nOur mechanic is now on the way to you. Follow live:\n${volgUrl(wo)}${slot}`];
+      return [monteur ? 'Our mechanic is on the way' : 'We are on our way', `${groet}\n\n${w.onderweg}. ${w.volg}:\n${volgUrl(wo)}${slot}`];
     default:
       return [soort, ''];
   }
@@ -168,6 +173,8 @@ function tekstVoor(soort, wo, o, extra) {
   }
 }
 
+const VOLG_KNOP = ['gewijzigd', 'vertraging', 'tijdvak', 'onderweg'];
+
 /** Slaat het bericht altijd op en verstuurt het als SMTP is ingesteld. Gooit nooit een fout. */
 export async function stuurKlantbericht(wo, soort, extra = {}) {
   try {
@@ -180,7 +187,7 @@ export async function stuurKlantbericht(wo, soort, extra = {}) {
       const t = await mailer();
       if (t) {
         try {
-          await t.sendMail({ from: process.env.MAIL_FROM || o.naam, to: wo.email, subject: onderwerp, text: tekst, html: alsHtml(soort, onderwerp, tekst, o, wo.taal) });
+          await t.sendMail({ from: process.env.MAIL_FROM || o.naam, to: wo.email, subject: onderwerp, text: tekst, html: alsHtml(VOLG_KNOP.includes(soort) && wo.soort && wo.soort !== 'stop' ? 'volg_bus' : soort, onderwerp, tekst, o, wo.taal) });
           status = 'verzonden';
         } catch (e) { status = `mislukt: ${e.message}`.slice(0, 200); }
       }

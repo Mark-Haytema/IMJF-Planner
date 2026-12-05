@@ -262,6 +262,16 @@ test('v2: het klantaccount', { skip: !heeftDb && 'DATABASE_URL niet gezet' }, as
     assert.equal((await haal(`/aanvragen/${af.nummer}`, 'ans')).data.garantieaanvragen.length, 1);
     await db.q(`UPDATE garantieaanvragen SET status='in_behandeling' WHERE id=$1`, [g.data.id]);
     assert.equal((await roep(`/api/account/garantie/${g.data.id}/bijlagen`, { als: 'ans', ruw: PNG, kop: { 'Content-Type': 'image/png' } })).status, 409, 'na het begin van de behandeling niet meer');
+    // Toegekend: de klant ziet het nummer van de reparatie onder garantie, maar nooit een aanvraag van een ander.
+    assert.equal(gl[0].nieuwe_nummer, null);
+    await db.q(`UPDATE garantieaanvragen SET nieuwe_aanvraag_id=$2 WHERE id=$1`, [g.data.id, a.id]);
+    assert.equal((await haal('/garantie', 'ans')).data[0].nieuwe_nummer, nummerA);
+    const [vreemd] = await db.q(`SELECT id FROM aanvragen WHERE klant_id IS DISTINCT FROM (SELECT klant_id FROM garantieaanvragen WHERE id=$1) LIMIT 1`, [g.data.id]);
+    if (vreemd) {
+      await db.q(`UPDATE garantieaanvragen SET nieuwe_aanvraag_id=$2 WHERE id=$1`, [g.data.id, vreemd.id]);
+      assert.equal((await haal('/garantie', 'ans')).data[0].nieuwe_nummer, null, 'aanvraag van een ander: geen nummer');
+    }
+    await db.q(`UPDATE garantieaanvragen SET nieuwe_aanvraag_id=NULL WHERE id=$1`, [g.data.id]);
 
     // Annuleren.
     const ann = await stuur(`/aanvragen/${nummerA}/annuleren`, {}, 'ans');

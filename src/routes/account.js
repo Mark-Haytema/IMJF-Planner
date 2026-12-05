@@ -377,8 +377,10 @@ function voorKlant(a, garantie = []) {
 }
 
 async function garantieVan(klantId, { aanvraagId = null } = {}) {
-  const rijen = await q(`SELECT g.id, g.aanvraag_id, a.nummer, g.fiets_id, g.omschrijving, g.status, g.besluit, g.beslist_op, g.aangemaakt_op
+  // nieuwe_nummer: de reparatie onder garantie die kantoor bij toekennen maakte (alleen als die van deze klant is).
+  const rijen = await q(`SELECT g.id, g.aanvraag_id, a.nummer, g.fiets_id, g.omschrijving, g.status, g.besluit, g.beslist_op, g.aangemaakt_op, n.nummer AS nieuwe_nummer
                            FROM garantieaanvragen g LEFT JOIN aanvragen a ON a.id=g.aanvraag_id
+                           LEFT JOIN aanvragen n ON n.id=g.nieuwe_aanvraag_id AND n.klant_id=g.klant_id
                           WHERE g.klant_id=$1 ${aanvraagId ? 'AND g.aanvraag_id=$2' : ''} ORDER BY g.id DESC`, aanvraagId ? [klantId, aanvraagId] : [klantId]);
   if (!rijen.length) return [];
   const bijlagen = await q('SELECT id, garantieaanvraag_id, soort, mime, naam, grootte FROM bijlagen WHERE garantieaanvraag_id = ANY($1) ORDER BY id', [rijen.map(r => r.id)]);
