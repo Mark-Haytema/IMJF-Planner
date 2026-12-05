@@ -45,10 +45,11 @@ Mark vond de 3D-fiets niet goed genoeg en de foto's (veel groen en wazig) niet m
 - **De werkbon:** een kaartje met ponsgat, scheurlijn en stempel dat zich vult met wat je kiest. Op een breed scherm loopt het rechts mee; op een telefoon is het stap 4 (het overzicht, met per stap een "Wijzig"). Na het versturen krijgt het je aanvraagnummer en de stempel "Ontvangen"; op de statuspagina staat de stand als stempel ("Aangemeld", "Ingepland", ...).
 - **Keuzekaarten zonder foto:** een lijnicoon, één regel uitleg en een prijskaartje ("voorrijkosten vanaf € 24,95", "geen voorrijkosten"). Het bedrag komt uit de instellingen: de laagste voorrijkosten van de regio's die klanten zien.
 - **Geen soort fiets meer kiezen:** IkMaakJeFiets doet alleen e-bikes en bakfietsen, dus de negen tegels (stadsfiets, racefiets, ...) zijn weg. Stap 2 vraagt nog het merk (één rij knopjes met de bekendste merken van e-bikes en bakfietsen, "Ander merk..." of "Weet ik niet"), het model, wat er aan de hand is en eventueel foto's.
+- **Achtergrondvideo:** achter het formulier draait heel zacht een lus van vier seconden: een achterwiel met cassette in het donker, in het oranje van de huisstijl (`public/aanvraag/achtergrond.mp4`, 150 kB, gemaakt met Runway Gen-4.5 en daarna zachter en donkerder gemaakt). Hij wordt pas opgehaald als het formulier al werkt, en niet bij "minder beweging" of databesparing (dan staat er een stilstaand beeld).
 - De voortgang blijft een fietsje over vier haltes, nu met een oranje spoor en "Stap 1 van 4". De teksten zijn iets zakelijker.
 - Ontwerp vooraf gemaakt met de beeldgenerator van ElevenLabs: `docs/ontwerp-v2/aanvraagformulier-donker.png` en `aanvraagformulier-donker-stap1.png`.
 
-Tests: 259 (258 geslaagd, 1 overgeslagen zonder VROOM). Schermafbeeldingen: `docs/schermen-v2/` (02, 12 tot en met 15, 18 en 19).
+Tests: 259 (258 geslaagd, 1 overgeslagen zonder VROOM). Schermafbeeldingen: `docs/schermen-v2/` (02, 12 tot en met 15, 18 tot en met 20).
 
 ## Nieuw in versie 0.19: koppelingen in het scherm, een speels aanvraagformulier, kritische ronde
 
