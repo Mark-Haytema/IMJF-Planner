@@ -44,6 +44,7 @@ Mark vond de 3D-fiets niet goed genoeg en de foto's (veel groen en wazig) niet m
 - **Altijd donker:** bijna zwart met oranje als enige accentkleur, ook als de telefoon op licht staat. Dat geldt voor het formulier (`/`) en de statuspagina (`/status/<token>`); account, partnerportaal en kantoor zijn niet veranderd.
 - **De werkbon:** een kaartje met ponsgat, scheurlijn en stempel dat zich vult met wat je kiest. Op een breed scherm loopt het rechts mee; op een telefoon is het stap 4 (het overzicht, met per stap een "Wijzig"). Na het versturen krijgt het je aanvraagnummer en de stempel "Ontvangen"; op de statuspagina staat de stand als stempel ("Aangemeld", "Ingepland", ...).
 - **Keuzekaarten zonder foto:** een lijnicoon, één regel uitleg en een prijskaartje ("voorrijkosten vanaf € 24,95", "geen voorrijkosten"). Het bedrag komt uit de instellingen: de laagste voorrijkosten van de regio's die klanten zien.
+- **Geen soort fiets meer kiezen:** IkMaakJeFiets doet alleen e-bikes en bakfietsen, dus de negen tegels (stadsfiets, racefiets, ...) zijn weg. Stap 2 vraagt nog het merk (één rij knopjes met de bekendste merken van e-bikes en bakfietsen, "Ander merk..." of "Weet ik niet"), het model, wat er aan de hand is en eventueel foto's.
 - De voortgang blijft een fietsje over vier haltes, nu met een oranje spoor en "Stap 1 van 4". De teksten zijn iets zakelijker.
 - Ontwerp vooraf gemaakt met de beeldgenerator van ElevenLabs: `docs/ontwerp-v2/aanvraagformulier-donker.png` en `aanvraagformulier-donker-stap1.png`.
 

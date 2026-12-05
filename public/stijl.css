@@ -2064,7 +2064,7 @@ body.aanv .aanv-fiets-kop h2 { font-size: 1.2rem; margin: 0; }
 .aanv-fastlane > label { align-items: center; }
 .aanv-fl-niet { margin: 0; }
 
-/* Stap 2: een kaart per fiets. Soort fiets als tegels met een getekend fietsje (oranje lijnen), merk en klacht als knopjes */
+/* Stap 2: een kaart per fiets, met merk en klacht als knopjes */
 .aanv-fiets { position: relative; }
 .aanv-fiets-kop { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .8rem; }
 .aanv-fiets-kop:has(h2.alleen-lezer):not(:has(button)) { margin: 0; }
@@ -2074,30 +2074,19 @@ body.aanv .aanv-fiets-kop h2 { font-size: 1.2rem; margin: 0; }
 .aanv-vraag legend, .aanv-label { font-family: var(--kop-letter); font-stretch: 85%; font-weight: 900; text-transform: uppercase; letter-spacing: .01em; font-size: .98rem; color: var(--inkt); margin: 0 0 .55rem; padding: 0; }
 .aanv-vraag legend .v2-optioneel, .aanv-label .v2-optioneel { font-family: var(--letter); text-transform: none; font-weight: 400; font-size: .85rem; letter-spacing: 0; }
 .aanv-vraag > .v2-veld-hulp { margin-top: -.25rem; }
-.aanv-tegels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
-.aanv-tegel, .aanv-knopje { position: relative; margin: 0; font-size: inherit; font-weight: inherit; color: var(--inkt); }
-.aanv-tegel input, .aanv-knopje input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.aanv-knopje { position: relative; margin: 0; font-size: inherit; font-weight: inherit; color: var(--inkt); }
+.aanv-knopje input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .aanv-keuze-vlak { display: flex; align-items: center; cursor: pointer; background: var(--verdiept); border: 1.5px solid var(--lijn-sterk); color: var(--inkt);
   transition: border-color .15s, background-color .15s, transform .35s cubic-bezier(.3, 1.6, .5, 1); }
-.aanv-tegel .aanv-keuze-vlak { flex-direction: column; justify-content: center; gap: .2rem; min-height: 5.6rem; padding: .6rem .3rem .55rem; border-radius: 14px; text-align: center; }
-.aanv-tegel-beeld { display: block; width: 3.7rem; height: 2.35rem; color: var(--merk); }
-.aanv-tegel-beeld svg { width: 100%; height: 100%; display: block; }
-.aanv-tegel-beeld .acc { stroke: #E9E6E1; }
-.aanv-tegel-beeld .acc-vlak { fill: #E9E6E1; stroke: none; }
-.aanv-tegel-naam { font-size: .8rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
-@media (min-width: 480px) { .aanv-tegel-naam { font-size: .86rem; } .aanv-tegel-beeld { width: 4.4rem; height: 2.75rem; } .aanv-tegel .aanv-keuze-vlak { min-height: 6.2rem; } }
 .aanv-knopjes { display: flex; flex-wrap: wrap; gap: .45rem; }
 .aanv-knopje .aanv-keuze-vlak { gap: .4rem; min-height: 44px; padding: .5rem 1rem; border-radius: var(--pil); font-size: .95rem; font-weight: 600; }
 .aanv-knopje .aanv-keuze-vlak > .v2-icoon { color: var(--merk); }
 .aanv-knopje.zacht-knopje .aanv-keuze-vlak { border-style: dashed; color: var(--zacht); }
 .aanv-keuze-vlak:hover { border-color: #6B6862; }
-.aanv-tegel:active .aanv-keuze-vlak, .aanv-knopje:active .aanv-keuze-vlak { transform: scale(.94); }
-.aanv-tegel input:checked + .aanv-keuze-vlak { border-color: var(--merk); background: color-mix(in srgb, var(--merk) 9%, var(--kaart)); }
+.aanv-knopje:active .aanv-keuze-vlak { transform: scale(.94); }
 .aanv-knopje input:checked + .aanv-keuze-vlak { background: var(--merk); border-color: var(--merk); color: var(--op-merk); border-style: solid; font-weight: 700; }
 .aanv-knopje input:checked + .aanv-keuze-vlak > .v2-icoon { color: var(--op-merk); }
-.aanv-tegel input:focus-visible + .aanv-keuze-vlak, .aanv-knopje input:focus-visible + .aanv-keuze-vlak { outline: 3px solid color-mix(in srgb, var(--merk) 65%, transparent); outline-offset: 2px; }
-.aanv-tegel .aanv-keuze-vink { top: -.4rem; right: -.4rem; width: 1.35rem; height: 1.35rem; }
-.aanv-tegel input:checked + .aanv-keuze-vlak .aanv-keuze-vink { transform: scale(1); }
+.aanv-knopje input:focus-visible + .aanv-keuze-vlak { outline: 3px solid color-mix(in srgb, var(--merk) 65%, transparent); outline-offset: 2px; }
 .aanv-knopje .aanv-keuze-vink { position: static; width: 1.1rem; height: 1.1rem; margin-right: -.3rem; display: none; background: var(--op-merk); color: var(--merk); }
 .aanv-knopje input:checked + .aanv-keuze-vlak .aanv-keuze-vink { display: flex; transform: scale(1); animation: aanv-plop .35s cubic-bezier(.3, 1.8, .5, 1); }
 @keyframes aanv-plop { from { transform: scale(0); } }

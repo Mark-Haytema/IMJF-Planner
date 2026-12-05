@@ -4,6 +4,7 @@
 // in stap 4 ís de werkbon het overzicht, na het versturen krijgt hij het aanvraagnummer en de stempel "Ontvangen".
 // - Het openbare formulier biedt alleen de soorten uit de instelling `aanvraag_soorten` (standaard: op locatie en
 //   werkplaats; de server geeft ze in /api/aanvraag/formulier en dwingt ze af bij indienen).
+// - De klant kiest geen soort fiets: IkMaakJeFiets doet alleen e-bikes en bakfietsen (Mark, 05-12-2026).
 // - Het merk is verplicht, met "Ander merk" (vrij veld) en "Weet ik niet" als uitweg; bij een eigen fiets uit het
 //   account telt het merk van die fiets.
 // - De tussenstand staat in sessionStorage (geen bestanden; wel de concept-id waaronder de bestanden al op de server
@@ -14,26 +15,17 @@
 import { api, h, merk, toast, bevestig, icoon, euro } from '/gedeeld.js';
 import { teksten, beginTaal, bewaarTaal, regelTekst } from '/aanvraag/teksten.js';
 import { bovenbalk, taalVeld, vinkvak, uploadKnop } from '/aanvraag/delen.js';
-import { fietsTekening, rijdendFietsje } from '/aanvraag/tekeningen.js';
+import { rijdendFietsje } from '/aanvraag/tekeningen.js';
 import { maakWerkbon } from '/aanvraag/werkbon.js';
 
 const OPSLAG = 'imjf-aanvraag-v1';
 const MAX_FIETSEN = 10, MAX_BESTANDEN = 12;
-const TYPES = ['stadsfiets', 'e-bike', 'bakfiets', 'racefiets', 'mountainbike', 'kinderfiets', 'vouwfiets', 'speed pedelec', 'anders'];
-/** De merken als knopjes, per soort fiets de bekendste eerst. "Ander merk" geeft een vrij veld met de hele lijst. */
-const MERK_KNOPPEN = {
-  standaard: ['Gazelle', 'Batavus', 'Cortina', 'Sparta', 'VanMoof', 'Giant'],
-  'e-bike': ['Gazelle', 'Sparta', 'VanMoof', 'Stromer', 'Batavus', 'QWIC'],
-  bakfiets: ['Babboe', 'Urban Arrow', 'Bakfiets.nl', 'Riese & Müller', 'Workcycles', 'Gazelle'],
-  racefiets: ['Trek', 'Specialized', 'Giant', 'Canyon', 'Cannondale', 'Koga'],
-  mountainbike: ['Trek', 'Specialized', 'Giant', 'Cube', 'Canyon', 'Scott'],
-  kinderfiets: ['Batavus', 'Gazelle', 'Alpina', 'Cortina', 'Popal', 'Volare'],
-  vouwfiets: ['Brompton', 'Dahon', 'Tern', 'Gazelle', 'Vouwfiets.nl', 'Bike Friday'],
-  'speed pedelec': ['Stromer', 'Riese & Müller', 'Sparta', 'QWIC', 'Klever', 'Gazelle'],
-};
-const MERKEN = [...new Set([...Object.values(MERK_KNOPPEN).flat(), 'Union', 'Pointer', 'Cowboy', 'Amslod', 'Ampler', 'Koga', 'Cube', 'Cannondale', 'Raleigh', 'Puch', 'Fietsfabriek'])].sort((a, b) => a.localeCompare(b));
+/** IkMaakJeFiets repareert e-bikes en bakfietsen: de klant kiest dus geen soort fiets, alleen het merk. De bekendste
+ *  merken zijn knopjes; "Ander merk" geeft een vrij veld dat de hele lijst aanvult. */
+const MERK_KNOPPEN = ['Gazelle', 'Batavus', 'Sparta', 'Cortina', 'VanMoof', 'Urban Arrow', 'Babboe', 'Bakfiets.nl'];
+const MERKEN = [...new Set([...MERK_KNOPPEN, 'Giant', 'Stromer', 'QWIC', 'Riese & Müller', 'Workcycles', 'Carqon', 'Lovens', 'Dolly', 'Stella', 'Kalkhoff', 'Trek', 'Specialized',
+  'Cube', 'Koga', 'Union', 'Pointer', 'Cowboy', 'Amslod', 'Ampler', 'Raleigh', 'Vogue', 'Fietsfabriek'])].sort((a, b) => a.localeCompare(b));
 const KLACHTEN = ['band', 'remmen', 'versnelling', 'ketting', 'licht', 'geluid', 'accu', 'beurt'];
-const MET_ACCU = ['e-bike', 'speed pedelec', 'bakfiets', ''];
 const app = document.getElementById('app');
 
 const willekeurig = () => (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '') : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''));
@@ -54,6 +46,8 @@ function laadStand() {
     for (const f of x.fietsen) {
       f.klachten = Array.isArray(f.klachten) ? f.klachten.filter(k => KLACHTEN.includes(k)) : [];
       if (!f.merk_keuze) f.merk_keuze = f.merk ? 'ander' : '';
+      if (f.merk_keuze === 'knop' && !MERK_KNOPPEN.includes(f.merk)) f.merk_keuze = 'ander';   // een knopje dat niet meer bestaat
+      if (!f.fiets_id) f.type = '';                                                           // de klant kiest geen soort fiets meer
     }
     return x;
   } catch { return null; }
@@ -91,12 +85,10 @@ const merkVan = f => (f.merk_keuze === 'onbekend' ? '' : f.merk.trim() || eigenF
 const fietsNaam = f => [merkVan(f), f.model].filter(Boolean).join(' ') || (f.type ? T('types')[f.type] || f.type : '');
 const gebiedSleutel = () => `${s.soort}|${schoonPc(s.postcode)}|${String(s.huisnummer).trim().toUpperCase()}`;
 const stil = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const merkKnoppen = f => MERK_KNOPPEN[f.type] || MERK_KNOPPEN.standaard;
 const soortIcoon = soort => (soort === 'werkplaats' ? 'werkplaats' : soort === 'ophalen_brengen' ? 'bus' : 'locatie');
 const kort = (t, n = 110) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
-/** De fiets zoals hij op de werkbon staat: "E-bike · Gazelle Orange C7". */
-const bonFietsNaam = f => [f.type ? T('types')[f.type] || f.type : '', [merkVan(f), String(f.model || '').trim()].filter(Boolean).join(' ')].filter(Boolean).join(' · ')
-  || (f.merk_keuze === 'onbekend' ? T('geen_merk') : '');
+/** De fiets zoals hij op de werkbon staat: "Gazelle Orange C7". */
+const bonFietsNaam = f => [merkVan(f), String(f.model || '').trim()].filter(Boolean).join(' ') || (f.merk_keuze === 'onbekend' ? T('geen_merk') : fietsNaam(f));
 /** De klacht zoals kantoor hem leest: de aangetikte onderwerpen, en daarachter de eigen woorden. */
 const klachtTekst = f => {
   const keuzes = f.klachten.map(k => T('klachten')[k]).filter(Boolean).join(', ');
@@ -144,8 +136,8 @@ function stelKlantVoor() {
 function kiesEigenFiets(f, eigen) {
   f.fiets_id = eigen ? eigen.id : null;
   f.merk = eigen?.merk || ''; f.model = eigen?.model || '';
-  f.merk_keuze = f.merk ? (merkKnoppen(f).includes(f.merk) ? 'knop' : 'ander') : '';
-  f.type = eigen && TYPES.includes(String(eigen.type || '').toLowerCase()) ? String(eigen.type).toLowerCase() : '';
+  f.merk_keuze = f.merk ? (MERK_KNOPPEN.includes(f.merk) ? 'knop' : 'ander') : '';
+  f.type = eigen?.type ? String(eigen.type).toLowerCase() : '';   // alleen van een eigen fiets uit het account; de klant kiest het niet
 }
 
 // ---- Het servicegebied en de prijs --------------------------------------------------------------------------------
@@ -485,20 +477,6 @@ function fietsKaart(f, i) {
         keuze({ naam: `eigen-${f.sleutel}`, waarde: 'anders', aan: !f.fiets_id, klasse: 'aanv-knopje', opKeuze: kies, inhoud: [h('span', {}, T('andere_fiets'))] }))));
   }
 
-  if (!f.fiets_id) {
-    const tegels = TYPES.map(t => {
-      const plaatje = h('span', { class: 'aanv-tegel-beeld' });
-      plaatje.innerHTML = fietsTekening(t);          // vaste tekening uit tekeningen.js
-      return keuze({ naam: `type-${f.sleutel}`, waarde: t, aan: f.type === t, klasse: 'aanv-tegel', inhoud: [plaatje, h('span', { class: 'aanv-tegel-naam' }, T('types')[t])],
-        opKeuze: w => {
-          f.type = w;
-          // Een merk-knopje dat bij deze soort niet bestaat, blijft gewoon gekozen (als "Ander merk" met de naam erin).
-          if (f.merk_keuze === 'knop' && !merkKnoppen(f).includes(f.merk)) f.merk_keuze = 'ander';
-          bewaar(); opnieuw(`input[name="type-${f.sleutel}"][value="${w}"]`);
-        } });
-    });
-    kaart.append(h('fieldset', { class: 'aanv-vraag aanv-types' }, h('legend', {}, T('type_vraag'), h('span', { class: 'v2-optioneel' }, ` ${T('optioneel')}`)), h('div', { class: 'aanv-tegels' }, tegels)));
-  }
   if (!f.fiets_id || !eigenFiets(f)?.merk) kaart.append(merkVraag(f, i, opnieuw));
   if (!f.fiets_id) {
     const model = taalVeld(T, { label: T('model'), naam: `model-${i}`, waarde: f.model, verplicht: false, autocomplete: 'off', maxlength: 80, hulp: T('model_hulp') });
@@ -512,7 +490,7 @@ function fietsKaart(f, i) {
 function merkVraag(f, i, opnieuw) {
   const foutId = `aanv-merk-${f.sleutel}-fout`;
   const fout = h('p', { class: 'v2-veld-fout aanv-merk-fout', role: 'alert', id: foutId });
-  const knoppen = merkKnoppen(f);
+  const knoppen = MERK_KNOPPEN;
   const kies = w => {
     f.merk_keuze = w === '__ander' ? 'ander' : w === '__weet_niet' ? 'onbekend' : 'knop';
     if (f.merk_keuze === 'knop') f.merk = w;
@@ -541,7 +519,7 @@ function merkVraag(f, i, opnieuw) {
 function klachtVraag(f, i) {
   const foutId = `aanv-klacht-${f.sleutel}-fout`;
   const fout = h('p', { class: 'v2-veld-fout', role: 'alert', id: foutId });
-  const lijst = KLACHTEN.filter(k => k !== 'accu' || MET_ACCU.includes(f.type) || f.klachten.includes('accu'));
+  const lijst = KLACHTEN;
   const toelichting = taalVeld(T, { label: T('klacht_toelichting'), naam: `klacht-${i}`, type: 'textarea', waarde: f.klacht, verplicht: !f.klachten.length,
     hulp: T('klacht_toelichting_hulp'), maxlength: 1800, rows: 3 });
   toelichting.classList.add('aanv-klacht');

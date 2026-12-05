@@ -27,7 +27,7 @@ Versie 0.20 (05-12-2026, zelfde opstelling en dezelfde vervangende letter): het 
 |---|---|
 | `02-statuspagina-telefoon.png` | De statuspagina met de werkbon en de stempel "Aangemeld" |
 | `12-formulier-stap1-telefoon.png` | Stap 1: op locatie gekozen, adres herkend |
-| `13-formulier-stap2-telefoon.png` | Stap 2: soort fiets, merk (verplicht) en wat er aan de hand is |
+| `13-formulier-stap2-telefoon.png` | Stap 2: merk (verplicht), model en wat er aan de hand is |
 | `14-formulier-bedankt-telefoon.png` | Het bedankscherm: de werkbon met nummer en de stempel "Ontvangen" |
 | `15-formulier-breed.png` | Stap 2 op een breed scherm, met de werkbon die rechts meeloopt |
 | `18-formulier-werkbon-telefoon.png` | Stap 4 op de telefoon: de werkbon als overzicht, met "Wijzig" per stap en de vaste kosten |

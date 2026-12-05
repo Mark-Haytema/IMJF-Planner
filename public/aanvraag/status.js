@@ -39,7 +39,7 @@ function werkbon() {
       { sleutel: 'service', icoon: a.soort === 'werkplaats' ? 'werkplaats' : a.soort === 'ophalen_brengen' ? 'bus' : 'locatie', label: T('bon_service'), waarde: T(`soort_${a.soort}`), sub: a.fast_lane ? 'Fast Lane' : null },
       st?.afspraak ? { sleutel: 'afspraak', icoon: 'agenda', label: T('bon_afspraak'), waarde: st.afspraak.datum_tekst, sub: st.afspraak.van ? `${st.afspraak.van} – ${st.afspraak.tot}` : null } : null,
       ...a.fietsen.map((f, i) => ({ sleutel: `fiets-${f.id}`, icoon: 'fiets', label: a.fietsen.length > 1 ? T('fiets_n', i + 1) : T('bon_fiets'),
-        waarde: [f.type ? T('types')[f.type] || f.type : '', [f.merk, f.model].filter(Boolean).join(' ')].filter(Boolean).join(' · ') || fietsNaam(f) }))],
+        waarde: fietsNaam(f) }))],
     prijs: a.prijsindicatie_cent ? { regels: [], totaal: { tekst: T('prijs_totaal'), bedrag: euro(a.prijsindicatie_cent) } } : null,
     stempel: st?.tekst ? { tekst: st.tekst, soort: eind ? 'eind' : 'echt' } : null });
   return h('aside', { class: 'aanv-bon-vak' }, bon.el);
