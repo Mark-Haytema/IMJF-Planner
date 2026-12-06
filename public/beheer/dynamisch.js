@@ -66,7 +66,7 @@ function held(ctx, d, klaar, teken) {
     h('div', { class: 'dyn-held-tekst' },
       h('p', { class: 'oogje' + (d.aan ? '' : ' dyn-oogje-uit') }, d.aan ? (klaar ? 'Staat aan' : 'Staat aan, wacht op het rooster') : 'Staat uit'),
       h('h1', {}, 'Dynamisch plannen'),
-      h('p', {}, `De planner zet zelf een rit open zodra er in een regio minstens ${meer(d.regels.min_per_rit, 'werkorder', 'werkorders')} wachten, op een vrije werkdag van ${dagKort(d.venster.eerste)} tot en met ${dagKort(d.venster.laatste)}.`)),
+      h('p', {}, `De planner ${d.zelf ? 'zet zelf een rit open' : 'stelt een rit voor'} zodra er in een regio minstens ${meer(d.regels.min_per_rit, 'werkorder', 'werkorders')} wachten, op een vrije werkdag van ${dagKort(d.venster.eerste)} tot en met ${dagKort(d.venster.laatste)}.`)),
     h('div', { class: 'dyn-held-rechts' },
       h('div', { class: 'dyn-pillen' },
         h('span', { class: 'dyn-pil' + (d.beslisser === 'claude' ? ' claude' : '') }, icoon(d.beslisser === 'claude' ? 'bliksem' : 'schild'), d.beslisser === 'claude' ? 'Claude beslist' : 'Ingebouwde regels'),
@@ -102,7 +102,7 @@ function tegels(d) {
     tegel('Wachten op een rit', t.wachtend, t.wachtend ? `${t.wachtend - t.tekort} passen in een open rit` : 'niemand wacht'),
     tegel('In beoordeling', t.in_beoordeling, r.tel_nieuw ? 'aanvragen, tellen al mee' : 'aanvragen, tellen nog niet mee'),
     tegel('Nog zonder rit', t.tekort, t.buiten_regio ? `${t.buiten_regio} buiten een regio` : `minimaal ${r.min_per_rit} per rit`, t.tekort ? 'let-op' : ''),
-    tegel('Deze week opengezet', t.opengezet_week, t.oudste_wacht_dagen ? `oudste wacht ${meer(t.oudste_wacht_dagen, 'dag', 'dagen')}` : 'niemand wacht lang', t.oudste_wacht_dagen >= r.max_wacht_dagen ? 'let-op' : ''));
+    tegel('Deze week opengezet', t.opengezet_week, t.oudste_wacht_dagen ? `oudste zonder rit wacht ${meer(t.oudste_wacht_dagen, 'dag', 'dagen')}` : 'niemand wacht zonder rit', t.oudste_wacht_dagen >= r.max_wacht_dagen ? 'let-op' : ''));
 }
 
 // ---- Vraag per regio: een balk tot het minimum ---------------------------------------------------------------------
@@ -127,7 +127,7 @@ function vraagPerRegio(d) {
         h('span', { class: 'dyn-vul ' + (gehaald && r.wachtend ? 'genoeg' : ''), style: `width:${breed}%` }),
         h('span', { class: 'dyn-streep', style: `left:${streep}%`, title: `minimum: ${min}` })),
       h('div', { class: 'dyn-regio-voet' }, pil(r.stand_tekst, STAND[r.stand] ?? ''),
-        r.fast_lane ? h('span', { class: 'zacht klein' }, `${r.fast_lane} Fast Lane`) : null,
+        r.fast_lane ? h('span', { class: 'zacht klein' }, `${r.fast_lane} met voorrang`) : null,
         r.oudste_wacht_dagen ? h('span', { class: 'zacht klein' }, `oudste wacht ${meer(r.oudste_wacht_dagen, 'dag', 'dagen')}`) : null,
         r.gedekt ? h('span', { class: 'zacht klein' }, `${r.gedekt} in een open rit`) : null));
   };
@@ -149,7 +149,7 @@ function tijdlijn(d) {
       pil(BRON[r.bron] || r.bron, r.bron === 'claude' ? 'live' : ''), r.model ? h('span', { class: 'zacht klein' }, r.model) : null),
     r.fout ? h('p', { class: 'dyn-fout' }, `Claude gaf geen voorstel (${r.fout}). De planner besliste met de ingebouwde regels.`) : null,
     r.ritten.length || r.teruggenomen.length ? h('ul', { class: 'dyn-ritten' },
-      r.ritten.map(x => h('li', {}, pil(...(UITKOMST[x.uitkomst] || [x.uitkomst, ''])), ' ',
+      r.ritten.map(x => h('li', {}, pil(...(x.uitkomst === 'voorstel' && r.id !== d.rondes[0].id ? ['Voorstel, verlopen', ''] : UITKOMST[x.uitkomst] || [x.uitkomst, ''])), ' ',
         h('span', {}, h('strong', {}, `${x.dag_tekst}, ${x.monteur_naam}`), x.regio_namen ? `: ${x.regio_namen}` : ''),
         x.reden ? h('div', { class: 'zacht klein' }, x.reden) : null,
         x.waarom ? h('div', { class: 'dyn-waarom' }, `Waarom niet: ${x.waarom}.`) : null,

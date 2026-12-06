@@ -283,7 +283,7 @@ export function regelsVoorstel(t) {
 /** In gewone woorden wat er nog wacht en waarom daar (nog) geen rit voor is. */
 function uitleg(t, staat = nieuweStaat()) {
   const rest = t.items.filter(it => !it.rit_id && !staat.geclaimd.has(it.sleutel));
-  if (!rest.length) return t.items.length ? 'Iedereen die wacht past in een rit die al open staat.' : 'Er wacht niemand op een rit.';
+  if (!rest.length) return staat.geclaimd.size ? 'Met deze ritten heeft iedereen die wacht een plek.' : t.items.length ? 'Iedereen die wacht past in een rit die al open staat.' : 'Er wacht niemand op een rit.';
   if (!t.dagen.length) return 'Er wachten werkorders, maar in het rooster staat geen vrije werkdag waarop de planner een rit mag openzetten.';
   const delen = t.regios.map(r => ({ r, n: rest.filter(it => it.regio_id === r.id).length })).filter(x => x.n).sort((a, b) => b.n - a.n).slice(0, 6)
     .map(({ r, n }) => (n < t.d.min_per_rit ? `${r.naam}: ${n} wachtend${n === 1 ? '' : 'en'}, ${t.d.min_per_rit - n} te weinig` : `${r.naam}: ${n} wachtenden, maar geen vrije werkdag die past`));
@@ -462,11 +462,12 @@ export async function overzichtDynamisch(orgId = 1) {
   const laatste = rondes[0];
   return {
     aan: t.d.aan, zelf: t.d.zelf, beslisser: c.staatAan() ? 'claude' : 'regels',
-    regels: { min_per_rit: t.d.min_per_rit, dagen_vooraf: t.d.dagen_vooraf, dagen_vooruit: t.d.dagen_vooruit, max_wacht_dagen: t.d.max_wacht_dagen, combineer_km: t.d.combineer_km, tel_nieuw: t.d.tel_nieuw },
+    regels: { min_per_rit: t.d.min_per_rit, dagen_vooraf: t.d.dagen_vooraf, dagen_vooruit: t.d.dagen_vooruit, max_wacht_dagen: t.d.max_wacht_dagen, combineer_km: t.d.combineer_km, reis_min: t.d.reis_min, tel_nieuw: t.d.tel_nieuw },
     venster: { eerste: t.eerste, laatste: t.laatste },
     rooster_dagen: t.rooster_dagen,
     tellers: { wachtend: t.items.length, in_beoordeling: t.items.filter(it => it.in_beoordeling).length + t.komend.length, tekort: t.items.filter(it => !it.rit_id).length, opengezet_week: week.n,
-      oudste_wacht_dagen: t.items.reduce((m, it) => Math.max(m, it.wacht_dagen), 0), buiten_regio: t.buiten_regio },
+      // De oudste die nog niets kan kiezen; wie in een open rit past wacht alleen nog op zijn eigen keuze.
+      oudste_wacht_dagen: t.items.filter(it => !it.rit_id).reduce((m, it) => Math.max(m, it.wacht_dagen), 0), buiten_regio: t.buiten_regio },
     regios: t.regios.map(r => ({ id: r.id, naam: r.naam, kleur: r.kleur, wachtend: r.wachtend, waarvan_in_beoordeling: r.waarvan_in_beoordeling, in_beoordeling: r.in_beoordeling, fast_lane: r.fast_lane, oudste_wacht_dagen: r.oudste_wacht_dagen,
       gedekt: r.gedekt, tekort: r.tekort, ...standVan(t, r) })),
     dagen: t.dagen.map(k => ({ datum: k.datum, dag_tekst: dagKort(k.datum), weekdag: k.weekdag, monteur_id: k.monteur_id, monteur_naam: k.monteur_naam, capaciteit: k.capaciteit, werk: k.werk })),

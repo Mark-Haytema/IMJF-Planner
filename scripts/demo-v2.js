@@ -285,6 +285,10 @@ if (!(await q(`SELECT 1 FROM werkorders WHERE extern_ref LIKE 'demo2-dyn-%' LIMI
     if (!m) { [m] = await q('INSERT INTO monteurs (organisatie_id, naam, pincode) VALUES (1,$1,$2) RETURNING id', [naam, pincode]); tel('monteurs'); }
     for (const dag of dagen) await q('INSERT INTO weekindeling (organisatie_id, monteur_id, weekdag, dynamisch) VALUES (1,$1,$2,true) ON CONFLICT (monteur_id, weekdag) DO NOTHING', [m.id, dag]);
   }
+  // Stonden er al ritten zonder regio (van `npm run demo`, het oudere demoscript)? Daar past iedereen in, dus dan zou er
+  // nooit een rit open hoeven. Die krijgen de twee stadsregio's, net als de ritten van Monteur A hierboven.
+  if (regios.length) await q(`UPDATE ritten SET regio_id=$1, extra_regio_ids=$2 WHERE organisatie_id=1 AND regio_id IS NULL AND extra_regio_ids='{}' AND NOT dynamisch AND status='open' AND datum >= $3`,
+    [regios[0].id, regios.slice(1, 2).map(r => r.id), nu().datum]);
   const [reparatie] = await q(`SELECT id, duur_min FROM werksoorten WHERE organisatie_id=1 AND code='reparatie'`);
   let nr = 0;
   for (const b of BUURTEN) {

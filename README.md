@@ -53,7 +53,7 @@ Tot nu toe zette kantoor zelf ritten open, of deed de vaste weekindeling dat: el
 
 Het ontwerp van het scherm staat in `docs/ontwerp-v2/dynamisch-plannen.png`, de schermafbeeldingen in `docs/schermen-v2/` (27 en 28).
 
-Tests: nieuw zijn `test/dynamisch.test.js` (de kern: het minimum, combineren, de controle op een voorstel van Claude, het vangnet, de voorstelmodus, terugnemen, de berichten), `test/dynamisch-claude.test.js` (de koppeling, tegen een nagebootste dienst) en `test/dynamisch-scherm.test.js` (de routes van kantoor).
+Tests: nieuw zijn `test/dynamisch.test.js` (de kern: het minimum, combineren, de controle op een voorstel van Claude, het vangnet, de voorstelmodus, terugnemen, de berichten), `test/dynamisch-claude.test.js` (de koppeling, tegen een nagebootste dienst) en `test/dynamisch-scherm.test.js` (de routes van kantoor). Stand: 302 (301 geslaagd, 1 overgeslagen zonder VROOM). Het scherm is in een browser doorlopen met de stappen uit `TESTEN.md`; de echte dienst van Anthropic is nooit aangeroepen. Schermafbeeldingen: `docs/schermen-v2/` (27 en 28).
 
 **Niet getest:** de echte dienst van Anthropic (er is geen sleutel in de bouwomgeving; alles is getest tegen een nagebootste dienst, dus ook niet of de dienst deze combinatie van instellingen accepteert en hoe goed de voorstellen van het model in de praktijk zijn), de kosten per aanroep, een week echt gebruik met echte aantallen, een echte iPhone of Safari, en de berichten "je hoort van ons" en "je kunt kiezen" via WhatsApp (daar is nog geen sjabloon voor; ze gaan per e-mail).
 

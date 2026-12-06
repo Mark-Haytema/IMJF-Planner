@@ -85,6 +85,7 @@ beheer.put('/instellingen', veilig(async (req, res) => {
   for (const k of Object.keys(STANDAARD_INSTELLINGEN)) {
     if (req.body.instellingen?.[k] === undefined) continue;
     if (k === 'achtergronden') continue; // eigen route: PUT /api/beheer/achtergronden/keuze (src/routes/kantoor-achtergronden.js)
+    if (k.startsWith('dynamisch_')) continue; // eigen route met grenzen: PUT /api/beheer/dynamisch/instellingen (src/routes/kantoor-dynamisch.js)
     if (k === 'tijdvakken') {
       const tv = req.body.instellingen.tijdvakken.map(t => ({ code: String(t.code), label: String(t.label), van: Number(t.van), tot: Number(t.tot), ...(t.standaard === false ? { standaard: false } : {}) }));
       if (!tv.length || tv.some(t => !t.code || !(t.tot > t.van))) throw new Fout(400, 'Ongeldig tijdvak');
@@ -287,7 +288,9 @@ beheer.get('/werkorders', veilig(async (req, res) => {
 }));
 
 beheer.post('/werkorders', veilig(async (req, res) => {
-  const wo = await slaWerkorderOp({ ...req.body, referentie: req.body.referentie || `H-${Date.now().toString(36).toUpperCase()}` }, ORG, req.gebruiker.naam);
+  const nieuw = await slaWerkorderOp({ ...req.body, referentie: req.body.referentie || `H-${Date.now().toString(36).toUpperCase()}` }, ORG, req.gebruiker.naam);
+  // Opnieuw gelezen: bij dynamisch plannen (0.22) kan de klant in plaats van de planlink "je hoort van ons" hebben gekregen.
+  const [wo] = await q('SELECT * FROM werkorders WHERE id=$1', [nieuw.id]);
   res.status(201).json({ ...wo, akkoord: zonderHandtekening(wo.akkoord), plan_url: planUrl(wo) });
 }));
 

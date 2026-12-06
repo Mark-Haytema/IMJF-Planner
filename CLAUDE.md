@@ -43,7 +43,7 @@ npm ci
 DATABASE_URL=postgresql://<gebruiker>:<wachtwoord>@127.0.0.1:5432/planner_test npm test
 ```
 
-De testdatabase wordt leeggemaakt; gebruik nooit een database met echte gegevens. Zonder `DATABASE_URL` worden de meeste tests overgeslagen. Met `VROOM_URL` (bijvoorbeeld `docker run -d -p 3999:3000 ghcr.io/vroom-project/vroom-docker:v1.14.0` en `VROOM_URL=http://127.0.0.1:3999`) draait ook de VROOM-test; zonder is er één overgeslagen. Stand: 271 tests. De reeks draait één bestand tegelijk; draai nooit twee testbestanden tegelijk op dezelfde database. Bijlagen uit tests komen in `UPLOAD_MAP` (zet die op een tijdelijke map).
+De testdatabase wordt leeggemaakt; gebruik nooit een database met echte gegevens. Zonder `DATABASE_URL` worden de meeste tests overgeslagen. Met `VROOM_URL` (bijvoorbeeld `docker run -d -p 3999:3000 ghcr.io/vroom-project/vroom-docker:v1.14.0` en `VROOM_URL=http://127.0.0.1:3999`) draait ook de VROOM-test; zonder is er één overgeslagen. Stand: 302 tests. De reeks draait één bestand tegelijk; draai nooit twee testbestanden tegelijk op dezelfde database. Bijlagen uit tests komen in `UPLOAD_MAP` (zet die op een tijdelijke map).
 
 Lokaal bekijken: `start-lokaal.command` of `docker compose -f docker-compose.lokaal.yml up --build` (planner op poort 3000, wachtwoord `test`, Mailpit op 8025). Zie `TESTEN.md`. Voorbeeldgegevens voor v2: `npm run demo2` (logins in `docs/v2-bouwstenen.md`).
 

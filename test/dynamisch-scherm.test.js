@@ -100,7 +100,7 @@ test('dynamisch plannen: routes van het kantoorscherm', { skip: !heeftDb && 'DAT
     assert.ok(!goed.data.opgeslagen.includes('onbekend') && !goed.data.opgeslagen.includes('sluit_uur'));
     assert.equal(goed.data.aan, false);
     assert.equal(goed.data.zelf, false);
-    assert.deepEqual(goed.data.regels, { min_per_rit: 30, dagen_vooraf: 0, dagen_vooruit: 60, max_wacht_dagen: 60, combineer_km: 2.5, tel_nieuw: true });
+    assert.deepEqual(goed.data.regels, { min_per_rit: 30, dagen_vooraf: 0, dagen_vooruit: 60, max_wacht_dagen: 60, combineer_km: 2.5, reis_min: 0, tel_nieuw: true });
     const [o] = await db.q('SELECT instellingen FROM organisaties WHERE id=1');
     assert.equal(o.instellingen.onbekend, undefined);
     assert.notEqual(o.instellingen.sluit_uur, 3, 'andere instellingen gaan via PUT /instellingen');
