@@ -82,6 +82,9 @@ export const STANDAARD_INSTELLINGEN = {
   aanvraag_berichten: 1,        // bevestiging, vraag van kantoor, afgewezen, fiets klaar, geannuleerd (0 = uit)
   werkplaats_adres: '',         // waar de klant zijn fiets brengt en ophaalt; leeg = het adres van het depot
   werkplaats_open: '',          // openingstijden in gewone woorden, bv. 'maandag tot en met vrijdag van 9 tot 17 uur'
+  // Welke achtergrond (foto met een rustige lus) achter welk scherm staat; '' = geen. Kantoor kiest dit bij Instellingen >
+  // Bedrijf en huisstijl (src/achtergronden.js): een meegeleverde naam of 'eigen:<id>' voor een zelf toegevoegde.
+  achtergronden: { aanvraag: 'monteur', klant: 'monteur', partner: 'fietsenrij', kantoor: 'standaard', werkplaats: 'standaard', monteur: 'standaard' },
 };
 
 export async function init() {

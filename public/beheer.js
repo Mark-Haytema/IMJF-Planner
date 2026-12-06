@@ -5,6 +5,7 @@ import { maakNieuwBinnen } from '/beheer/nieuwbinnen.js';
 import { toast } from '/gedeeld.js';
 import { inlogScherm, mijnAccount } from '/beheer/inloggen.js';
 import { laadKoppelingen } from '/beheer/koppelingen.js';
+import { laadAchtergronden } from '/beheer/achtergronden.js';
 import { zetAchtergrond, wisAchtergrond } from '/achtergrond.js';
 let huis = null; // huisstijl uit Instellingen (naam, kleur, logo); komt binnen terwijl het scherm al wordt opgebouwd
 const huisKlaar = merk().then(m => { huis = m; });
@@ -200,7 +201,7 @@ function toonLogin() {
   document.title = 'Inloggen - IMJF planner';
   balk.classList.add('verborgen');
   document.body.classList.add('uitgelogd');
-  zetAchtergrond('standaard', { inlog: true });   // de foto met de lus achter het inlogscherm
+  zetAchtergrond('kantoor', { inlog: true });   // de foto met de lus achter het inlogscherm
   const kop = h('header', { class: 'inlog-kop' }, merkBlok());
   huisKlaar.then(() => kop.replaceChildren(merkBlok()));
   // v2: het inlogscherm met de tweede stap staat in public/beheer/inloggen.js. Daarna verder waar je was (ook het adres).
@@ -774,7 +775,7 @@ async function berichten() {
 async function instellingen() {
   // Alleen een beheerder heeft dit tabblad; wie er via het adres (#instellingen) op uitkomt, gaat naar Vandaag.
   if (ik?.rol !== 'beheerder') { tab = 'vandaag'; history.replaceState(null, '', location.pathname + location.search); tekenBalk(); return vandaagScherm(); }
-  const d = await api('/beheer/instellingen'), i = d.instellingen, motor = await api('/beheer/rekenmotor'), kop = await laadKoppelingen({ uitgelogd: toonLogin });
+  const d = await api('/beheer/instellingen'), i = d.instellingen, motor = await api('/beheer/rekenmotor'), kop = await laadKoppelingen({ uitgelogd: toonLogin }), achter = await laadAchtergronden({ uitgelogd: toonLogin });
   const naam = h('input', { value: d.naam }), adres = h('input', { value: d.depot_adres });
   const kleur = h('input', { type: 'color', value: i.merkkleur }), logo = h('input', { type: 'url', placeholder: 'https://...', value: i.logo_url || '' });
   const getal = k => h('input', { type: 'number', step: 'any', min: 0, value: i[k] });
@@ -810,7 +811,7 @@ async function instellingen() {
   const V = instVeld, K = instKaart, velden = (...v) => h('div', { class: 'inst-velden' }, v);
   return [instScherm(inhoud, bewaar, [
     { id: 'bedrijf', naam: 'Bedrijf en huisstijl', icoon: 'bedrijf',
-      intro: ['Wie jullie zijn en hoe de planner eruitziet voor klanten en monteurs: naam, depot, kleur en logo. Wie mag inloggen regel je bij ', instNaar('gebruikers'), '.'],
+      intro: ['Wie jullie zijn en hoe de planner eruitziet voor klanten en monteurs: naam, depot, kleur, logo en de achtergronden achter het formulier en de inlogschermen. Wie mag inloggen regel je bij ', instNaar('gebruikers'), '.'],
       kaarten: [
         K('Bedrijf en depot', null, velden(
           V('Bedrijfsnaam', naam, 'Staat op de klantpagina\'s en in de berichten aan klanten.'),
@@ -818,6 +819,7 @@ async function instellingen() {
         K('Huisstijl', 'Geldt voor de klantpagina\'s, de monteur-pagina en de e-mails.', velden(
           V('Huiskleur', kleur, 'Tekst op de huiskleur wordt vanzelf zwart of wit, wat het best leesbaar is.'),
           V('Logo', logo, 'Het https-adres van een afbeelding. Leeg: het meegeleverde logo van IkMaakJeFiets.'))),
+        ...achter.kaarten,
         K('Klantgegevens bewaren', null, velden(
           V('Klantgegevens wissen na (maanden)', g.bewaar_maanden, 'Naam, adres en contactgegevens van afgehandelde werkorders worden daarna gewist. 0 = nooit wissen.'))),
       ] },
@@ -1431,7 +1433,7 @@ const TREFWOORD = { vandaag: 'dashboard overzicht start nieuw binnen beoordelen 
   rapport: 'cijfers beoordelingen csv', gesprekken: 'chat berichten monteurs team', berichten: 'e-mail mail logboek portaal', meldingen: 'team feedback', gebruikers: 'accounts wachtwoord tweede stap', systeem: 'fouten versie rekenmotor testbericht',
   aanvragen: 'reparaties tickets overzicht nieuwe aanvraag telefoon aanmaken', klanten: 'klantenbestand fietsen', partners: 'fietsenzaken lease zakelijk', kortingscodes: 'korting actie code', garantie: 'garantieaanvragen klacht',
   account: 'mijn account tweede stap authenticator code herstelcodes wachtwoord' };
-const INST_DELEN = [['bedrijf', 'Bedrijf en huisstijl', 'naam depot kleur logo'], ['boeken', 'Tijdvakken en boekregels', 'sluittijd dagen vooruit'], ['ritten', 'Ritten en route', 'pauze reistijd laden optimaliseren vastzetten'],
+const INST_DELEN = [['bedrijf', 'Bedrijf en huisstijl', 'naam depot kleur logo achtergrond achtergronden foto video lus inlogscherm aanvraagformulier'], ['boeken', 'Tijdvakken en boekregels', 'sluittijd dagen vooruit'], ['ritten', 'Ritten en route', 'pauze reistijd laden optimaliseren vastzetten'],
   ['klant', 'Klant en berichten', 'aanvraagformulier soorten op locatie werkplaats ophalen brengen herinnering akkoord bedankmail review google sterren vertraging aanvraag bevestiging mails'], ['whatsapp', 'WhatsApp', 'wati sjablonen nummer'], ['portaal', 'Portaal en kantoor', 'koppeling ticket e-mailadres'],
   ['koppelingen', 'Koppelingen', 'api sleutel token wati whatsapp moneybird aircall wilmar boekhouding telefonie werkplaatssoftware']];
 // v2: aanvragen in "Zoek overal". zoek.js vraagt de server alleen naar werkorders, ritten en monteurs; hier zoekt beheer.js

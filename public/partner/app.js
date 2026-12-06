@@ -35,7 +35,7 @@ function tekenBalk() {
   const actief = p => (p === '/partner' ? pad === '/partner' : pad.startsWith(p));
   balk.hidden = false;
   // Vóór het inloggen (ook aanmelden, wachtwoord vergeten en de wachtpagina): de foto met de lus erachter, donker.
-  if (ik) wisAchtergrond(); else zetAchtergrond('fietsenrij', { inlog: true });
+  if (ik) wisAchtergrond(); else zetAchtergrond('partner', { inlog: true });
   balk.replaceChildren(h('div', { class: 'prt-balk-binnen' },
     link(ik ? '/partner' : '/partner/inloggen', { class: 'prt-balk-logo', 'aria-label': 'Partnerportaal, naar het overzicht' }, h('img', { src: logoVan(huisstijl, true), alt: huisstijl?.naam || 'IkMaakJeFiets' })),
     h('span', { class: 'prt-balk-titel' }, 'Partnerportaal'),

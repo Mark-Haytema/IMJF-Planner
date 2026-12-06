@@ -1868,24 +1868,21 @@ body.aanv { color-scheme: dark;
   --merk-zacht: color-mix(in srgb, var(--merk) 13%, var(--kaart));
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   background: var(--vlak); color: var(--inkt); }
-/* De gedeelde achtergrond (public/achtergrond.js) achter het aanvraagformulier en de inlogschermen: een eigen foto als
+/* De gedeelde achtergrond (public/achtergrond.js) achter het aanvraagformulier en de inlogschermen: een foto als
    stilstaand beeld, en daaroverheen (als het mag) dezelfde foto als rustige lus. Een donkere waas erover houdt de tekst
-   leesbaar. De laag staat achter alles (z-index -1); de pagina zelf hoeft er niets voor te doen. */
+   leesbaar. De laag staat achter alles (z-index -1); de pagina zelf hoeft er niets voor te doen. Welke foto het is, welk
+   deel op een staand scherm in beeld blijft (--plek) en hoe donker de waas is (data-waas) komt uit Instellingen. */
 .achter { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; background: #0B0B0B; }
-.achter::before { content: ""; position: absolute; inset: 0; background: center / cover no-repeat; opacity: .9; }
-.achter[data-naam="monteur"]::before { background-image: url(/achtergrond/monteur.jpg); }
-.achter[data-naam="fietsenrij"]::before { background-image: url(/achtergrond/fietsenrij.jpg); }
-.achter[data-naam="standaard"]::before { background-image: url(/achtergrond/standaard.jpg); }
-.achter video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.2s ease; }
+.achter img, .achter video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.achter img { opacity: .9; }
+.achter video { opacity: 0; transition: opacity 1.2s ease; }
 .achter.speelt video { opacity: .9; }
 .achter::after { content: ""; position: absolute; inset: 0;
   background: linear-gradient(180deg, rgba(11, 11, 11, .5) 0%, rgba(11, 11, 11, .25) 40%, rgba(11, 11, 11, .6) 100%); }
+.achter[data-waas="2"]::after { background: linear-gradient(180deg, rgba(11, 11, 11, .6) 0%, rgba(11, 11, 11, .38) 45%, rgba(11, 11, 11, .68) 100%); }
+.achter[data-waas="3"]::after { background: linear-gradient(180deg, rgba(11, 11, 11, .74) 0%, rgba(11, 11, 11, .58) 45%, rgba(11, 11, 11, .8) 100%); }
 /* Staand scherm: houd in beeld waar het om gaat (het achterlicht en de handen, de brandende koplamp, de fiets in de standaard). */
-@media (max-aspect-ratio: 1/1) {
-  .achter[data-naam="monteur"]::before { background-position: 52% 50%; } .achter[data-naam="monteur"] video { object-position: 52% 50%; }
-  .achter[data-naam="fietsenrij"]::before { background-position: 49% 50%; } .achter[data-naam="fietsenrij"] video { object-position: 49% 50%; }
-  .achter[data-naam="standaard"]::before { background-position: 47% 50%; } .achter[data-naam="standaard"] video { object-position: 47% 50%; }
-}
+@media (max-aspect-ratio: 1/1) { .achter img, .achter video { object-position: var(--plek, 50%) 50%; } }
 /* Een inlogscherm met de achtergrond erachter (body.inlog-achter, zolang er niemand is ingelogd): dezelfde donkere
    kleuren als het aanvraagformulier, de zwarte kopvlakken doorzichtig zodat de foto erdoor komt, de kaarten dicht en donker. */
 body.inlog-achter { color-scheme: dark;
@@ -1902,9 +1899,8 @@ body.inlog-achter input:hover, body.inlog-achter select:hover, body.inlog-achter
 body.inlog-achter .inlog h1, body.inlog-achter.m-login h1 { text-shadow: 0 2px 24px rgba(0, 0, 0, .55); }
 body.inlog-achter.m-login::before { background: transparent; }
 body.inlog-achter .prt-balk { background: rgba(11, 11, 11, .72); border-bottom-color: rgba(255, 255, 255, .08); }
-/* Het partnerportaal: de tekst staat hier over de brandende koplamp, dus een donker vlak eronder en een zwaardere waas. */
+/* Het partnerportaal: hier staat veel tekst naast het formulier, dus een donker vlak eronder (welke foto er ook achter staat). */
 body.inlog-achter.partner .held { background: rgba(11, 11, 11, .62); padding-left: 1.4rem; padding-right: 1.4rem; }
-body.inlog-achter .achter[data-naam="fietsenrij"]::after { background: linear-gradient(180deg, rgba(11, 11, 11, .6) 0%, rgba(11, 11, 11, .38) 45%, rgba(11, 11, 11, .68) 100%); }
 .aanv-pagina { min-height: 100vh; min-height: 100dvh; max-width: 40rem; margin: 0 auto;
   padding: max(.5rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) calc(3rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
 body.aanv input, body.aanv select, body.aanv textarea { background: #0F0F0F; border-color: var(--lijn-sterk); }
@@ -3578,3 +3574,32 @@ button.prt-indienen { padding: .8rem 1.6rem; font-size: 1.02rem; }
   .kop-pil { flex: 1 1 0; }
   .kop-pil span { flex: 1; text-align: center; padding: .5rem .5rem; }
 }
+
+/* == Instellingen > Achtergronden (public/beheer/achtergronden.js): per scherm kiezen, en de lijst met eigen achtergronden == */
+.ag-rijen { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 1rem 1.6rem; }
+.ag-rij { display: flex; align-items: flex-end; gap: .75rem; }
+.ag-rij-veld { flex: 1 1 auto; min-width: 0; }
+.ag-rij-veld > label { display: block; margin: 0 0 .35rem; font-size: .9rem; font-weight: 700; color: var(--inkt); }
+.ag-rij-veld > select { display: block; width: 100%; }
+.ag-duim { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--rond-klein); background: #0B0B0B; border: 1px solid var(--lijn); }
+.ag-duim.klein { flex: none; width: 4.6rem; height: 2.75rem; aspect-ratio: auto; border-radius: 8px; }
+.ag-duim.leeg { background: repeating-linear-gradient(135deg, var(--verdiept) 0 6px, var(--kaart) 6px 12px); }
+.ag-lijst { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr)); gap: 1rem; align-items: start; }
+.ag-tegel { display: flex; flex-direction: column; gap: .7rem; min-width: 0; padding: .8rem; border: 1px solid var(--lijn); border-radius: var(--rond); background: var(--kaart); }
+.ag-tegel.eigen { grid-column: 1 / -1; flex-direction: row; gap: 1.1rem; }
+.ag-tegel.eigen > .ag-duim { flex: none; width: 15rem; align-self: flex-start; }
+.ag-tegel-rest { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: .8rem; }
+@media (max-width: 760px) { .ag-tegel.eigen { flex-direction: column; } .ag-tegel.eigen > .ag-duim { width: 100%; } }
+.ag-tegel-kop { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.ag-tegel-kop strong { font-size: 1rem; overflow-wrap: anywhere; }
+.ag-soort, .ag-waar { font-size: .84rem; color: var(--zacht); }
+.ag-velden { grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: .8rem 1rem; }
+.ag-knoppen { display: flex; flex-wrap: wrap; gap: .5rem; }
+.ag-knoppen button.gevaar { margin-left: auto; }
+.ag-nieuw { margin-top: 1.4rem; padding-top: 1.2rem; border-top: 1px solid var(--lijn); }
+.ag-nieuw h4 { margin: 0 0 .9rem; font-size: 1rem; font-weight: 800; }
+.ag-nieuw input[type=file] { display: block; width: 100%; max-width: 100%; font-size: .9rem; }
+.ag-nieuw > .inst-hulp { margin-top: 1rem; }
+.ag-nieuw .ag-knoppen { margin-top: 1rem; }
+.ag-fout { margin: .9rem 0 0; padding: .6rem .9rem; border-radius: var(--rond-klein); background: var(--fout-zacht); color: var(--fout); font-size: .9rem; font-weight: 600; }
+

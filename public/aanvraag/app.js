@@ -114,7 +114,7 @@ async function start() {
   history.replaceState({ stap: s.stap }, '');
   teken();
   performance.mark?.('aanv-bruikbaar');
-  zetAchtergrond('monteur');   // de foto en de lus achter het formulier, zie public/achtergrond.js
+  zetAchtergrond('aanvraag');   // de foto en de lus achter het formulier (kantoor kiest welke), zie public/achtergrond.js
   if (!s.klaar && s.soort) controleerGebied();
 }
 

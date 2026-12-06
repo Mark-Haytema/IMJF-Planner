@@ -77,7 +77,7 @@ function foutScherm(e) {
 function inlogscherm(melding = null) {
   stopVerversen();
   document.body.classList.remove('wp-bordmodus');
-  zetAchtergrond('standaard', { inlog: true });   // de foto met de lus achter het inlogscherm
+  zetAchtergrond('werkplaats', { inlog: true });   // de foto met de lus achter het inlogscherm
   const email = veld({ label: 'E-mailadres', naam: 'email', type: 'email', autocomplete: 'username', inputmode: 'email', verplicht: true });
   const ww = veld({ label: 'Wachtwoord', naam: 'wachtwoord', type: 'password', autocomplete: 'current-password', verplicht: true });
   const code = veld({ label: 'Code uit de app', naam: 'code', autocomplete: 'one-time-code', inputmode: 'numeric', maxlength: 6, pattern: '[0-9]*', verplicht: true, hulp: 'De zes cijfers uit je authenticator-app.' });

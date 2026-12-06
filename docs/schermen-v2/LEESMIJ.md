@@ -43,3 +43,4 @@ De achtergrond op de inlogschermen (06-12-2026, zelfde opstelling en dezelfde ve
 | `23-inloggen-kantoor-breed.png` | Inloggen bij kantoor, met de fiets in de montagestandaard erachter |
 | `24-inloggen-werkplaats-telefoon.png` | Inloggen op het werkplaatsbord |
 | `25-inloggen-monteur-telefoon.png` | Inloggen op de monteur-pagina |
+| `26-instellingen-achtergronden.png` | Instellingen > Bedrijf en huisstijl (versie 0.21): de kaarten "Achtergrond per scherm" en "Beschikbare achtergronden", met één zelf toegevoegde proefachtergrond (een donker proefbeeld, geen echte foto) |

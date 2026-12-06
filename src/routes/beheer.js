@@ -84,6 +84,7 @@ beheer.put('/instellingen', veilig(async (req, res) => {
   const inst = { ...o.instellingen };
   for (const k of Object.keys(STANDAARD_INSTELLINGEN)) {
     if (req.body.instellingen?.[k] === undefined) continue;
+    if (k === 'achtergronden') continue; // eigen route: PUT /api/beheer/achtergronden/keuze (src/routes/kantoor-achtergronden.js)
     if (k === 'tijdvakken') {
       const tv = req.body.instellingen.tijdvakken.map(t => ({ code: String(t.code), label: String(t.label), van: Number(t.van), tot: Number(t.tot), ...(t.standaard === false ? { standaard: false } : {}) }));
       if (!tv.length || tv.some(t => !t.code || !(t.tot > t.van))) throw new Fout(400, 'Ongeldig tijdvak');

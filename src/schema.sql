@@ -548,3 +548,21 @@ CREATE TABLE IF NOT EXISTS koppeling_wijzigingen (
   door text
 );
 CREATE INDEX IF NOT EXISTS koppeling_wijzigingen_dienst ON koppeling_wijzigingen(dienst, id);
+
+-- Eigen achtergronden (een foto, eventueel met een korte video als lus) die kantoor bij Instellingen toevoegt en achter het
+-- aanvraagformulier of een inlogscherm kan zetten (src/achtergronden.js). De bestanden staan op de opslagplek (UPLOAD_MAP).
+-- Welke achtergrond bij welk scherm hoort staat in organisaties.instellingen.achtergronden.
+CREATE TABLE IF NOT EXISTS achtergronden (
+  id serial PRIMARY KEY,
+  naam text NOT NULL,
+  foto_sleutel text NOT NULL UNIQUE,
+  foto_mime text NOT NULL,
+  foto_grootte int NOT NULL CHECK (foto_grootte > 0),
+  video_sleutel text UNIQUE,                   -- NULL = alleen de foto
+  video_grootte int,
+  plek int NOT NULL DEFAULT 50 CHECK (plek BETWEEN 0 AND 100),   -- welk deel op een staand scherm in beeld blijft (0 = links, 100 = rechts)
+  waas int NOT NULL DEFAULT 1 CHECK (waas BETWEEN 1 AND 3),      -- hoe donker de waas eroverheen is
+  versie int NOT NULL DEFAULT 1,               -- loopt op bij een nieuw bestand, voor het adres (cache)
+  door text,
+  aangemaakt_op timestamptz NOT NULL DEFAULT now()
+);

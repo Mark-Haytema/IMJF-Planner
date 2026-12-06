@@ -341,11 +341,13 @@ test('uitbreidingen versie 0.2', { skip: !heeftDb && 'DATABASE_URL niet gezet' }
 
   await t.test('huisstijl, agenda-item, beoordeling, statusfilter en afmelden met eerder tijdstip', async () => {
     // huisstijl: openbaar op te vragen, instelbaar met controle op de invoer
-    assert.deepEqual((await roep('/api/merk')).data, { naam: 'IkMaakJeFiets', kleur: '#F18C25', logo: null, whatsapp: null });
+    // (de achtergronden per scherm zitten sinds 0.21 ook in dit antwoord; die bewaakt test/v2-achtergronden.test.js)
+    const merkZonderAchtergronden = async () => { const { achtergronden, ...rest } = (await roep('/api/merk')).data; assert.equal(typeof achtergronden, 'object'); return rest; };
+    assert.deepEqual(await merkZonderAchtergronden(), { naam: 'IkMaakJeFiets', kleur: '#F18C25', logo: null, whatsapp: null });
     assert.equal((await roep('/api/beheer/instellingen', { als: 'beheer', method: 'PUT', body: { instellingen: { merkkleur: 'oranje' } } })).status, 400);
     assert.equal((await roep('/api/beheer/instellingen', { als: 'beheer', method: 'PUT', body: { instellingen: { logo_url: 'javascript:alert(1)' } } })).status, 400);
     assert.equal((await roep('/api/beheer/instellingen', { als: 'beheer', method: 'PUT', body: { instellingen: { merkkleur: '#0a5fd1', logo_url: 'https://example.com/logo.png' } } })).status, 200);
-    assert.deepEqual((await roep('/api/merk')).data, { naam: 'IkMaakJeFiets', kleur: '#0A5FD1', logo: 'https://example.com/logo.png', whatsapp: null });
+    assert.deepEqual(await merkZonderAchtergronden(), { naam: 'IkMaakJeFiets', kleur: '#0A5FD1', logo: 'https://example.com/logo.png', whatsapp: null });
     await roep('/api/beheer/instellingen', { als: 'beheer', method: 'PUT', body: { instellingen: { merkkleur: '#F18C25', logo_url: '' } } });
 
     const lijst = (await roep('/api/beheer/werkorders', { als: 'beheer' })).data;

@@ -6,7 +6,7 @@
 //   verwijderBijlage(id)     -> true/false (rij en bestand weg)
 //   koppelConcept(concept, aanvraagId, vraag?)  -> aantal: bijlagen van een formulier dat nu is ingediend, aan de aanvraag hangen
 //
-// Plus: herkenSoort(data) (wat is dit bestand), ontvangUpload(max) (middleware die het ruwe bestand als req.body leest),
+// Plus: schrijfLos/leesLos/wisLos (een los bestand op dezelfde opslagplek), herkenSoort(data) (wat is dit bestand), ontvangUpload(max) (middleware die het ruwe bestand als req.body leest),
 // ruimConceptenOp() (bijlagen van nooit ingediende formulieren, na een dag weg).
 //
 // WAAR de bestanden staan regelt één `opslagplek` met drie functies (schrijf, lees, wis) op een sleutel. Nu is dat een
@@ -128,6 +128,16 @@ async function bewaarMetSlot(data, { aanvraagId = null, concept = null, garantie
     return rij;
   } catch (e) { await opslagplek().wis(sleutel).catch(() => {}); throw e; }
 }
+
+// Losse bestanden die niet bij een aanvraag horen (een eigen achtergrond uit Instellingen, src/achtergronden.js): dezelfde
+// opslagplek en dezelfde soort sleutel. De aanroeper controleert zelf soort en grootte en bewaart de sleutel.
+export async function schrijfLos(data) {
+  const sleutel = crypto.randomBytes(24).toString('hex');
+  await opslagplek().schrijf(sleutel, data);
+  return sleutel;
+}
+export const leesLos = sleutel => opslagplek().lees(sleutel);
+export const wisLos = sleutel => opslagplek().wis(sleutel);
 
 export async function haalBijlage(id, vraag = q) {
   const [b] = /^\d{1,9}$/.test(String(id)) ? await vraag('SELECT mime, grootte, naam, sleutel FROM bijlagen WHERE id=$1', [Number(id)]) : [];

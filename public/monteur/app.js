@@ -24,7 +24,7 @@ const huisstijl = merk().then(m => {
 const balkKleur = document.querySelector('meta[name=theme-color]');
 function zetScherm(login) {
   document.body.classList.toggle('m-login', login);
-  if (login) zetAchtergrond('standaard', { inlog: true }); else wisAchtergrond();   // de foto met de lus achter het inlogscherm
+  if (login) zetAchtergrond('monteur', { inlog: true }); else wisAchtergrond();   // de foto met de lus achter het inlogscherm
   balk.hidden = login;
   if (login) balkKleur.content = '#141414'; else balkKleur.content = getComputedStyle(document.documentElement).getPropertyValue('--merk').trim() || '#F18C25';
 }

@@ -1,4 +1,4 @@
-# IMJF planner en Portaal v2 (versie 0.20)
+# IMJF planner en Portaal v2 (versie 0.21)
 
 Eigen software voor IkMaakJeFiets. Begonnen als routeplanner (vervanging van Bumbal, met VROOM als rekenmotor); sinds versie 0.18 één programma voor het hele werk: aanvragen, beoordelen en inplannen, klantaccount, partnerportaal, werkplaatsbord en kantoor ("Portaal v2").
 
@@ -36,6 +36,22 @@ Het bestaande portaal (op Replit) blijft waar het is. Het enige wat daar verande
 4. De monteur start zijn dienst op `/monteur`, meldt per stop "ik ga erheen", "aangekomen" en "klaar" of "niet gelukt".
 5. De klant ziet op `/volg/...` het tijdvak van een uur, dat meeschuift met de werkelijke voortgang. Zodra de monteur naar hém onderweg is, verschijnt de kaart met de live positie.
 
+## Nieuw in versie 0.21: achtergronden beheren in Instellingen
+
+De foto met de rustige lus achter het aanvraagformulier en de inlogschermen stond vast in de code. Mark wil ze "makkelijk kunnen beheren in het admin portal"; dat kan nu bij **Instellingen > Bedrijf en huisstijl** (onder de kaart Huisstijl).
+
+- **Achtergrond per scherm:** voor het aanvraagformulier en voor het inloggen van klantaccount, partnerportaal, kantoor, werkplaats en monteur kies je uit een lijst welke achtergrond erachter staat, of "Geen achtergrond" (een inlogscherm ziet er dan uit zoals vroeger; het formulier is dan effen donker). Een keuze wordt meteen bewaard; bezoekers zien hem binnen vijf minuten.
+- **Beschikbare achtergronden:** de drie meegeleverde (de monteur bij het achterlicht, de rij e-bikes, de fiets in de montagestandaard) en wat jullie zelf toevoegen. Bij elke achtergrond staat achter welke schermen hij nu staat.
+- **Eigen achtergrond toevoegen:** een naam, een foto (jpg, png of webp; de browser verkleint hem zelf tot hooguit 1920 breed) en als je wilt een video als lus (mp4 zonder geluid, hooguit 6 MB, liever onder 1 MB). Daarna per achtergrond in te stellen: welk deel van de foto op een telefoon in beeld blijft (links, midden, rechts) en hoe donker de waas eroverheen is, zodat de tekst leesbaar blijft. Video later toevoegen, vervangen of weghalen kan ook. Hooguit twaalf eigen achtergronden.
+- **Verwijderen** vraagt eerst om bevestiging; schermen die hem gebruikten krijgen "geen achtergrond". De meegeleverde drie kun je niet verwijderen, wel overal uitzetten.
+- **Wie:** kijken mag iedereen van kantoor, wijzigen alleen een beheerder.
+- **Let op:** een achtergrond is voor iedereen te zien. Gebruik alleen eigen beeld, zonder klantgegevens (een scherm, een reparatiekaart, een adres) en met iemand herkenbaar in beeld alleen als die persoon dat goed vindt. Het scherm zegt dat erbij.
+- Onder de motorkap: de keuze staat in de instellingen (`achtergronden`), eigen bestanden op de opslagplek van de bijlagen (`UPLOAD_MAP`, dus ze gaan mee in de back-up), en de schermen krijgen hun achtergrond via `GET /api/merk`. De server kijkt naar de eerste bytes van een bestand, niet naar de naam; een eigen bestand wordt uitgeleverd met een vaste soort en zonder dat een browser het als pagina kan openen.
+
+Tests: 271 (270 geslaagd, 1 overgeslagen zonder VROOM); twaalf nieuw in `test/v2-achtergronden.test.js`. Schermafbeelding: `docs/schermen-v2/26-instellingen-achtergronden.png`.
+
+**Niet getest:** een echte iPhone of Safari (ook niet het afspelen van een zelf toegevoegde video daar), een echte grote camerafoto of een HEIC-foto van een iPhone bij het verkleinen (die laatste geeft naar verwachting de melding dat de foto niet kan worden gelezen: bewaar hem dan eerst als jpg), de iPhone-app, de echte letters en schermlezers.
+
 ## Nieuw in versie 0.20: het aanvraagformulier opnieuw ontworpen, donker en zonder 3D of foto's
 
 Mark vond de 3D-fiets niet goed genoeg en de foto's (veel groen en wazig) niet mooi. Het formulier en de statuspagina zijn daarom opnieuw ontworpen: donker, speels waar het kan en zakelijk waar het moet.
@@ -46,7 +62,7 @@ Mark vond de 3D-fiets niet goed genoeg en de foto's (veel groen en wazig) niet m
 - **Keuzekaarten zonder foto:** een lijnicoon, één regel uitleg en een prijskaartje ("voorrijkosten vanaf € 24,95", "geen voorrijkosten"). Het bedrag komt uit de instellingen: de laagste voorrijkosten van de regio's die klanten zien.
 - **Geen soort fiets meer kiezen:** IkMaakJeFiets doet alleen e-bikes en bakfietsen, dus de negen tegels (stadsfiets, racefiets, ...) zijn weg. Stap 2 vraagt nog het merk (één rij knopjes met de bekendste merken van e-bikes en bakfietsen, "Ander merk..." of "Weet ik niet"), het model, wat er aan de hand is en eventueel foto's.
 - **Achtergrondvideo:** achter het formulier speelt een rustige lus van bijna vijf seconden van een eigen foto uit de fotomap: een monteur die in het donker bij het brandende oranje achterlicht van een fiets werkt en aan zijn schroevendraaier draait; de rest van het beeld blijft stil (`public/achtergrond/monteur.mp4`, 325 kB, gemaakt met Runway Gen-4.5 vanuit de foto). Hij wordt pas opgehaald als het formulier al werkt, en niet bij "minder beweging" of databesparing (dan staat de foto stil).
-- **Dezelfde achtergronden op de inlogschermen:** zolang er niemand is ingelogd, staat er achter het inlogscherm van het klantaccount, het partnerportaal, kantoor, de werkplaats en de monteur ook een foto met een lus, en is het scherm donker zoals het formulier. Er zijn drie achtergronden in `public/achtergrond/`: `monteur` (formulier en klantaccount), `fietsenrij` (concept: een rij e-bikes in het donker met één koplamp aan; partnerportaal) en `standaard` (de fiets in de montagestandaard; kantoor, werkplaats en monteur). Na het inloggen verdwijnt de achtergrond en is alles weer gewoon. Proberen hoe een andere foto staat: zet `?achtergrond=monteur`, `fietsenrij` of `standaard` achter het adres. Welke foto bij welk scherm hoort is één woord per scherm (`zetAchtergrond(...)`), zie `public/achtergrond.js`.
+- **Dezelfde achtergronden op de inlogschermen:** zolang er niemand is ingelogd, staat er achter het inlogscherm van het klantaccount, het partnerportaal, kantoor, de werkplaats en de monteur ook een foto met een lus, en is het scherm donker zoals het formulier. Er zijn drie achtergronden in `public/achtergrond/`: `monteur` (formulier en klantaccount), `fietsenrij` (concept: een rij e-bikes in het donker met één koplamp aan; partnerportaal) en `standaard` (de fiets in de montagestandaard; kantoor, werkplaats en monteur). Na het inloggen verdwijnt de achtergrond en is alles weer gewoon. Proberen hoe een andere foto staat: zet `?achtergrond=monteur`, `fietsenrij` of `standaard` achter het adres. Welke achtergrond bij welk scherm hoort stelt kantoor sinds 0.21 zelf in (Instellingen > Bedrijf en huisstijl).
 - De voortgang blijft een fietsje over vier haltes, nu met een oranje spoor en "Stap 1 van 4". De teksten zijn iets zakelijker.
 - Ontwerp vooraf gemaakt met de beeldgenerator van ElevenLabs: `docs/ontwerp-v2/aanvraagformulier-donker.png` en `aanvraagformulier-donker-stap1.png`.
 

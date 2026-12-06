@@ -99,7 +99,7 @@ function toon(scherm, { stil = false } = {}) {
   const ingelogd = !!staat.ik;
   document.body.classList.toggle('acc-ingelogd', ingelogd);
   // Vóór het inloggen: de foto met de lus erachter en een donkere pagina (zoals het aanvraagformulier); daarna weer gewoon.
-  if (ingelogd) wisAchtergrond(); else zetAchtergrond('monteur', { inlog: true });
+  if (ingelogd) wisAchtergrond(); else zetAchtergrond('klant', { inlog: true });
   document.title = `${scherm.titel ? `${scherm.titel} · ` : ''}${t('menu')}`;
   const inhoud = h('div', { id: 'acc-inhoud', class: 'acc-inhoud' }, scherm.inhoud);
   app.replaceChildren(...[kop({ opTaal: scherm.taalknop ? teken : null }), ingelogd ? tabbladen(scherm.tab) : null, inhoud].filter(Boolean));

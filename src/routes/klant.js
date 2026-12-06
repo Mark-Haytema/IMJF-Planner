@@ -1,6 +1,7 @@
 // Wat de klant ziet: het planportaal (/plan/:token) en track & trace (/volg/:token).
 // De link met het token is het enige wat de klant nodig heeft; er is geen login.
 import { Router } from 'express';
+import { achtergrondenVoorSchermen } from '../achtergronden.js';
 import { regelsVoor } from '../regels.js';
 import { waLink } from '../berichten.js';
 import { q, organisatie } from '../db.js';
@@ -179,9 +180,10 @@ klant.post('/plan/:token/wachtlijst', veilig(async (req, res) => {
   res.json({ ok: true });
 }));
 
-/** Huisstijl voor de schermen: naam, kleur en logo. Openbaar, bevat niets vertrouwelijks. */
+/** Huisstijl voor de schermen: naam, kleur, logo en per scherm de achtergrond. Openbaar, bevat niets vertrouwelijks. */
 klant.get('/merk', veilig(async (_req, res) => {
   const o = await organisatie(1);
   res.set('Cache-Control', 'public, max-age=300');
-  res.json({ naam: o.naam, kleur: o.instellingen.merkkleur, logo: o.instellingen.logo_url || null, whatsapp: waLink(o.instellingen.whatsapp_nummer) });
+  res.json({ naam: o.naam, kleur: o.instellingen.merkkleur, logo: o.instellingen.logo_url || null, whatsapp: waLink(o.instellingen.whatsapp_nummer),
+    achtergronden: await achtergrondenVoorSchermen(o.instellingen) });
 }));

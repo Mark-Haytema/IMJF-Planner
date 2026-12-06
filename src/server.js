@@ -18,6 +18,7 @@ import { kantoorKlanten } from './routes/kantoor-klanten.js';
 import { kantoorPartners } from './routes/kantoor-partners.js';
 import { kantoorInstellingen } from './routes/kantoor-instellingen.js';
 import { kantoorKoppelingen } from './routes/kantoor-koppelingen.js';
+import { kantoorAchtergronden, achtergrondOpenbaar } from './routes/kantoor-achtergronden.js';
 import { laadKoppelingen } from './koppelingen.js';
 import { aanvraag } from './routes/aanvraag.js';
 import { account } from './routes/account.js';
@@ -80,6 +81,8 @@ export async function maakApp() {
   app.use('/api/beheer', kantoorPartners);
   app.use('/api/beheer', kantoorInstellingen);
   app.use('/api/beheer', kantoorKoppelingen);    // v3: Instellingen > Koppelingen (alleen een beheerder)
+  app.use('/api/beheer', kantoorAchtergronden);  // Instellingen > Achtergronden (wijzigen: alleen een beheerder)
+  app.use('/api/achtergrond', achtergrondOpenbaar); // de bestanden van eigen achtergronden (openbaar)
   app.use('/api/aanvraag', aanvraag);   // v2: aanvraagformulier en statuspagina (openbaar, met openbaar('reden') per route)
   app.use('/api/account', account);     // v2: klantaccount (cookie `klant`)
   app.use('/api/partner', partner);     // v2: partnerportaal (cookie `partner`)
