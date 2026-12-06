@@ -33,3 +33,13 @@ Versie 0.20 (05-12-2026, zelfde opstelling en dezelfde vervangende letter): het 
 | `18-formulier-werkbon-telefoon.png` | Stap 4 op de telefoon: de werkbon als overzicht, met "Wijzig" per stap en de vaste kosten |
 | `19-formulier-controleren-breed.png` | Stap 4 op een breed scherm |
 | `20-formulier-achtergrondvideo-breed.png` | Stap 1 op een breed scherm, met de achtergrondvideo van de eigen foto (de monteur bij het achterlicht; hier één stilstaand beeld ervan) |
+
+De achtergrond op de inlogschermen (06-12-2026, zelfde opstelling en dezelfde vervangende letter; telkens één stilstaand beeld van de lus). De beelden 12 tot en met 15 en 18 tot en met 20 zijn dezelfde dag opnieuw gemaakt met de bijgewerkte lus van de monteur.
+
+| Bestand | Wat je ziet |
+|---|---|
+| `21-inloggen-klant-telefoon.png` | Inloggen op het klantaccount, met de monteur bij het achterlicht erachter |
+| `22-inloggen-partner-breed.png` | Inloggen op het partnerportaal, met de rij e-bikes erachter (concept) |
+| `23-inloggen-kantoor-breed.png` | Inloggen bij kantoor, met de fiets in de montagestandaard erachter |
+| `24-inloggen-werkplaats-telefoon.png` | Inloggen op het werkplaatsbord |
+| `25-inloggen-monteur-telefoon.png` | Inloggen op de monteur-pagina |

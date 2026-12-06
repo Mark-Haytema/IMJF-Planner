@@ -17,6 +17,7 @@ import { teksten, beginTaal, bewaarTaal, regelTekst } from '/aanvraag/teksten.js
 import { bovenbalk, taalVeld, vinkvak, uploadKnop } from '/aanvraag/delen.js';
 import { rijdendFietsje } from '/aanvraag/tekeningen.js';
 import { maakWerkbon } from '/aanvraag/werkbon.js';
+import { zetAchtergrond } from '/achtergrond.js';
 
 const OPSLAG = 'imjf-aanvraag-v1';
 const MAX_FIETSEN = 10, MAX_BESTANDEN = 12;
@@ -113,30 +114,8 @@ async function start() {
   history.replaceState({ stap: s.stap }, '');
   teken();
   performance.mark?.('aanv-bruikbaar');
-  zetAchtergrond();
+  zetAchtergrond('monteur');   // de foto en de lus achter het formulier, zie public/achtergrond.js
   if (!s.klaar && s.soort) controleerGebied();
-}
-
-/** De achtergrond: een eigen foto van IkMaakJeFiets (een monteur bij het brandende achterlicht, in het donker;
- *  met akkoord van Mark herkenbaar in beeld) die met Runway tot een rustige lus is gemaakt. De video wordt pas opgehaald als het formulier al bruikbaar
- *  is, en niet bij "minder beweging" of databesparing: dan blijft de foto stilstaan. Lukt er iets niet, dan is de
- *  achtergrond gewoon zwart. */
-function zetAchtergrond() {
-  if (document.querySelector('.aanv-achter')) return;
-  const vak = h('div', { class: 'aanv-achter', 'aria-hidden': 'true' });
-  document.body.prepend(vak);
-  if (stil() || navigator.connection?.saveData) return;
-  const haal = () => {
-    const v = document.createElement('video');
-    v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.tabIndex = -1;
-    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.disablePictureInPicture = true;
-    v.addEventListener('playing', () => vak.classList.add('speelt'), { once: true });
-    v.addEventListener('error', () => v.remove(), { once: true });
-    v.src = '/aanvraag/achtergrond.mp4';
-    vak.append(v);
-    v.play().catch(() => v.remove());   // autoplay geweigerd (bv. energiebesparing): het stilstaande beeld blijft
-  };
-  if (window.requestIdleCallback) requestIdleCallback(haal, { timeout: 2500 }); else setTimeout(haal, 800);
 }
 
 /** Een ingelogde klant: lege velden aanvullen uit het account; ?fiets=<id> kiest die fiets vooraf (alleen een eigen fiets). */

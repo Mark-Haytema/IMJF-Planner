@@ -5,6 +5,7 @@ import { maakNieuwBinnen } from '/beheer/nieuwbinnen.js';
 import { toast } from '/gedeeld.js';
 import { inlogScherm, mijnAccount } from '/beheer/inloggen.js';
 import { laadKoppelingen } from '/beheer/koppelingen.js';
+import { zetAchtergrond, wisAchtergrond } from '/achtergrond.js';
 let huis = null; // huisstijl uit Instellingen (naam, kleur, logo); komt binnen terwijl het scherm al wordt opgebouwd
 const huisKlaar = merk().then(m => { huis = m; });
 
@@ -103,6 +104,7 @@ addEventListener('pointerdown', e => { if (menuOpen && !balk.contains(e.target))
 function tekenBalk() {
   balk.classList.remove('verborgen');
   document.body.classList.remove('uitgelogd');
+  wisAchtergrond();
   const schuif = balk.scrollLeft;
   // Stond de focus op een knop in het menu, dan staat hij daar na het opnieuw tekenen weer.
   const metFocus = balk.contains(document.activeElement) ? document.activeElement.dataset : null;
@@ -198,6 +200,7 @@ function toonLogin() {
   document.title = 'Inloggen - IMJF planner';
   balk.classList.add('verborgen');
   document.body.classList.add('uitgelogd');
+  zetAchtergrond('standaard', { inlog: true });   // de foto met de lus achter het inlogscherm
   const kop = h('header', { class: 'inlog-kop' }, merkBlok());
   huisKlaar.then(() => kop.replaceChildren(merkBlok()));
   // v2: het inlogscherm met de tweede stap staat in public/beheer/inloggen.js. Daarna verder waar je was (ook het adres).

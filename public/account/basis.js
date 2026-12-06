@@ -71,7 +71,9 @@ export function kop({ opTaal = null } = {}) {
   }
   return h('header', { class: 'v2-kop' },
     link(staat.ik ? '/account' : '/account/inloggen', { class: 'v2-kop-logo' }, staat.merk?.logo
-      ? h('img', { src: logoVan(staat.merk), alt: staat.merk?.naam || 'IkMaakJeFiets' })
+      ? h('img', { src: logoVan(staat.merk, !staat.ik), alt: staat.merk?.naam || 'IkMaakJeFiets' })
+      // Vóór het inloggen staat het logo op de donkere achtergrond: altijd dat met de lichte ondertitel.
+      : !staat.ik ? h('img', { src: logoVan(staat.merk, true), alt: staat.merk?.naam || 'IkMaakJeFiets' })
       // Donkere modus: het logo met lichte ondertitel (zoals paginaKop in gedeeld.js).
       : h('picture', {}, h('source', { srcset: logoVan(staat.merk, true), media: '(prefers-color-scheme: dark)' }), h('img', { src: logoVan(staat.merk), alt: staat.merk?.naam || 'IkMaakJeFiets' }))),
     h('div', { class: 'v2-kop-rechts' }, rechts));

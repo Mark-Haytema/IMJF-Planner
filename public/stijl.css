@@ -1868,17 +1868,43 @@ body.aanv { color-scheme: dark;
   --merk-zacht: color-mix(in srgb, var(--merk) 13%, var(--kaart));
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   background: var(--vlak); color: var(--inkt); }
-/* De achtergrond van het formulier: een eigen foto (een monteur bij het brandende achterlicht, in het donker) als
-   stilstaand beeld, en daaroverheen (als het mag) dezelfde foto als rustige lus. Een donkere waas erover houdt de tekst leesbaar. */
-.aanv-achter { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background: var(--vlak); }
-.aanv-achter::before { content: ""; position: absolute; inset: 0; background: url(/aanvraag/achtergrond.jpg) center / cover no-repeat; opacity: .9; }
-.aanv-achter video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.2s ease; }
-.aanv-achter.speelt video { opacity: .9; }
-.aanv-achter::after { content: ""; position: absolute; inset: 0;
+/* De gedeelde achtergrond (public/achtergrond.js) achter het aanvraagformulier en de inlogschermen: een eigen foto als
+   stilstaand beeld, en daaroverheen (als het mag) dezelfde foto als rustige lus. Een donkere waas erover houdt de tekst
+   leesbaar. De laag staat achter alles (z-index -1); de pagina zelf hoeft er niets voor te doen. */
+.achter { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; background: #0B0B0B; }
+.achter::before { content: ""; position: absolute; inset: 0; background: center / cover no-repeat; opacity: .9; }
+.achter[data-naam="monteur"]::before { background-image: url(/achtergrond/monteur.jpg); }
+.achter[data-naam="fietsenrij"]::before { background-image: url(/achtergrond/fietsenrij.jpg); }
+.achter[data-naam="standaard"]::before { background-image: url(/achtergrond/standaard.jpg); }
+.achter video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.2s ease; }
+.achter.speelt video { opacity: .9; }
+.achter::after { content: ""; position: absolute; inset: 0;
   background: linear-gradient(180deg, rgba(11, 11, 11, .5) 0%, rgba(11, 11, 11, .25) 40%, rgba(11, 11, 11, .6) 100%); }
-/* Staand scherm: het achterlicht en de handen met de schroevendraaier in beeld houden. */
-@media (max-aspect-ratio: 1/1) { .aanv-achter::before { background-position: 52% 50%; } .aanv-achter video { object-position: 52% 50%; } }
-.aanv-achter ~ .aanv-pagina { position: relative; z-index: 1; }
+/* Staand scherm: houd in beeld waar het om gaat (het achterlicht en de handen, de brandende koplamp, de fiets in de standaard). */
+@media (max-aspect-ratio: 1/1) {
+  .achter[data-naam="monteur"]::before { background-position: 52% 50%; } .achter[data-naam="monteur"] video { object-position: 52% 50%; }
+  .achter[data-naam="fietsenrij"]::before { background-position: 49% 50%; } .achter[data-naam="fietsenrij"] video { object-position: 49% 50%; }
+  .achter[data-naam="standaard"]::before { background-position: 47% 50%; } .achter[data-naam="standaard"] video { object-position: 47% 50%; }
+}
+/* Een inlogscherm met de achtergrond erachter (body.inlog-achter, zolang er niemand is ingelogd): dezelfde donkere
+   kleuren als het aanvraagformulier, de zwarte kopvlakken doorzichtig zodat de foto erdoor komt, de kaarten dicht en donker. */
+body.inlog-achter { color-scheme: dark;
+  --inkt: #F5F4F2; --zacht: #A39F98; --lijn: #2B2A28; --lijn-sterk: #3D3B37; --vlak: #0B0B0B; --kaart: #161616; --verdiept: #1F1F1E;
+  --goed: #58C48D; --goed-zacht: #14241C; --live: #6CA8F0; --live-zacht: #1C2C42;
+  --let-op: #F0B45C; --let-op-zacht: #2B2212; --fout: #F08372; --fout-zacht: #331B17;
+  --merk-zacht: color-mix(in srgb, var(--merk) 13%, var(--kaart));
+  background: var(--vlak); color: var(--inkt); }
+body.inlog-achter .held { background: none; padding-left: .3rem; padding-right: .3rem; }
+body.inlog-achter .held p:not(.oogje) { color: #D6D2CB; }
+body.inlog-achter .kaart, body.inlog-achter .wp-inlog-kaart { border-color: var(--lijn-sterk); box-shadow: 0 18px 50px rgba(0, 0, 0, .45); }
+body.inlog-achter input, body.inlog-achter select, body.inlog-achter textarea { background: #0F0F0F; border-color: var(--lijn-sterk); }
+body.inlog-achter input:hover, body.inlog-achter select:hover, body.inlog-achter textarea:hover { border-color: #5A5751; }
+body.inlog-achter .inlog h1, body.inlog-achter.m-login h1 { text-shadow: 0 2px 24px rgba(0, 0, 0, .55); }
+body.inlog-achter.m-login::before { background: transparent; }
+body.inlog-achter .prt-balk { background: rgba(11, 11, 11, .72); border-bottom-color: rgba(255, 255, 255, .08); }
+/* Het partnerportaal: de tekst staat hier over de brandende koplamp, dus een donker vlak eronder en een zwaardere waas. */
+body.inlog-achter.partner .held { background: rgba(11, 11, 11, .62); padding-left: 1.4rem; padding-right: 1.4rem; }
+body.inlog-achter .achter[data-naam="fietsenrij"]::after { background: linear-gradient(180deg, rgba(11, 11, 11, .6) 0%, rgba(11, 11, 11, .38) 45%, rgba(11, 11, 11, .68) 100%); }
 .aanv-pagina { min-height: 100vh; min-height: 100dvh; max-width: 40rem; margin: 0 auto;
   padding: max(.5rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) calc(3rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
 body.aanv input, body.aanv select, body.aanv textarea { background: #0F0F0F; border-color: var(--lijn-sterk); }

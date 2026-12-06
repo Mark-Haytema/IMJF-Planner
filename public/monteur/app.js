@@ -2,6 +2,7 @@
 // (Vandaag, Kaart, Berichten, Meer). Dit bestand is het begin: het bouwt de schil, laadt de route en tekent Vandaag.
 // De andere onderdelen staan in kaart.js, berichten.js, meer.js en vensters.js; gedeelde bouwstenen in kern.js.
 import { merk, merkKop, statusLabel } from '/gedeeld.js';
+import { zetAchtergrond, wisAchtergrond } from '/achtergrond.js';
 import { h, api, staat, acties, icoon, aantalStops, klokTekst, rustig, OPEN, adresVan, nuMin, lees, schrijf, wis, cap, inApp,
   wachtrij, bewaarWachtrij, isAfmelding, wachtEven, zetInWachtrij, alertje, topmelding, sluitTopmelding, navAdres, BERICHT_PAD, isAf, aanDeBeurt } from './kern.js';
 import { akkoordVenster, vraag, kiesFoto } from './vensters.js';
@@ -23,6 +24,7 @@ const huisstijl = merk().then(m => {
 const balkKleur = document.querySelector('meta[name=theme-color]');
 function zetScherm(login) {
   document.body.classList.toggle('m-login', login);
+  if (login) zetAchtergrond('standaard', { inlog: true }); else wisAchtergrond();   // de foto met de lus achter het inlogscherm
   balk.hidden = login;
   if (login) balkKleur.content = '#141414'; else balkKleur.content = getComputedStyle(document.documentElement).getPropertyValue('--merk').trim() || '#F18C25';
 }

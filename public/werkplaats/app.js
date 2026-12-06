@@ -8,6 +8,7 @@
 // Het bord ververst elke halve minuut, alleen als er iets veranderd is, en laat een open venster en de scrollstand staan.
 import { api, h, merk, logoVan, icoon, leeg, toast as gedeeldeToast, bevestig, veld } from '/gedeeld.js';
 import { streepjescodeSvg } from '/werkplaats/streepjescode.js';
+import { zetAchtergrond, wisAchtergrond } from '/achtergrond.js';
 
 const app = document.getElementById('app');
 
@@ -68,6 +69,7 @@ async function start() {
 }
 
 function foutScherm(e) {
+  wisAchtergrond();
   app.replaceChildren(h('section', { class: 'held' }, h('p', { class: 'oogje' }, 'Werkplaats'), h('h1', {}, 'Even geen verbinding')),
     leeg({ icoon: 'info', titel: 'Het bord kon niet laden', tekst: e?.message || 'Probeer het zo opnieuw.', knop: h('button', { type: 'button', class: 'primair', onclick: () => location.reload() }, 'Opnieuw') }));
 }
@@ -75,6 +77,7 @@ function foutScherm(e) {
 function inlogscherm(melding = null) {
   stopVerversen();
   document.body.classList.remove('wp-bordmodus');
+  zetAchtergrond('standaard', { inlog: true });   // de foto met de lus achter het inlogscherm
   const email = veld({ label: 'E-mailadres', naam: 'email', type: 'email', autocomplete: 'username', inputmode: 'email', verplicht: true });
   const ww = veld({ label: 'Wachtwoord', naam: 'wachtwoord', type: 'password', autocomplete: 'current-password', verplicht: true });
   const code = veld({ label: 'Code uit de app', naam: 'code', autocomplete: 'one-time-code', inputmode: 'numeric', maxlength: 6, pattern: '[0-9]*', verplicht: true, hulp: 'De zes cijfers uit je authenticator-app.' });
@@ -142,6 +145,7 @@ async function uitloggen() {
 // ---- Het bord -------------------------------------------------------------------------------------------
 const els = {};
 function bordScherm() {
+  wisAchtergrond();
   document.body.classList.add('wp-bordmodus');
   els.zoek = h('input', { type: 'search', class: 'wp-zoek', placeholder: 'Zoek op nummer, naam, merk of telefoon', 'aria-label': 'Zoek een fiets', autocomplete: 'off', enterkeyhint: 'search',
     oninput: () => { zoekterm = els.zoek.value; tekenBord(); },
