@@ -566,3 +566,30 @@ CREATE TABLE IF NOT EXISTS achtergronden (
   door text,
   aangemaakt_op timestamptz NOT NULL DEFAULT now()
 );
+
+-- 0.22: dynamisch openzetten (src/dynamisch.js). De planner zet zelf een rit open voor de regio's waar genoeg werkorders
+-- wachten. Een regel in het rooster (weekindeling) zonder vaste regio is een werkdag waarop dat mag.
+ALTER TABLE weekindeling ADD COLUMN IF NOT EXISTS dynamisch boolean NOT NULL DEFAULT false;  -- true = de planner kiest de regio
+ALTER TABLE ritten ADD COLUMN IF NOT EXISTS dynamisch boolean NOT NULL DEFAULT false;       -- door de planner opengezet
+ALTER TABLE ritten ADD COLUMN IF NOT EXISTS opengezet_door text;                             -- 'claude' | 'regels' | naam van wie het voorstel goedkeurde
+ALTER TABLE ritten ADD COLUMN IF NOT EXISTS reden text;                                      -- waarom, in één zin, voor kantoor
+-- Elke keer dat de planner naar de vraag keek en iets deed (of iets te melden had). Geen persoonsgegevens: alleen
+-- aantallen per regio, datums, nummers van monteurs en de uitleg.
+CREATE TABLE IF NOT EXISTS dynamiek_rondes (
+  id serial PRIMARY KEY,
+  organisatie_id int NOT NULL DEFAULT 1 REFERENCES organisaties(id),
+  op timestamptz NOT NULL,
+  aanleiding text NOT NULL DEFAULT 'uur',      -- uur | wijziging | hand
+  bron text NOT NULL,                          -- claude | regels | geen (er viel niets te beslissen)
+  model text,
+  kenmerk text NOT NULL,                       -- vingerafdruk van de invoer: bij dezelfde invoer wordt niet opnieuw gevraagd
+  invoer jsonb NOT NULL,
+  ritten jsonb NOT NULL DEFAULT '[]',          -- per voorgestelde rit: uitkomst opengezet | afgekeurd | voorstel | vervallen
+  teruggenomen jsonb NOT NULL DEFAULT '[]',    -- lege ritten die zijn vervallen omdat er niemand meer wachtte
+  toelichting text,
+  fout text,                                   -- waarom Claude geen voorstel gaf (dan beslisten de ingebouwde regels)
+  tokens jsonb,
+  duur_ms int,
+  door text
+);
+CREATE INDEX IF NOT EXISTS dynamiek_rondes_op ON dynamiek_rondes(organisatie_id, id DESC);

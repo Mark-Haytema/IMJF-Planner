@@ -140,6 +140,27 @@ export const BESCHRIJVINGEN = {
       return { ok: true, melding: `Werkt: ingelogd bij Wilmar, ${winkels.length === 1 ? `winkel ${naam(winkels[0])}` : `${winkels.length} winkels`} gevonden. Kies hieronder de winkel en sla op.`, extra: { winkels } };
     },
   },
+
+  claude: {
+    naam: 'Claude (Anthropic)',
+    wat: 'Bepaalt welke regio op welke dag een rit krijgt, op basis van het aantal aanvragen per regio (dynamisch plannen).',
+    nu_al: 'Werkt. Er gaan alleen aantallen per regio en de vrije dagen heen (monteurs als nummer), geen namen of adressen. Valt de dienst uit, dan beslist de planner zelf met ingebouwde regels.',
+    echt_gebouwd: true,
+    // De aanroep zelf staat in src/integraties/claude.js. De stand staat standaard op echt zodra er een sleutel is (src/koppelingen.js, standVan).
+    velden: [
+      { naam: 'adres', label: 'API-adres', soort: 'adres', verplicht: true, vast: true, standaard: 'https://api.anthropic.com' },
+      { naam: 'sleutel', label: 'API-sleutel', geheim: true, verplicht: true, omgeving: 'ANTHROPIC_API_KEY',
+        hulp: 'Maak een API-sleutel in de Claude Console (platform.claude.com, API keys) en plak hem hier.' },
+      { naam: 'model', label: 'Model', soort: 'tekst', omgeving: 'CLAUDE_MODEL', voorbeeld: 'claude-opus-5-5',
+        hulp: 'Leeg laten: claude-opus-5-5.' },
+    ],
+    test_uitleg: 'Vraagt bij Anthropic op of het gekozen model bestaat. Er wordt niets verstuurd dat geld kost.',
+    async test({ waarden }) {
+      // Dynamisch geladen: claude.js gebruikt koppelingen.js, en koppelingen.js laadt dit bestand.
+      const { testVerbinding } = await import('./claude.js');
+      return testVerbinding(waarden);
+    },
+  },
 };
 
 /** De diensten in de volgorde van het scherm. */

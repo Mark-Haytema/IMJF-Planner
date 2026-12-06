@@ -192,7 +192,7 @@ beheer.post('/ritten', veilig(async (req, res) => {
       [ORG, d, Number(b.monteur_id), b.regio_id ? Number(b.regio_id) : null, start, eind, !!b.alleen_zakelijk, pauze, werk, extra, b.voertuig_id ? Number(b.voertuig_id) : null, String(b.naam || '').trim().slice(0, 60) || null]);
     r.length ? gemaakt++ : overgeslagen++;
   }
-  werkPlanningBij(ORG).catch(() => {}); // wie op de wachtlijst staat krijgt een seintje
+  werkPlanningBij(ORG, 'wijziging').catch(() => {}); // wie op de wachtlijst staat krijgt een seintje
   res.status(201).json({ gemaakt, overgeslagen, feestdagen, afwezig, ...(geblokkeerd ? { geblokkeerd } : {}) });
 }));
 

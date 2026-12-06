@@ -26,7 +26,7 @@ async function roep(pad, { method, body, als } = {}) {
 before(async () => {
   if (!heeftDb) return;
   db = await import('../src/db.js');
-  await db.db().query('DROP TABLE IF EXISTS monteurberichten, geblokkeerd, voertuigen, fouten, meldingen, toestand, gebruikers, gebeurtenissen, weekindeling, afwezigheid, fotos, berichten, posities, werkorders, ritten, werksoorten, regios, monteurs, organisaties CASCADE');
+  await db.db().query('DROP TABLE IF EXISTS dynamiek_rondes, monteurberichten, geblokkeerd, voertuigen, fouten, meldingen, toestand, gebruikers, gebeurtenissen, weekindeling, afwezigheid, fotos, berichten, posities, werkorders, ritten, werksoorten, regios, monteurs, organisaties CASCADE');
   const { maakApp } = await import('../src/server.js');
   const app = await maakApp();
   await new Promise(klaar => { server = app.listen(0, klaar); });

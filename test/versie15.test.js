@@ -62,7 +62,7 @@ before(async () => {
   db = await import('../src/db.js');
   tijd = await import('../src/tijd.js');
   planning = await import('../src/planning.js');
-  await db.db().query('DROP TABLE IF EXISTS monteurberichten, geblokkeerd, voertuigen, fouten, meldingen, toestand, gebruikers, gebeurtenissen, weekindeling, afwezigheid, fotos, berichten, posities, werkorders, ritten, werksoorten, regios, monteurs, organisaties CASCADE');
+  await db.db().query('DROP TABLE IF EXISTS dynamiek_rondes, monteurberichten, geblokkeerd, voertuigen, fouten, meldingen, toestand, gebruikers, gebeurtenissen, weekindeling, afwezigheid, fotos, berichten, posities, werkorders, ritten, werksoorten, regios, monteurs, organisaties CASCADE');
   tijd.zetKlok('2026-11-16T10:00'); // maandag
   const { maakApp } = await import('../src/server.js');
   const app = await maakApp();

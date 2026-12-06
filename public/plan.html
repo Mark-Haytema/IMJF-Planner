@@ -82,6 +82,13 @@ async function laad() {
     if (!d.dagen.length && d.status !== 'planbaar') {
       // Een seintje vragen kan alleen zolang er nog geen afspraak staat (zo werkt de wachtlijst); bij verzetten volstaat uitleg.
       kaart.append(h('p', { class: 'zacht', style: 'margin:0' }, T('geen_plek_verzet')));
+    } else if (!d.dagen.length && d.dynamisch && d.op_wachtlijst) {
+      // 0.22: de planner zet per buurt zelf een rit open; de klant staat al op de lijst en krijgt vanzelf bericht.
+      kaart.append(h('p', { class: 'zacht', style: 'margin:0' }, T('per_buurt')));
+    } else if (!d.dagen.length && d.dynamisch) {
+      // Nog niet op de lijst (komt meestal bij de volgende ronde vanzelf): de klant kan het zelf alvast aanzetten.
+      kaart.append(h('p', { class: 'zacht' }, T('per_buurt')),
+        h('button', { class: 'primair', style: 'min-height:2.9rem', onclick: async () => { try { await api(`/plan/${token}/wachtlijst`, { body: { aan: true } }); } catch (e) { melding = h('div', { class: 'melding fout' }, e.message); } laad(); } }, T('seintje')));
     } else if (!d.dagen.length) {
       kaart.append(h('p', { class: 'zacht' }, T('geen_plek'), d.op_wachtlijst ? ` ${T('seintje_aan')}` : ''),
         h('button', { class: d.op_wachtlijst ? '' : 'primair', style: 'min-height:2.9rem', onclick: async () => { try { await api(`/plan/${token}/wachtlijst`, { body: { aan: !d.op_wachtlijst } }); } catch (e) { melding = h('div', { class: 'melding fout' }, e.message); } laad(); } }, d.op_wachtlijst ? T('seintje_uit') : T('seintje')));

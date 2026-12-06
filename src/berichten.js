@@ -37,8 +37,8 @@ export function tekstOp(kleur) {
 }
 
 // Bij ophalen en terugbrengen volgt de klant de bus, niet de monteur: stuurKlantbericht geeft dan soort 'volg_bus' mee.
-const KNOP_EN = { volg_bus: 'Follow our van',  aanvraag: 'View your request', account: 'Continue', afgerond: 'Leave a rating', herinnering: 'Schedule appointment', gewijzigd: 'Follow the mechanic', vertraging: 'Follow the mechanic', afgezegd: 'Pick a new moment', planlink: 'Schedule appointment', plek: 'Pick a day', bevestiging: 'View or reschedule', tijdvak: 'Follow the mechanic', onderweg: 'Follow the mechanic' };
-const KNOP = { volg_bus: 'Volg onze bus', partner: 'Werkorder bekijken', aanvraag: 'Aanvraag bekijken', account: 'Verder gaan', afgerond: 'Beoordeling geven', herinnering: 'Afspraak plannen', gewijzigd: 'Monteur volgen', plek: 'Dag kiezen', vertraging: 'Monteur volgen', afgezegd: 'Nieuw moment kiezen', planlink: 'Afspraak plannen', bevestiging: 'Afspraak bekijken of verzetten', tijdvak: 'Monteur volgen', onderweg: 'Monteur volgen' };
+const KNOP_EN = { volg_bus: 'Follow our van',  aanvraag: 'View your request', account: 'Continue', afgerond: 'Leave a rating', herinnering: 'Schedule appointment', gewijzigd: 'Follow the mechanic', vertraging: 'Follow the mechanic', afgezegd: 'Pick a new moment', planlink: 'Schedule appointment', plek: 'Pick a day', wacht: 'View your appointment', bevestiging: 'View or reschedule', tijdvak: 'Follow the mechanic', onderweg: 'Follow the mechanic' };
+const KNOP = { volg_bus: 'Volg onze bus', partner: 'Werkorder bekijken', aanvraag: 'Aanvraag bekijken', account: 'Verder gaan', afgerond: 'Beoordeling geven', herinnering: 'Afspraak plannen', gewijzigd: 'Monteur volgen', plek: 'Dag kiezen', wacht: 'Afspraak bekijken', vertraging: 'Monteur volgen', afgezegd: 'Nieuw moment kiezen', planlink: 'Afspraak plannen', bevestiging: 'Afspraak bekijken of verzetten', tijdvak: 'Monteur volgen', onderweg: 'Monteur volgen' };
 
 /** Dezelfde tekst als opgemaakte e-mail in de huisstijl van de schermen: een zwart blok met het logo en het
  *  onderwerp in kapitalen, de tekst in een witte kaart, en de link als oranje pilknop.
@@ -106,7 +106,11 @@ function tekstVoorEn(soort, wo, o, extra) {
       return [`New time window: ${w.komt.charAt(0).toLowerCase()}${w.komt.slice(1)} on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}`, `${groet}\n\nThe schedule has changed. ${w.komt} on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}. Apologies for the inconvenience.\n\n${w.volg}:\n${volgUrl(wo)}${slot}`];
     }
     case 'plek':
-      return ['A time slot has opened up', `${groet}\n\nYou asked us to let you know when a slot became available in your area. You can now pick a day:\n${planUrl(wo)}${slot}`];
+      return ['A time slot has opened up', `${groet}\n\nGood news: we now have room in your area. Pick a day and time slot for ${bezoek}:\n${planUrl(wo)}${slot}`];
+    case 'wacht':
+      // The planner opens a route per neighbourhood (src/dynamisch.js): nothing to choose yet.
+      if (wo.soort === 'afleveren' && wo.aanvraag_id) return ['Your bike is ready', `${groet}\n\nGood news: your bike is ready. We plan our routes per neighbourhood. As soon as a route opens in your area you will get a message from us, and you can pick a day and time slot yourself. There is nothing you need to do right now.${slot}`];
+      return ['Your request has been approved', `${groet}\n\nYour repair request has been approved. We plan our routes per neighbourhood. As soon as a route opens in your area you will get a message from us, and you can pick a day and time slot for ${bezoek} yourself. There is nothing you need to do right now.${slot}`];
     case 'bevestiging':
       return [`Appointment confirmed: ${dag}`, `${groet}\n\nYour appointment for ${bezoek} is scheduled for ${dag}, between ${tv?.label}.\nThe day before the visit you will receive a more precise one-hour window.\n\nView or reschedule your appointment:\n${planUrl(wo)}${slot}`];
     case 'tijdvak': {
@@ -149,7 +153,11 @@ function tekstVoor(soort, wo, o, extra) {
     case 'herinnering':
       return ['Herinnering: plan nu je afspraak!', `${groet}\n\nJe hebt nog geen moment gekozen voor ${w.bezoek}. Kiezen kan in een minuut:\n${planUrl(wo)}\n\nKomt het niet meer uit? Dan hoef je niets te doen.${slot}`];
     case 'plek':
-      return ['Er is plek vrijgekomen', `${groet}\n\nJe vroeg om een seintje zodra er bij jou in de buurt een moment vrij is. Je kunt nu een dag kiezen:\n${planUrl(wo)}${slot}`];
+      return ['Er is plek vrijgekomen', `${groet}\n\nGoed nieuws: er is bij jou in de buurt plek. Je kunt nu zelf een dag en tijdvak kiezen voor ${w.bezoek}:\n${planUrl(wo)}${slot}`];
+    case 'wacht':
+      // De planner zet per buurt een rit open (src/dynamisch.js): er valt nu nog niets te kiezen.
+      if (wo.soort === 'afleveren' && wo.aanvraag_id) return ['Je fiets is klaar', `${groet}\n\nGoed nieuws: je fiets is klaar. We plannen onze ritten per buurt. Zodra er bij jou in de buurt een rit open gaat, krijg je een bericht van ons en kies je zelf een dag en tijdvak. Je hoeft nu niets te doen.${slot}`];
+      return ['Je aanvraag is goedgekeurd', `${groet}\n\nJe aanvraag is goedgekeurd. We plannen onze ritten per buurt. Zodra er bij jou in de buurt een rit open gaat, krijg je een bericht van ons en kies je zelf een dag en tijdvak voor ${w.bezoek}. Je hoeft nu niets te doen.${slot}`];
     case 'bevestiging':
       return [`Bevestiging van jouw afspraak: ${dag}`, `${groet}\n\nJe afspraak voor ${w.bezoek} staat gepland op ${dag}, tussen ${tv?.label}.\nDe dag ervoor krijg je een nauwkeuriger tijdvak van een uur.\n\nAfspraak bekijken of verzetten:\n${planUrl(wo)}${slot}`];
     case 'tijdvak': {
@@ -175,9 +183,17 @@ function tekstVoor(soort, wo, o, extra) {
 
 const VOLG_KNOP = ['gewijzigd', 'vertraging', 'tijdvak', 'onderweg'];
 
-/** Slaat het bericht altijd op en verstuurt het als SMTP is ingesteld. Gooit nooit een fout. */
+/**
+ * Slaat het bericht altijd op en verstuurt het als SMTP is ingesteld. Gooit nooit een fout.
+ * Een 'planlink' wordt 'wacht' als de klant nu niets kan kiezen en de planner zelf ritten openzet (src/dynamisch.js).
+ */
 export async function stuurKlantbericht(wo, soort, extra = {}) {
   try {
+    if (soort === 'planlink') {
+      // Pas hier geladen: dynamisch.js gebruikt zelf (via de wachtlijst) deze module.
+      soort = await (await import('./dynamisch.js')).planlinkOfWacht(wo).catch(e => { console.error('Planlink of wachten:', e.message); return 'planlink'; });
+      if (!soort) return;
+    }
     const o = await organisatie(wo.organisatie_id);
     wo = await metSoort(wo);
     const [onderwerp, tekst] = tekstVoor(soort, wo, o, extra);
@@ -287,7 +303,7 @@ export function sjabloonVariabelen(soort, wo, o, extra = {}) {
   const v = wo.gepland_aankomst_min != null ? klantVenster(wo, o.instellingen) : null;
   return {
     naam: voornaam(wo.klant_naam) || 'daar', bedrijf: o.naam, wat: w.bezoek, referentie: wo.extern_ref,
-    link: ['planlink', 'herinnering', 'plek', 'bevestiging', 'afgezegd'].includes(soort) ? planUrl(wo) : volgUrl(wo),
+    link: ['planlink', 'herinnering', 'plek', 'wacht', 'bevestiging', 'afgezegd'].includes(soort) ? planUrl(wo) : volgUrl(wo),
     datum: extra.datum ? datumTekst(extra.datum, wo.taal) : '', tijdvak: tv?.label || '',
     van: v ? minTekst(v.van) : '', tot: v ? minTekst(v.tot) : '', tijd: wo.eta_min != null ? minTekst(Math.ceil(wo.eta_min / 5) * 5) : '',
   };
@@ -323,7 +339,7 @@ async function stuurWhatsapp(wo, soort, onderwerp, tekst, o, extra) {
   }
   const url = process.env.WHATSAPP_WEBHOOK_URL, naar = waNummer(wo.telefoon);
   if (!url || !naar) return;
-  const link = ['planlink', 'herinnering', 'plek', 'bevestiging', 'afgezegd'].includes(soort) ? planUrl(wo) : volgUrl(wo);
+  const link = ['planlink', 'herinnering', 'plek', 'wacht', 'bevestiging', 'afgezegd'].includes(soort) ? planUrl(wo) : volgUrl(wo);
   const body = JSON.stringify({ kanaal: 'whatsapp', naar, soort, taal: wo.taal || 'nl', referentie: wo.extern_ref, klant_naam: wo.klant_naam, onderwerp, tekst, link });
   const headers = { 'Content-Type': 'application/json' };
   if (process.env.WHATSAPP_WEBHOOK_SECRET) headers['X-Planner-Signature'] = crypto.createHmac('sha256', process.env.WHATSAPP_WEBHOOK_SECRET).update(body).digest('hex');

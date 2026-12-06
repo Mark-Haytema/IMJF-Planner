@@ -115,7 +115,7 @@ before(async () => {
   for (const m of ['log', 'warn', 'error', 'info']) { oudConsole[m] = console[m]; console[m] = (...a) => { logregels.push(a.map(x => (x instanceof Error ? `${x.message} ${x.stack}` : typeof x === 'string' ? x : JSON.stringify(x))).join(' ')); oudConsole[m](...a); }; }
   db = await import('../src/db.js');
   const tijd = await import('../src/tijd.js');
-  await db.db().query(`DROP TABLE IF EXISTS koppelingen, koppeling_wijzigingen, integratie_log, eenmalige_codes, abonnementen, kortingscodes, memos, aanvraag_logboek, bijlagen, garantieaanvragen,
+  await db.db().query(`DROP TABLE IF EXISTS dynamiek_rondes, koppelingen, koppeling_wijzigingen, integratie_log, eenmalige_codes, abonnementen, kortingscodes, memos, aanvraag_logboek, bijlagen, garantieaanvragen,
     aanvraag_fietsen, aanvragen, partner_gebruikers, partners, fietsen, klanten, proeftickets, monteurberichten, geblokkeerd, voertuigen, fouten, meldingen,
     toestand, gebruikers, gebeurtenissen, weekindeling, afwezigheid, fotos, berichten, posities, werkorders, ritten, werksoorten, regios, monteurs, organisaties CASCADE;
     DROP SEQUENCE IF EXISTS aanvraag_nummer`);
@@ -138,7 +138,7 @@ before(async () => {
 after(async () => {
   if (!heeftDb) return;
   // Niets achterlaten voor de testbestanden hierna (die kennen deze tabellen niet en verwachten WATI uit de omgeving).
-  await db.q('DROP TABLE IF EXISTS koppelingen, koppeling_wijzigingen').catch(() => {});
+  await db.q('DROP TABLE IF EXISTS dynamiek_rondes, koppelingen, koppeling_wijzigingen').catch(() => {});
   await K.laadKoppelingen().catch(() => {});
   for (const m of Object.keys(oudConsole)) console[m] = oudConsole[m];
   server?.close(); nep?.close(); nep?.closeAllConnections?.();
@@ -180,7 +180,7 @@ test('koppelingen: toegang, opslaan, testen en geheimhouding', { skip: !heeftDb 
     assert.equal((await roep('/api/beheer/koppelingen/wati/sleutel', { method: 'DELETE', als: 'karin' })).status, 403);
     const r = await haal('/api/beheer/koppelingen');
     assert.equal(r.status, 200);
-    assert.deepEqual(r.data.koppelingen.map(k => k.dienst), ['wati', 'moneybird', 'aircall', 'wilmar']);
+    assert.deepEqual(r.data.koppelingen.map(k => k.dienst), ['wati', 'moneybird', 'aircall', 'wilmar', 'claude']);
     assert.ok(r.data.koppelingen.every(k => k.toestand === 'niet_ingesteld'));
     assert.equal((await zet('bestaatniet', {})).status, 404);
   });

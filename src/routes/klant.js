@@ -10,6 +10,7 @@ import { beschikbareOpties, kiesOptie, magKiezen, berekenEta } from '../planning
 import { klantVenster, volgUrl, meldPortaal, meldKantoor, stuurKlantbericht } from '../berichten.js';
 import { minTekst, datumTekst, nu, nuMoment } from '../tijd.js';
 import { log } from '../logboek.js';
+import { dynamischActief } from '../dynamisch.js';
 
 export const klant = Router();
 
@@ -45,6 +46,8 @@ klant.get('/plan/:token', veilig(async (req, res) => {
     status: wo.status, afspraak: await afspraak(wo, o), mag_kiezen: mag,
     tijdvakken: regelsVoor(o.instellingen, ws).alle().map(t => ({ code: t.code, label: t.label })), soort: ws?.soort || 'stop',
     taal: wo.taal, klant_opmerking: wo.klant_opmerking, op_wachtlijst: !!wo.wachtlijst_sinds,
+    // 0.22: zet de planner per buurt zelf ritten open, dan zegt de pagina "je hoort van ons" in plaats van "geen plek".
+    dynamisch: await dynamischActief(wo.organisatie_id ?? 1),
     dagen: [...new Set(opties.map(x => x.datum))].map(d => ({
       datum: d, tekst: datumTekst(d, wo.taal), tijdvakken: opties.filter(x => x.datum === d).map(x => x.tijdvak),
     })),

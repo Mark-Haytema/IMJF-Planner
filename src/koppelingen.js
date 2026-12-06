@@ -66,7 +66,8 @@ export async function laadKoppelingen(dienst = null) {
 }
 
 export const standUitScherm = dienst => geheugen.get(dienst)?.stand || null;
-zetStandBron(standUitScherm);
+// Voor Claude geldt de standaard uit standVan (aan zodra er een sleutel is), zodat stand('claude') hetzelfde zegt als het scherm.
+zetStandBron(dienst => (dienst === 'claude' ? standVan(dienst).stand : standUitScherm(dienst)));
 
 const omgeving = naam => (naam ? String(process.env[naam] ?? '').trim() || null : null);
 
@@ -214,7 +215,10 @@ function standVan(dienst) {
   if (s) return { stand: s, bron: 'scherm' };
   if (dienst === 'wati') return { stand: 'echt', bron: 'standaard' }; // WATI stond altijd aan zodra er gegevens zijn
   const env = String(process.env[`INTEGRATIE_${dienst.toUpperCase()}`] || '').trim().toLowerCase();
-  return STANDEN.includes(env) ? { stand: env, bron: 'omgeving' } : { stand: 'uit', bron: 'standaard' };
+  if (STANDEN.includes(env)) return { stand: env, bron: 'omgeving' };
+  // Claude staat aan zodra er een sleutel is (in het scherm of de omgeving); in het scherm uit te zetten.
+  if (dienst === 'claude' && waardenVan('claude').waarden.sleutel) return { stand: 'echt', bron: 'standaard' };
+  return { stand: 'uit', bron: 'standaard' };
 }
 
 export async function overzicht() {

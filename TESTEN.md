@@ -116,7 +116,7 @@ docker compose -f docker-compose.lokaal.yml stop vroom
 ## 9. Nieuw in 0.7
 
 1. **Accounts.** Log in met het algemene wachtwoord (e-mailveld leeg), maak onder Gebruikers een planner aan, log uit en log in met dat account. Instellingen en Gebruikers zijn dan verborgen.
-2. **Vaste week.** Ritten > Vaste weekindeling: kies een monteur en twee dagen, klik Vastleggen. In Komende ritten staan ze vier weken vooruit. Verwijder er één: hij komt niet terug.
+2. **Vaste week.** Ritten > Werkrooster (tot 0.21: Vaste weekindeling): kies een monteur en twee dagen, kies "Vaste regio's" en klik Vastleggen. In Komende ritten staan ze vier weken vooruit. Verwijder er één: hij komt niet terug.
 3. **Afwezigheid.** Meld dezelfde monteur een week afwezig; de lege ritten verdwijnen. Trek het in: ze komen terug.
 4. **Wachtlijst.** Sluit alle ritten, open een planlink, klik "Geef me een seintje". Zet een rit weer open; binnen een uur (of na herstart van de planner) staat de mail in Mailpit.
 5. **Engels en opmerking.** Klik rechtsboven op een planlink op English, kies een dag, laat een opmerking achter. De bevestiging in Mailpit is Engels; de monteur ziet de opmerking.
@@ -181,3 +181,14 @@ Alle mails staan in de testmailbox (http://localhost:8025).
 docker compose -f docker-compose.lokaal.yml down        # stoppen, gegevens blijven
 docker compose -f docker-compose.lokaal.yml down -v     # stoppen en alles wissen
 ```
+
+## Dynamisch plannen (0.22)
+
+Met de voorbeeldgegevens (`npm run demo2` op een lege demodatabase) staan er twee monteurs met een werkrooster zonder vaste regio en wachten er werkorders in vier buurten buiten Amsterdam.
+
+1. **Het scherm.** Kantoor > Dynamisch plannen. Je ziet "Ingebouwde regels" (er is geen sleutel van Claude), de vraag per regio met een balk tot het minimum van 5, en bij "Wat de planner deed" de rit die voor Amstelveen is opengezet, met de reden.
+2. **Het minimum.** Diemen en Duivendrecht heeft 3 wachtenden: "nog 2 nodig". Maak twee werkorders aan met een adres in postcode 1111 (Werkorders > Nieuw). Bij de tweede gaat er een rit open; in Mailpit krijgen de drie wachtenden "Er is plek vrijgekomen" en de laatste de gewone planlink.
+3. **Je hoort van ons.** Maak een werkorder aan in Hoofddorp (postcode 2132). In Mailpit staat "Je aanvraag is goedgekeurd" met de uitleg dat we per buurt plannen; de planpagina zegt hetzelfde.
+4. **Nu bekijken.** De knop laat de planner opnieuw kijken; er komt een regel bij in "Wat de planner deed", ook als er niets open gaat (met de uitleg waarom).
+5. **Voorstel in plaats van zelf openzetten.** Zet in de instellingen onderaan het scherm "zelf openzetten" uit, maak het minimum 2 en klik Nu bekijken: er verschijnt een voorstel met een knop Openzetten.
+6. **Claude.** Vul bij Instellingen > Koppelingen > Claude een API-sleutel van Anthropic in en klik Test. Daarna staat in het scherm "Claude beslist" en bij elke ronde welk model antwoordde. Dit is in de bouwomgeving nooit tegen de echte dienst geprobeerd.

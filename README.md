@@ -1,4 +1,4 @@
-# IMJF planner en Portaal v2 (versie 0.21)
+# IMJF planner en Portaal v2 (versie 0.22)
 
 Eigen software voor IkMaakJeFiets. Begonnen als routeplanner (vervanging van Bumbal, met VROOM als rekenmotor); sinds versie 0.18 één programma voor het hele werk: aanvragen, beoordelen en inplannen, klantaccount, partnerportaal, werkplaatsbord en kantoor ("Portaal v2").
 
@@ -28,13 +28,34 @@ Het bestaande portaal (op Replit) blijft waar het is. Het enige wat daar verande
 
 1. Het portaal stuurt een gevalideerde werkorder naar de planner en krijgt een planlink terug. De klant krijgt die link ook per e-mail.
 2. De klant kiest een dag en een tijdvak: **09:00 - 14:00** of **12:00 - 18:00**. Alleen momenten die echt kunnen worden getoond:
-   - er staat op die dag een rit open (door kantoor opengezet), eventueel beperkt tot een regio (postcodes);
+   - er staat op die dag een rit open (door de planner zelf opengezet waar genoeg werkorders wachten, of door kantoor), eventueel beperkt tot een regio (postcodes);
    - de monteur van die rit heeft de vaardigheden die de klus vraagt;
    - het sluitmoment is niet voorbij (standaard de dag ervoor om 17:00);
    - de werkorder past nog in de route: VROOM rekent de rit door inclusief de nieuwe klant en de pauze.
 3. Op het sluitmoment wordt elke rit automatisch geoptimaliseerd. Kantoor kan op het planbord bijsturen (slepen, verdelen over monteurs) en klikt **Zet vast**. Elke klant krijgt dan een tijdvak van een uur.
 4. De monteur start zijn dienst op `/monteur`, meldt per stop "ik ga erheen", "aangekomen" en "klaar" of "niet gelukt".
 5. De klant ziet op `/volg/...` het tijdvak van een uur, dat meeschuift met de werkelijke voortgang. Zodra de monteur naar hém onderweg is, verschijnt de kaart met de live positie.
+
+## Nieuw in versie 0.22: de planner zet zelf ritten open (dynamisch plannen)
+
+Tot nu toe zette kantoor zelf ritten open, of deed de vaste weekindeling dat: elke dinsdag deze monteur in die regio. Mark wil daarvan af: de planner moet zelf een rit openzetten voor de regio's waar genoeg aanvragen liggen, met een Claude-model erachter.
+
+- **Het rooster zegt alleen nog wie wanneer werkt.** Bij **Ritten > Werkrooster** leg je per monteur de werkdagen vast. Standaard kiest de planner de regio's; een vaste regio per dag kan nog steeds, als uitzondering.
+- **Een rit gaat open als er genoeg voor wacht.** De planner telt per regio de goedgekeurde werkorders die nog geen dag hebben en legt die naast de plekken in ritten die al open staan. Wacht er in een regio (of in een paar regio's dicht bij elkaar) minstens **5** op een plek, dan zet hij op de eerstvolgende vrije werkdag een rit open voor die regio's. Is het minder, dan wacht hij op meer.
+- **Claude doet het voorstel, de planner controleert.** Staat bij **Instellingen > Koppelingen** een API-sleutel van Anthropic, dan vraagt de planner Claude welke regio op welke dag met welke monteur een rit krijgt. Elk voorgesteld rit wordt daarna hard nagekeken (bestaat die werkdag, is de monteur vrij, wachten er echt genoeg werkorders die bij die monteur passen); wat niet klopt gaat niet open en staat met de reden in het scherm. Zonder sleutel, of als Claude geen bruikbaar antwoord geeft, beslissen ingebouwde regels (langst wachtende regio eerst, dichtstbijzijnde buren erbij, vroegste vrije dag).
+- **Naar Claude gaan alleen aantallen.** Per regio het aantal wachtenden, de langste wachttijd en de afstand tot de buurregio's; per vrije werkdag de datum en het nummer van de monteur. Geen namen, adressen, postcodes, telefoonnummers of e-mailadressen, ook niet van monteurs. Een test bewaakt dat.
+- **De klant.** Die kiest pas een dag nadat zijn aanvraag is goedgekeurd. Valt er dan nog niets te kiezen, dan krijgt hij in plaats van de planlink het bericht "Je aanvraag is goedgekeurd. We plannen onze ritten per buurt; je krijgt bericht zodra je een dag kunt kiezen", en komt hij vanzelf op de wachtlijst. Gaat de rit open, dan krijgt hij het bericht dat hij kan kiezen. Is hij degene die het minimum vol maakt (en beslissen de ingebouwde regels), dan krijgt hij meteen de gewone planlink.
+- **Scherm "Dynamisch plannen"** (kantoor): wie er beslist, de vraag per regio met een balk tot het minimum, wat de planner deed en waarom (ook wat hij afkeurde), de vrije werkdagen en de open ritten, en de knop **Nu bekijken**. Een rit die de planner opende heeft op het planbord het label "dynamisch" met de reden erbij.
+- **Instellingen** (in hetzelfde scherm, alleen een beheerder): aan of uit, zelf openzetten of eerst een voorstel dat kantoor goedkeurt, het minimum per rit (5), hoeveel dagen vooraf een rit op zijn vroegst open gaat (2) en hoe ver vooruit (14), na hoeveel dagen wachten het op de aandachtslijst komt (7), tot welke afstand regio's samen in één rit mogen (6 km), en of aanvragen die nog beoordeeld worden al meetellen (standaard niet).
+- **Wat de planner nooit zelf doet:** een rit sluiten of van regio wisselen waar al een klant op staat. Een lege rit die hij zelf opende vervalt alleen als er niemand meer voor wacht.
+- **Aandachtslijst:** een regio waar klanten langer dan een week wachten en het te weinig is voor een rit; genoeg wachtenden maar geen vrije werkdag meer; een dynamische rit die morgen rijdt met minder dan het minimum; Claude gaf geen voorstel.
+- Onder de motorkap: `src/dynamisch.js` (tellen, voorstel, controle, rondes in de tabel `dynamiek_rondes`), `src/integraties/claude.js` (officiële SDK, model `claude-opus-5-5` of wat je bij de koppeling invult; de terugvaloptie van Anthropic staat aan, dus bij een storing of weigering kan een ander Claude-model antwoorden en dat staat dan bij de ronde), de uurronde en elke wijziging (werkorder erbij, rooster of afwezigheid gewijzigd) starten een ronde; bij een ongewijzigde stand wordt Claude niet opnieuw gevraagd.
+
+Het ontwerp van het scherm staat in `docs/ontwerp-v2/dynamisch-plannen.png`, de schermafbeeldingen in `docs/schermen-v2/` (27 en 28).
+
+Tests: nieuw zijn `test/dynamisch.test.js` (de kern: het minimum, combineren, de controle op een voorstel van Claude, het vangnet, de voorstelmodus, terugnemen, de berichten), `test/dynamisch-claude.test.js` (de koppeling, tegen een nagebootste dienst) en `test/dynamisch-scherm.test.js` (de routes van kantoor).
+
+**Niet getest:** de echte dienst van Anthropic (er is geen sleutel in de bouwomgeving; alles is getest tegen een nagebootste dienst, dus ook niet of de dienst deze combinatie van instellingen accepteert en hoe goed de voorstellen van het model in de praktijk zijn), de kosten per aanroep, een week echt gebruik met echte aantallen, een echte iPhone of Safari, en de berichten "je hoort van ons" en "je kunt kiezen" via WhatsApp (daar is nog geen sjabloon voor; ze gaan per e-mail).
 
 ## Nieuw in versie 0.21: achtergronden beheren in Instellingen
 

@@ -82,6 +82,16 @@ export const STANDAARD_INSTELLINGEN = {
   aanvraag_berichten: 1,        // bevestiging, vraag van kantoor, afgewezen, fiets klaar, geannuleerd (0 = uit)
   werkplaats_adres: '',         // waar de klant zijn fiets brengt en ophaalt; leeg = het adres van het depot
   werkplaats_open: '',          // openingstijden in gewone woorden, bv. 'maandag tot en met vrijdag van 9 tot 17 uur'
+  // 0.22 (src/dynamisch.js): de planner zet zelf ritten open voor de regio's waar genoeg werkorders wachten.
+  dynamisch_aan: 1,             // 0 = uit: ritten komen alleen van vaste regels in het rooster of met de hand
+  dynamisch_zelf: 1,            // 1 = de planner zet zelf open; 0 = hij doet een voorstel en kantoor keurt goed
+  dynamisch_min_per_rit: 5,     // een rit gaat pas open als er minstens zoveel werkorders voor wachten
+  dynamisch_dagen_vooraf: 2,    // een rit gaat op zijn vroegst zoveel dagen vooruit open (klanten moeten nog kunnen kiezen)
+  dynamisch_dagen_vooruit: 14,  // en op zijn laatst zoveel dagen vooruit
+  dynamisch_max_wacht_dagen: 7, // wacht iemand langer en is er te weinig voor een rit, dan komt het op de aandachtslijst
+  dynamisch_combineer_km: 6,    // regio's waarvan het midden zo dicht bij elkaar ligt mogen samen in één rit
+  dynamisch_reis_min: 12,       // geschatte reistijd per stop, voor het aantal stops dat op een dag past
+  dynamisch_tel_nieuw: 0,       // 1 = aanvragen die nog beoordeeld worden tellen al mee voor het minimum (rit gaat eerder open, maar minder zeker)
   // Welke achtergrond (foto met een rustige lus) achter welk scherm staat; '' = geen. Kantoor kiest dit bij Instellingen >
   // Bedrijf en huisstijl (src/achtergronden.js): een meegeleverde naam of 'eigen:<id>' voor een zelf toegevoegde.
   achtergronden: { aanvraag: 'monteur', klant: 'monteur', partner: 'fietsenrij', kantoor: 'standaard', werkplaats: 'standaard', monteur: 'standaard' },

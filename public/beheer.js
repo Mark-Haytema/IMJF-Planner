@@ -11,13 +11,13 @@ let huis = null; // huisstijl uit Instellingen (naam, kleur, logo); komt binnen 
 const huisKlaar = merk().then(m => { huis = m; });
 
 const app = document.getElementById('app'), balk = document.getElementById('balk');
-const TABS = [['vandaag', 'Vandaag'], ['aanvragen', 'Aanvragen'], ['planning', 'Planning'], ['ritten', 'Ritten'], ['werkorders', 'Werkorders'],
+const TABS = [['vandaag', 'Vandaag'], ['aanvragen', 'Aanvragen'], ['planning', 'Planning'], ['ritten', 'Ritten'], ['dynamisch', 'Dynamisch plannen'], ['werkorders', 'Werkorders'],
   ['klanten', 'Klanten'], ['partners', 'Partners'], ['gesprekken', 'Gesprekken'], ['berichten', 'Klantberichten'],
   ['regios', "Regio's"], ['monteurs', 'Monteurs'], ['werksoorten', 'Werksoorten'], ['kortingscodes', 'Kortingscodes'], ['garantie', 'Garantie'], ['rapport', 'Rapportage'], ['meldingen', 'Meldingen'], ['gebruikers', 'Gebruikers'], ['instellingen', 'Instellingen'], ['systeem', 'Systeem'],
   ['account', 'Mijn account']];
 // v2: het menu in drie groepen. Werkplaats is een eigen pagina (/werkplaats) en staat als link in de groep Werk.
 // Mijn account staat onderaan bij de naam van wie is ingelogd, niet in een groep.
-const GROEPEN = [['werk', 'Werk', ['vandaag', 'aanvragen', 'planning', 'ritten', 'werkorders', '/werkplaats']],
+const GROEPEN = [['werk', 'Werk', ['vandaag', 'aanvragen', 'planning', 'ritten', 'dynamisch', 'werkorders', '/werkplaats']],
   ['relaties', 'Relaties', ['klanten', 'partners', 'gesprekken', 'berichten']],
   ['beheer', 'Beheer', ['regios', 'monteurs', 'werksoorten', 'kortingscodes', 'garantie', 'rapport', 'meldingen', 'gebruikers', 'instellingen', 'systeem']]];
 // Op de telefoon staan deze in de strook bovenaan; de rest zit achter de knop Menu.
@@ -39,6 +39,8 @@ const ICOON = {
   vandaag: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/><circle cx="12" cy="15" r="1.3" fill="currentColor" stroke="none"/>',
   planning: '<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H14a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h5.5"/>',
   ritten: '<path d="M2.5 6.5h11v10h-11zM13.5 10h4l3.5 3v3.5h-7.5"/><circle cx="7" cy="17.5" r="1.9"/><circle cx="17" cy="17.5" r="1.9"/>',
+  // 0.22: dynamisch plannen: een rit (lijn met haltes) met een vonk erboven
+  dynamisch: '<path d="M3 18.5h4.5l3-5 3 3 3.5-6h4"/><circle cx="3" cy="18.5" r="1.2" fill="currentColor" stroke="none"/><path d="M15 3.5v3M13.5 5h3M19.5 7v2M18.5 8h2"/>',
   werkorders: '<rect x="5" y="4.5" width="14" height="16" rx="2.5"/><path d="M9 4.5v-1h6v1M9 10.5h6M9 14.5h6"/>',
   regios: '<path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/>',
   monteurs: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/>',
@@ -172,6 +174,7 @@ async function toon() {
     const inhoud = await ({ planning, ritten, werkorders, berichten, gesprekken: chat.scherm, vandaag: vandaagScherm, instellingen, rapport, gebruikers, meldingen, systeem,
       regios: async () => [...await regioScherm(), ...await deelB('servicegebied', { binnen: true })], monteurs: async () => [...await stam('monteurs'), ...await stam('voertuigen')], werksoorten: () => stam('werksoorten'),
       aanvragen: aanvragenScherm, account: () => mijnAccount(schermCtx()),
+      dynamisch: () => deelB('dynamisch'),
       klanten: () => deelB('klanten'), partners: () => deelB('partners'), kortingscodes: () => deelB('kortingscodes'), garantie: () => deelB('garantie') })[tab]();
     // Knoppen met een vaste sleutel (data-fk) houden de focus als het scherm opnieuw wordt opgebouwd, zodat je met het toetsenbord kunt doorwerken.
     // Alleen als de focus in het werkvlak stond: wie in het gespreks-paneel of in het menu bezig is, blijft daar.
@@ -213,7 +216,7 @@ function toonLogin() {
 // Het adres volgt het scherm, zodat een link werkt: #aanvragen (met filters: #aanvragen?status=nieuw), #aanvragen/nieuw,
 // #aanvraag/A-10012, #klanten, #klanten/<id>, #partners, #kortingscodes, #garantie, #account.
 let aanv = { weergave: 'lijst' }, klantOpen = null;
-const EIGEN_TABS = ['partners', 'kortingscodes', 'garantie', 'account'];
+const EIGEN_TABS = ['partners', 'kortingscodes', 'garantie', 'account', 'dynamisch'];
 /** Leest het adres; true als het een scherm van hier is (dan staan tab en de keuze goed). */
 function vanAdres() {
   let a = location.hash.slice(1), m;
@@ -233,7 +236,7 @@ function zetAdres() {
   else if (tab === 'klanten') doel = klantOpen ? `#klanten/${klantOpen}` : '#klanten';
   else if (EIGEN_TABS.includes(tab)) doel = `#${tab}`;
   if (doel) { if (van !== doel) history.replaceState(null, '', doel); }
-  else if (/^#(aanvraag\/|aanvragen|klanten|partners$|kortingscodes$|garantie$|account$)/.test(van)) history.replaceState(null, '', location.pathname + location.search);
+  else if (/^#(aanvraag\/|aanvragen|klanten|partners$|kortingscodes$|garantie$|account$|dynamisch$)/.test(van)) history.replaceState(null, '', location.pathname + location.search);
 }
 addEventListener('hashchange', () => { if ((ik || toonBezig) && vanAdres()) { melding = null; zetMenu(false); toon(); } });
 
@@ -276,6 +279,7 @@ function schermCtx(extra = {}) {
     zetKlant: id => { klantOpen = id ? Number(id) : null; zetAdres(); },
     openWerkorder: id => details(id),
     naarPlanbord: d => { datum = d; tab = 'planning'; melding = null; toon(); },
+    naarTab: (id, kiezer = null) => { if (!TABS.some(t => t[0] === id)) return; tab = id; melding = null; if (kiezer) naToon = () => app.querySelector(kiezer)?.scrollIntoView({ block: 'start' }); toon(); },
     uitgelogd: toonLogin,
     ...extra,
   };
@@ -359,8 +363,10 @@ async function planning() {
       h('div', { class: 'rij tussen ritkop' },
         h('div', {}, h('h2', {}, ritNr(ri), r.monteur_naam, r.naam ? h('span', { class: 'zacht', style: 'font-weight:500' }, ` ${r.naam}`) : null), statusLabel(r.status), ' ',
           r.werk !== 'alles' ? h('span', { class: 'label' }, WERK[r.werk]) : null, ' ',
+          r.dynamisch ? [dynLabel(r), ' '] : null,
           r.status === 'open' ? h('span', { class: 'label ' + (r.boekbaar ? 'goed' : '') }, r.boekbaar ? 'Kiesbaar voor klanten' : 'Gesloten voor klanten') : null,
           h('div', { class: 'zacht klein' }, `${r.regio_naam || 'Alle regio\'s'}${r.voertuig_naam ? `, ${r.voertuig_naam}` : ''}, ${r.start} tot ${r.eind}, ${r.stops.length} ${r.stops.length === 1 ? 'stop' : 'stops'}, ${werk} min werk`, r.pauze ? `, pauze ${r.pauze}` : r.pauze_min ? `, pauze ${r.pauze_min} min` : ', geen pauze', r.alleen_zakelijk ? ', alleen zakelijk' : '',
+            r.dynamisch && r.reden ? h('span', { class: 'dyn-reden' }, `. Opengezet ${doorTekst(r.opengezet_door)}: ${r.reden.replace(/\.$/, '')}`) : null,
             gepland.length ? h('span', { class: 'rit-span' }, `. Eerste stop ${naarTijd(Math.min(...gepland.map(s => s.gepland_aankomst_min)))}, laatste klaar ${naarTijd(Math.max(...gepland.map(s => s.gepland_aankomst_min + s.duur_min)))}` + (zonderPlek ? `, ${zonderPlek} zonder plek` : '') + '.') : null)),
         h('div', { class: 'rij ritkop-knoppen' },
           ['open', 'gesloten', 'vastgezet'].includes(r.status) && datum >= vandaag() ? h('button', { title: 'Rit overdragen aan een collega, of de stops verdelen als de monteur uitvalt', onclick: () => andereMonteur(r, d, monteurs) }, 'Andere monteur') : null,
@@ -689,7 +695,7 @@ async function ritten() {
     h('thead', {}, h('tr', {}, ['Datum', 'Monteur', 'Regio', 'Tijd', 'Status', 'Stops', 'Werk', ''].map(k => h('th', {}, k)))),
     h('tbody', {}, lijst.map(r => h('tr', {},
       h('td', { class: 'vast' }, h('a', { href: '#', onclick: e => { e.preventDefault(); datum = r.datum; tab = 'planning'; toon(); } }, dagNaam(r.datum))),
-      h('td', {}, r.monteur_naam, r.naam ? h('div', { class: 'zacht klein' }, r.naam) : null), h('td', {}, r.regio_naam || "Alle regio's", r.alleen_zakelijk ? ' (zakelijk)' : '', r.werk !== 'alles' ? h('div', { class: 'zacht klein' }, WERK[r.werk]) : null),
+      h('td', {}, r.monteur_naam, r.naam ? h('div', { class: 'zacht klein' }, r.naam) : null), h('td', {}, r.regio_naam || "Alle regio's", r.alleen_zakelijk ? ' (zakelijk)' : '', r.werk !== 'alles' ? h('div', { class: 'zacht klein' }, WERK[r.werk]) : null, ritDynamisch(r)),
       h('td', { class: 'vast' }, `${naarTijd(r.start_min)} - ${naarTijd(r.eind_min)}`),
       h('td', {}, statusLabel(r.status), r.status === 'open' && !r.boekbaar ? h('div', { class: 'zacht klein' }, 'sluitmoment voorbij') : null),
       h('td', {}, r.stops), h('td', { class: 'vast' }, `${r.werk_min} min`),
@@ -728,6 +734,11 @@ async function werkorders() {
 
 // ---- Stamgegevens: regio's, monteurs, werksoorten ---------------------------------------------
 const SOORT = { stop: 'Op locatie', ophalen: 'Ophalen', afleveren: 'Afleveren' };
+// 0.22: een rit die de planner zelf opende (src/dynamisch.js) krijgt een label en zegt waarom.
+// opengezet_door: 'claude', 'regels', of de naam van wie het voorstel goedkeurde.
+const doorTekst = d => (d === 'claude' ? 'op voorstel van Claude' : d === 'regels' ? 'door de planner' : d ? `na goedkeuring door ${d}` : 'door de planner');
+const dynLabel = r => h('span', { class: 'label dyn-label', title: `Opengezet ${doorTekst(r.opengezet_door)}${r.reden ? `: ${r.reden}` : ''}` }, 'dynamisch');
+const ritDynamisch = r => (r.dynamisch ? h('div', { class: 'dyn-rit' }, dynLabel(r), h('span', { class: 'zacht klein' }, ` Opengezet ${doorTekst(r.opengezet_door)}${r.reden ? `: ${r.reden}` : '.'}`)) : null);
 const WERK = { alles: 'Alle werk', stop: 'Op locatie (reparatie)', transport: 'Ophalen en afleveren' };
 const WA_BERICHTEN = { planlink: 'Uitnodiging om te plannen', herinnering: 'Herinnering', bevestiging: 'Bevestiging van de dag', tijdvak: 'Tijdvak van een uur', gewijzigd: 'Nieuw tijdvak', onderweg: 'Monteur onderweg', vertraging: 'Vertraging', afgerond: 'Bedankt na afronden', afgezegd: 'Afspraak afgezegd', plek: 'Plek vrijgekomen (wachtlijst)' };
 const STAM = {
@@ -938,7 +949,7 @@ async function rapport() {
 
 // ---- Aan de slag: wat ontbreekt er nog voor de eerste planning? -------------------------------
 function aanDeSlag(st) {
-  const stappen = [[st.monteurs > 0, 'Voeg een monteur toe', 'monteurs'], [st.regios > 0, "Maak regio's aan (mag later)", 'regios'], [st.ritten > 0, 'Zet ritten open of leg een vaste week vast', 'ritten'], [st.werkorders > 0, 'Voeg een werkorder toe of koppel het portaal', 'werkorders']];
+  const stappen = [[st.monteurs > 0, 'Voeg een monteur toe', 'monteurs'], [st.regios > 0, "Maak regio's aan (mag later)", 'regios'], [st.ritten > 0, 'Zet ritten open of vul het werkrooster', 'ritten'], [st.werkorders > 0, 'Voeg een werkorder toe of koppel het portaal', 'werkorders']];
   if (stappen.every(x => x[0]) || (st.monteurs && st.ritten && st.werkorders)) return null;
   return h('div', { class: 'kaart' }, h('h2', {}, 'Aan de slag'), h('ul', { class: 'afvink' }, stappen.map(([klaar, tekst, naar]) =>
     h('li', { class: klaar ? 'klaar' : '' }, klaar ? tekst : h('a', { href: '#', onclick: e => { e.preventDefault(); tab = naar; toon(); } }, tekst)))));
@@ -1005,7 +1016,7 @@ async function berichtOverWerkorder(w, dlg, knop) {
   }
 }
 
-// ---- Weekoverzicht en vaste weekindeling ------------------------------------------------------
+// ---- Weekoverzicht en werkrooster (tot 0.21: vaste weekindeling) -------------------------------
 let week = null;
 const maandagVan = d => plusDag(d, -((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7));
 async function weekOverzicht() {
@@ -1034,19 +1045,33 @@ async function vasteWeek(monteurs, regios, voertuigen = []) {
   const actief = monteurs.filter(m => m.actief), DAG = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
   const kies = () => h('select', {}, actief.map(m => h('option', { value: m.id }, m.naam)));
   const m1 = kies(), regio = h('select', {}, h('option', { value: '' }, "Alle regio's"), regios.map(r => h('option', { value: r.id }, r.naam)));
+  // 0.22: een nieuwe regel is standaard dynamisch (de planner kiest de regio's); met "Vaste regio's" verschijnen de regiovelden.
+  const soortNaam = `rooster-soort-${Math.random().toString(36).slice(2, 8)}`;
+  const vasteVelden = h('div', { class: 'rooster-vast', hidden: true });
+  const soort = [['dynamisch', "De planner kiest de regio's", 'Er gaat alleen een rit open als er in een regio genoeg werkorders wachten (Dynamisch plannen).'],
+    ['vast', "Vaste regio's", 'Elke week een rit in dezelfde regio, die vanzelf open gaat.']].map(([w, t, uitleg], i) =>
+    h('label', { class: 'rooster-keuze' }, h('input', { type: 'radio', name: soortNaam, value: w, checked: i === 0, onchange: () => { vasteVelden.hidden = w !== 'vast'; } }),
+      h('span', {}, h('strong', {}, t), h('span', { class: 'zacht klein' }, uitleg))));
+  const isVast = () => soort[1].querySelector('input').checked;
   const start = h('input', { type: 'time', value: '08:30' }), eind = h('input', { type: 'time', value: '18:30' }), pauze = h('input', { type: 'number', min: 0, step: 5, value: 30 });
   const dagen = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'].map((n, i) => ({ nr: (i + 1) % 7, el: h('input', { type: 'checkbox' }), n }));
   const m2 = kies(), van = h('input', { type: 'date', value: plusDag(vandaag(), 1) }), tot = h('input', { type: 'date', value: plusDag(vandaag(), 1) }), reden = h('input', { placeholder: 'vakantie, ziek, cursus' });
   const perMonteur = Object.entries(Object.groupBy ? Object.groupBy(vast, v => v.monteur_naam) : vast.reduce((a, v) => ((a[v.monteur_naam] ??= []).push(v), a), {}));
-  return h('div', { class: 'kaart' }, h('h2', {}, 'Vaste weekindeling'),
-    h('p', { class: 'zacht klein' }, 'Leg vast welke monteur op welke weekdag rijdt. De planner zet deze ritten elk uur vanzelf open, zo ver vooruit als bij Instellingen staat. Feestdagen en afwezigheid worden overgeslagen.'),
+  vasteVelden.append(h('div', { class: 'kolommen' }, veld('Regio', regio)), opt.zones || '');
+  const regelTekst = v => `${DAG[v.weekdag]} ${naarTijd(v.start_min)}-${naarTijd(v.eind_min)}${v.naam ? `, ${v.naam}` : ''}${!v.dynamisch && v.regio_naam ? `, ${v.regio_naam}` : ''}${v.werk !== 'alles' ? `, ${WERK[v.werk].toLowerCase()}` : ''}${v.weken !== 'alle' ? `, ${v.weken}e weken` : ''}`;
+  return h('div', { class: 'kaart rooster' }, h('h2', {}, 'Werkrooster'),
+    h('p', { class: 'zacht klein' }, 'Leg vast welke monteur op welke weekdag werkt. Bij een dynamische dag kiest de planner zelf de regio\'s en zet hij pas een rit open als er genoeg werkorders wachten; een dag met vaste regio\'s gaat elk uur vanzelf open, zo ver vooruit als bij Instellingen staat. Feestdagen en afwezigheid worden overgeslagen.'),
     perMonteur.length ? h('div', { class: 'tabel-wrap' }, h('table', {}, h('tbody', {}, perMonteur.map(([naam, rijen]) => h('tr', {}, h('th', { scope: 'row' }, naam),
-      h('td', {}, h('div', { class: 'rij' }, rijen.map(v => h('span', { class: 'label' }, `${DAG[v.weekdag]} ${naarTijd(v.start_min)}-${naarTijd(v.eind_min)}${v.naam ? `, ${v.naam}` : ''}${v.regio_naam ? `, ${v.regio_naam}` : ''}${v.werk !== 'alles' ? `, ${WERK[v.werk].toLowerCase()}` : ''}${v.weken !== 'alle' ? `, ${v.weken}e weken` : ''} `,
-        h('button', { class: 'mini rond klein-kruis', 'aria-label': `${DAG[v.weekdag]} van ${naam} verwijderen`, onclick: () => doe(() => api(`/beheer/weekindeling/${v.id}`, { method: 'DELETE' }), 'Vaste dag verwijderd. Ritten die al openstaan blijven staan.') }, icoon('kruis'))))))))))) : null,
-    h('div', { class: 'kolommen', style: 'margin-top:.75rem' }, veld('Monteur', m1), veld('Regio', regio), veld('Vertrek depot', start), veld('Terug op depot', eind), veld('Pauze (min)', pauze), ...opt.velden, veld('Herhaling', weken)),
-    opt.zones,
+      h('td', {}, h('div', { class: 'rij' }, rijen.map(v => h('span', { class: 'label rooster-regel' + (v.dynamisch ? ' dyn' : '') }, regelTekst(v), ' ',
+        h('span', { class: 'rooster-soort' }, v.dynamisch ? 'dynamisch' : 'vast'),
+        h('button', { class: 'mini rond klein-kruis', 'aria-label': `${DAG[v.weekdag]} van ${naam} verwijderen`, onclick: () => doe(() => api(`/beheer/weekindeling/${v.id}`, { method: 'DELETE' }), 'Werkdag verwijderd. Ritten die al openstaan blijven staan.') }, icoon('kruis'))))))))))) : h('p', { class: 'zacht' }, 'Nog niemand in het rooster.'),
+    h('h3', { style: 'margin-top:1rem' }, 'Werkdag toevoegen'),
+    h('div', { class: 'rooster-keuzes', role: 'radiogroup', 'aria-label': 'Hoe kiest de planner de regio' }, soort),
+    vasteVelden,
+    h('div', { class: 'kolommen', style: 'margin-top:.5rem' }, veld('Monteur', m1), veld('Vertrek depot', start), veld('Terug op depot', eind), veld('Pauze (min)', pauze), ...opt.velden, veld('Herhaling', weken)),
     h('div', { class: 'rij', style: 'margin:.25rem 0 .75rem' }, dagen.map(d => h('label', { class: 'vink' }, d.el, d.n))),
-    h('button', { class: 'primair', disabled: !actief.length, onclick: () => doe(() => api('/beheer/weekindeling', { body: { ...opt.waarde(), weken: weken.value, monteur_id: Number(m1.value), regio_id: regio.value || null, start_min: naarMin(start.value), eind_min: naarMin(eind.value), pauze_min: Number(pauze.value), weekdagen: dagen.filter(d => d.el.checked).map(d => d.nr) } }), u => `Vastgelegd. ${u.ritten} ritten opengezet.`) }, 'Vastleggen'),
+    h('button', { class: 'primair', disabled: !actief.length, onclick: () => doe(() => api('/beheer/weekindeling', { body: { ...opt.waarde(), ...(isVast() ? {} : { extra_regio_ids: [] }), dynamisch: !isVast(), weken: weken.value, monteur_id: Number(m1.value), regio_id: isVast() ? regio.value || null : null, start_min: naarMin(start.value), eind_min: naarMin(eind.value), pauze_min: Number(pauze.value), weekdagen: dagen.filter(d => d.el.checked).map(d => d.nr) } }),
+      u => (isVast() ? `Vastgelegd. ${u.ritten} ritten opengezet.` : `Vastgelegd. De planner zet op deze dagen een rit open zodra er genoeg werkorders wachten${u.opengezet ? `; er ${u.opengezet === 1 ? 'is er nu 1' : `zijn er nu ${u.opengezet}`} opengezet` : ''}.`)) }, 'Vastleggen'),
     h('h3', { style: 'margin-top:1.5rem' }, 'Afwezigheid'),
     weg.length ? h('ul', { style: 'padding-left:1.1rem' }, weg.map(a => h('li', {}, `${a.monteur_naam}: ${a.van === a.tot ? dagNaam(a.van) : `${dagNaam(a.van)} tot en met ${dagNaam(a.tot)}`}${a.reden ? ` (${a.reden})` : ''} `,
       h('button', { class: 'mini', onclick: () => doe(() => api(`/beheer/afwezigheid/${a.id}`, { method: 'DELETE' }), u => `Afwezigheid ingetrokken${u.ritten ? `, ${u.ritten} ritten weer opengezet` : ''}.`) }, 'Intrekken')))) : h('p', { class: 'zacht klein' }, 'Niemand afwezig gemeld.'),
@@ -1429,7 +1454,7 @@ new MutationObserver(() => {
 
 // Zoek overal. De namen van de tabbladen van Instellingen staan hier nog een keer (zie instellingen()); de woorden erachter helpen bij het vinden.
 const VAAK = ['vandaag', 'aanvragen', 'planning', 'werkorders', 'gesprekken', 'meldingen', 'ritten'];
-const TREFWOORD = { vandaag: 'dashboard overzicht start nieuw binnen beoordelen goedkeuren', planning: 'planbord dag kaart route', ritten: 'vaste week afwezigheid openzetten', regios: 'postcodes werkgebied servicegebied', monteurs: 'voertuigen bussen pincode', werksoorten: 'klussen duur boekregels',
+const TREFWOORD = { vandaag: 'dashboard overzicht start nieuw binnen beoordelen goedkeuren', planning: 'planbord dag kaart route', ritten: 'werkrooster rooster vaste week afwezigheid openzetten', dynamisch: 'dynamisch plannen claude voorstel buurt wachtenden regio minimum rit openzetten', regios: 'postcodes werkgebied servicegebied', monteurs: 'voertuigen bussen pincode', werksoorten: 'klussen duur boekregels',
   rapport: 'cijfers beoordelingen csv', gesprekken: 'chat berichten monteurs team', berichten: 'e-mail mail logboek portaal', meldingen: 'team feedback', gebruikers: 'accounts wachtwoord tweede stap', systeem: 'fouten versie rekenmotor testbericht',
   aanvragen: 'reparaties tickets overzicht nieuwe aanvraag telefoon aanmaken', klanten: 'klantenbestand fietsen', partners: 'fietsenzaken lease zakelijk', kortingscodes: 'korting actie code', garantie: 'garantieaanvragen klacht',
   account: 'mijn account tweede stap authenticator code herstelcodes wachtwoord' };

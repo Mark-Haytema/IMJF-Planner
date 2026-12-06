@@ -131,7 +131,7 @@ before(async () => {
   process.env.PORTAAL_API_URL = `${nepAdres}/`; // een schuine streep te veel mag
   db = await import('../src/db.js');
   tijd = await import('../src/tijd.js');
-  await db.db().query('DROP TABLE IF EXISTS proeftickets, monteurberichten, geblokkeerd, voertuigen, fouten, meldingen, toestand, gebruikers, gebeurtenissen, weekindeling, afwezigheid, fotos, berichten, posities, werkorders, ritten, werksoorten, regios, monteurs, organisaties CASCADE');
+  await db.db().query('DROP TABLE IF EXISTS dynamiek_rondes, proeftickets, monteurberichten, geblokkeerd, voertuigen, fouten, meldingen, toestand, gebruikers, gebeurtenissen, weekindeling, afwezigheid, fotos, berichten, posities, werkorders, ritten, werksoorten, regios, monteurs, organisaties CASCADE');
   tijd.zetKlok('2026-11-16T10:00'); // maandag; de eerste dag die te boeken is, is dinsdag 17 november
   const { maakApp } = await import('../src/server.js');
   const app = await maakApp();

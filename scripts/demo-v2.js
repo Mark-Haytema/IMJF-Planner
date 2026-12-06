@@ -4,7 +4,8 @@
 // werkplaats), twee actieve partners met een gebruiker en een aangemelde partner, kortingscodes, voorrijkosten op de
 // regio's, tien klanten (twee met een account) met hun fietsen, een abonnement, achttien aanvragen in alle statussen en
 // soorten (ook van een partner, met Fast Lane, met garantie en met foto's), werkplaatsfietsen in verschillende fases en
-// een garantieaanvraag. Opnieuw draaien geeft geen dubbelen: alles van dit script heeft een vaste sleutel (oud_id
+// een garantieaanvraag, en (sinds 0.22) twee monteurs met een rooster waarin de planner zelf de regio's kiest, met wachtende
+// werkorders in vier buurten buiten Amsterdam. Opnieuw draaien geeft geen dubbelen: alles van dit script heeft een vaste sleutel (oud_id
 // 'demo2-...', of het e-mailadres) en wat er al is wordt overgeslagen.
 // Alle namen zijn verzonnen en alle e-mailadressen eindigen op @example.com. De adressen bestaan echt (openbare gebouwen
 // en straten in Amsterdam, nagezocht bij PDOK) en hebben hun coördinaten erbij, zodat het script zonder internet werkt.
@@ -12,7 +13,7 @@
 // aan (zo doet de lokale testopstelling van docker-compose.lokaal.yml het). Nooit op een database met echte gegevens.
 import zlib from 'node:zlib';
 import { init, q, sluit } from '../src/db.js';
-import { hashWachtwoord } from '../src/auth.js';
+import { hashWachtwoord, nieuwToken } from '../src/auth.js';
 import { verberg } from '../src/totp.js';
 import { nu, datumPlus, weekdag } from '../src/tijd.js';
 import { vindOfMaakKlant, maakFiets, fietsenVan } from '../src/klanten.js';
@@ -20,6 +21,8 @@ import { zetWachtwoord } from '../src/accounts.js';
 import { bewaarBijlage } from '../src/opslag.js';
 import { beschikbareOpties, boekOptie } from '../src/planning.js';
 import * as A from '../src/aanvragen.js';
+import { draaiRonde } from '../src/dynamisch.js';
+import { meldWachtlijst } from '../src/automaat.js';
 
 const dbNaam = (() => { try { return new URL(process.env.DATABASE_URL || '').pathname.slice(1); } catch { return ''; } })();
 if (!/demo|test/i.test(dbNaam) && process.env.DEMO_TOEGESTAAN !== '1') {
@@ -74,7 +77,9 @@ if (!monteur) { [monteur] = await q(`INSERT INTO monteurs (organisatie_id, naam,
 for (let i = 1; i <= 14; i++) {
   const d = datumPlus(nu().datum, i);
   if ([0, 6].includes(weekdag(d))) continue;
-  if ((await q('INSERT INTO ritten (organisatie_id, datum, monteur_id) VALUES (1,$1,$2) ON CONFLICT (datum, monteur_id) DO NOTHING RETURNING id', [d, monteur.id])).length) tel('ritten');
+  // Monteur A rijdt als vanouds vaste ritten door de stad (de eerste twee regio's); de buurten daarbuiten gaan dynamisch (zie onderaan).
+  if ((await q('INSERT INTO ritten (organisatie_id, datum, monteur_id, regio_id, extra_regio_ids) VALUES (1,$1,$2,$3,$4) ON CONFLICT (datum, monteur_id) DO NOTHING RETURNING id',
+    [d, monteur.id, regios[0]?.id ?? null, regios.slice(1, 2).map(r => r.id)])).length) tel('ritten');
 }
 
 // ---- Kantoor: een planner, een beheerder met de tweede stap, en de werkplaats ------------------------------------------
@@ -264,6 +269,42 @@ if (eerder && !(await q('SELECT 1 FROM garantieaanvragen WHERE aanvraag_id=$1', 
   tel('garantieaanvragen');
 }
 
+// ---- Dynamisch plannen (0.22): de planner zet zelf een rit open waar genoeg werkorders wachten -----------------------------
+// Twee monteurs met een rooster zonder vaste regio, vier buurten buiten de stad, en werkorders die daar op een rit wachten.
+// De namen en straten zijn verzonnen; de coördinaten zijn het midden van de buurt, bij benadering (niet nagezocht).
+const BUURTEN = [
+  { naam: 'Amstelveen', postcodes: '1180-1189', postcode: '1181', plaats: 'Amstelveen', lat: 52.3030, lon: 4.8590, aantal: 6, dagen: 3 },
+  { naam: 'Diemen en Duivendrecht', postcodes: '1110-1115', postcode: '1111', plaats: 'Diemen', lat: 52.3410, lon: 4.9620, aantal: 3, dagen: 2 },
+  { naam: 'Hoofddorp', postcodes: '2130-2135', postcode: '2132', plaats: 'Hoofddorp', lat: 52.3030, lon: 4.6890, aantal: 2, dagen: 1 },
+  { naam: 'Zaandam', postcodes: '1500-1509', postcode: '1506', plaats: 'Zaandam', lat: 52.4390, lon: 4.8260, aantal: 2, dagen: 9 },
+];
+const DYN_NAMEN = ['Noor Demo', 'Ravi Voorbeeld', 'Fenna Proef', 'Joris Test', 'Mila Demo', 'Daan Voorbeeld', 'Yara Proef', 'Sem Test', 'Lotte Demo', 'Finn Voorbeeld', 'Saar Proef', 'Luuk Test', 'Evi Demo'];
+if (!(await q(`SELECT 1 FROM werkorders WHERE extern_ref LIKE 'demo2-dyn-%' LIMIT 1`)).length) {
+  for (const [naam, pincode, dagen] of [['Demo Monteur B', '2345', [1, 2, 3, 4, 5]], ['Demo Monteur C', '3456', [2, 4]]]) {
+    let [m] = await q('SELECT id FROM monteurs WHERE organisatie_id=1 AND naam=$1', [naam]);
+    if (!m) { [m] = await q('INSERT INTO monteurs (organisatie_id, naam, pincode) VALUES (1,$1,$2) RETURNING id', [naam, pincode]); tel('monteurs'); }
+    for (const dag of dagen) await q('INSERT INTO weekindeling (organisatie_id, monteur_id, weekdag, dynamisch) VALUES (1,$1,$2,true) ON CONFLICT (monteur_id, weekdag) DO NOTHING', [m.id, dag]);
+  }
+  const [reparatie] = await q(`SELECT id, duur_min FROM werksoorten WHERE organisatie_id=1 AND code='reparatie'`);
+  let nr = 0;
+  for (const b of BUURTEN) {
+    if (!(await q('SELECT 1 FROM regios WHERE organisatie_id=1 AND naam=$1', [b.naam])).length) { await q('INSERT INTO regios (organisatie_id, naam, postcodes, voorrijkosten_cent) VALUES (1,$1,$2,3495)', [b.naam, b.postcodes]); tel("regio's"); }
+    for (let i = 0; i < b.aantal; i++) {
+      const naam = DYN_NAMEN[nr % DYN_NAMEN.length]; nr++;
+      await q(
+        `INSERT INTO werkorders (organisatie_id, extern_ref, klant_naam, email, straat, huisnummer, postcode, plaats, lat, lon, werksoort_id, omschrijving, duur_min, status, token, prioriteit, aangemaakt_op)
+         VALUES (1,$1,$2,$3,'Voorbeeldstraat',$4,$5,$6,$7,$8,$9,$10,$11,'planbaar',$12,$13, now() - make_interval(days => $14, hours => $15))`,
+        [`demo2-dyn-${nr}`, naam, `dyn${nr}@example.com`, String(10 + nr), `${b.postcode}${'ABCDEFGH'[i]}${'KLMNPRST'[i]}`, b.plaats, b.lat + (i - 1) * 0.0021, b.lon + ((i * 7) % 5 - 2) * 0.0028,
+          reparatie?.id ?? null, ['Trapondersteuning valt weg', 'Remmen afstellen', 'Lekke achterband', 'Accu laadt niet', 'Versnelling hapert', 'Onderhoudsbeurt'][i % 6], reparatie?.duur_min ?? 45, nieuwToken(),
+          b.naam === 'Amstelveen' && i === 0 ? 1 : 0, b.dagen - Math.min(i, b.dagen), i]);
+      tel('wachtende werkorders');
+    }
+  }
+  // De planner kijkt één keer: Amstelveen heeft genoeg voor een rit, de andere buurten nog niet.
+  const uit = await draaiRonde(1, { aanleiding: 'hand', door: 'demo' });
+  if (uit.opengezet) { gemaakt['ritten (dynamisch opengezet)'] = uit.opengezet; await meldWachtlijst(1); }
+}
+
 const telling = Object.fromEntries((await q(`SELECT status, count(*)::int AS n FROM aanvragen WHERE oud_id LIKE 'demo2-%' GROUP BY status ORDER BY status`)).map(r => [r.status, r.n]));
 console.log(`\nToegevoegd: ${Object.entries(gemaakt).map(([k, n]) => `${n} ${k}`).join(', ') || 'niets (alles stond er al)'}.`);
 console.log(`Aanvragen van de demo per status: ${JSON.stringify(telling)}`);
@@ -277,6 +318,6 @@ Inloggen in de demo (planner gestart met PORTAAL_BRON=eigen of zonder PORTAAL_BR
   Klant              /account      sanne@example.com / demo-klant-1, emily@example.com / demo-klant-2 (Engels)
   Partner            /partner      petra@example.com / demo-partner-1 (De Ketting), lars@example.com / demo-partner-2 (Leasefiets Noord),
                                    bo@example.com / demo-partner-3 (aangemeld, nog geen rechten)
-  Monteur            /monteur      zoals in de planner (Demo Monteur A: 1234)
+  Monteur            /monteur      zoals in de planner (Demo Monteur A: 1234; B: 2345 en C: 3456 hebben een rooster zonder vaste regio)
 `);
 await sluit();
