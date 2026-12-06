@@ -1,6 +1,6 @@
 {
   "name": "imjf-planner",
-  "version": "0.12.2",
+  "version": "0.22.0",
   "description": "Eigen routeplanner voor IkMaakJeFiets: planportaal, planbord, monteur-app en track & trace",
   "type": "module",
   "private": true,
@@ -11,13 +11,16 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "demo": "node scripts/demo.js",
+    "demo2": "node scripts/demo-v2.js",
     "test": "node --test --test-concurrency=1 test/*.test.js",
     "testdag": "node scripts/testdag.js",
     "simuleer": "node scripts/simuleer.js",
     "inrichting": "node scripts/inrichting-imjf.js",
-    "belastingproef": "node scripts/belastingproef.js"
+    "belastingproef": "node scripts/belastingproef.js",
+    "proeftickets": "node scripts/proeftickets.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "express": "^4.21.2",
     "nodemailer": "^6.9.16",
     "pg": "^8.13.1"

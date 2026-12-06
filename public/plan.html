@@ -2,27 +2,37 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Afspraak plannen</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,800..900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="/stijl.css">
 </head>
-<body>
+<body class="klant">
 <main class="smal" id="app"><p class="zacht">Laden...</p></main>
 <script type="module">
 import { api, h, tokenUitPad, merk, merkKop } from '/gedeeld.js';
-import { t } from '/teksten.js';
+import { t, kopDelen } from '/teksten.js';
 const token = tokenUitPad();
 const app = document.getElementById('app');
 const huisstijl = await merk();
 let melding = null, T = t('nl');
+let keuze = null, bezig = false; // het aangetikte tijdvak ({ dag, tv }), nog niet bevestigd
 
-// Kop met rechts de knop om van taal te wisselen; de keuze geldt ook voor de e-mails.
-const kop = d => h('div', { class: 'rij tussen', style: 'align-items:flex-start' }, merkKop(huisstijl),
-  h('button', { class: 'mini', lang: d.taal === 'en' ? 'nl' : 'en', onclick: async () => { await api(`/plan/${token}/taal`, { body: { taal: d.taal === 'en' ? 'nl' : 'en' } }); laad(); } }, T('taal_wissel')));
+// Bovenbalk: logo links, rechts de knop om van taal te wisselen; de keuze geldt ook voor de e-mails.
+const donker = () => matchMedia('(prefers-color-scheme: dark)').matches;
+const kop = d => h('div', { class: 'bovenbalk' }, merkKop(huisstijl, donker()),
+  d ? h('button', { lang: d.taal === 'en' ? 'nl' : 'en', onclick: async () => { await api(`/plan/${token}/taal`, { body: { taal: d.taal === 'en' ? 'nl' : 'en' } }); laad(); } }, T('taal_wissel')) : null);
+
+// Kop in kapitalen met het laatste deel in de merkkleur.
+function accentKop(sleutel) {
+  const [begin, eind] = kopDelen(T(sleutel), T('nadruk')[sleutel] || 1);
+  return h('h1', {}, begin, begin ? ' ' : '', h('em', {}, eind));
+}
+const streep = label => (label || '').replace(' - ', ' – ');
+const wa = () => huisstijl?.whatsapp ? h('p', { class: 'onderaan' }, h('a', { class: 'knop wa', href: huisstijl.whatsapp, target: '_blank', rel: 'noopener' }, T('whatsapp'))) : null;
 
 // 'dinsdag 17 november' -> datumblokje met weekdag, dagnummer en maand
 function datumBlok(tekst) {
@@ -33,83 +43,126 @@ function datumBlok(tekst) {
 async function laad() {
   let d;
   try { d = await api(`/plan/${token}`); }
-  catch (e) { app.replaceChildren(merkKop(huisstijl), h('div', { class: 'melding fout' }, e.message)); return; }
+  catch (e) {
+    app.replaceChildren(kop(), h('div', { class: 'held' }, h('h1', {}, T('fout_titel')), h('p', { class: 'toelichting', role: 'alert' }, e.message)), wa() || '');
+    return;
+  }
   if (document.activeElement?.tagName === 'TEXTAREA') return; // niet verversen terwijl iemand typt
   T = t(d.taal);
+  keuze = null; bezig = false;
   document.documentElement.lang = d.taal === 'en' ? 'en' : 'nl';
   document.title = `${T('plan_titel')} - ${d.bedrijf}`;
-  const delen = [
-    kop(d),
-    h('h1', {}, d.afspraak ? T('afspraak_titel') : T(d.soort === 'stop' ? 'plan_titel' : `plan_titel_${d.soort}`)),
-    h('p', { class: 'zacht' }, T(d.soort === 'stop' ? 'komt_naar' : `komt_naar_${d.soort}`), h('strong', { style: 'color:var(--inkt)' }, d.adres || T('uw_adres')), '.'),
-    melding,
-  ];
+  const loopt = ['dag_gekozen', 'ingepland'].includes(d.status);
+  const adres = h('p', { class: 'adres' }, h('span', { class: 'zacht' }, T(d.soort === 'stop' ? 'komt_naar' : `komt_naar_${d.soort}`).trim()), d.adres || T('uw_adres'));
 
-  if (d.afspraak) {
-    delen.push(h('div', { class: 'kaart' },
-      h('div', { class: 'zacht klein' }, T('gepland_op')),
-      h('div', { class: 'groot-tijd hoofd' }, d.afspraak.datum_tekst),
-      h('p', {}, T('tussen'), h('strong', {}, d.afspraak.label), T('uur_later')),
-      h('div', { class: 'rij' },
+  // Het zwarte blok: de vraag, of de afspraak die al staat. Valt er niets meer te kiezen, dan zegt de kop waarom.
+  const dicht = !d.afspraak && !d.mag_kiezen ? { geannuleerd: 'kop_geannuleerd', niet_gelukt: 'kop_mislukt' }[d.status] : null;
+  const held = d.afspraak
+    ? h('div', { class: 'held' },
+      h('div', { class: 'oogje' }, T('afspraak_titel')),
+      h('h1', { class: 'datum-kop' }, h('span', { class: 'hoofd' }, d.afspraak.datum_tekst), ' ', h('em', {}, streep(d.afspraak.label))),
+      loopt ? h('p', { class: 'toelichting' }, T('tussen'), h('strong', {}, streep(d.afspraak.label)), T('uur_later')) : null,
+      h('p', { class: 'adres', style: 'margin-top:.8rem' }, d.adres || ''),
+      h('div', { class: 'knoppen' },
         h('a', { class: 'knop primair', href: `/volg/${token}` }, T('volgen')),
-        ['dag_gekozen', 'ingepland'].includes(d.status) ? h('a', { class: 'knop', href: `/api/plan/${token}/afspraak.ics` }, T('agenda')) : null,
-        d.mag_kiezen ? h('button', { class: 'gevaar', onclick: afzeggen }, T('afzeggen')) : null)));
-    if (['dag_gekozen', 'ingepland'].includes(d.status)) delen.push(opmerking(d));
-  }
+        loopt ? h('a', { class: 'knop', href: `/api/plan/${token}/afspraak.ics` }, T('agenda')) : null))
+    : dicht
+      ? h('div', { class: 'held' },
+        h('div', { class: 'oogje stil' }, T(`soort_${d.soort}`)),
+        accentKop(dicht),
+        d.status === 'niet_gelukt' ? h('p', { class: 'toelichting' }, T('contact_nieuw')) : null)
+      : h('div', { class: 'held' },
+        h('div', { class: 'oogje' }, T(`soort_${d.soort}`)),
+        accentKop(d.soort === 'stop' ? 'plan_titel' : `plan_titel_${d.soort}`),
+        adres);
 
-  if (d.status === 'adres_onbekend') {
-    delen.push(h('div', { class: 'melding let-op' }, T('adres_onbekend')));
-  } else if (d.mag_kiezen) {
-    const kaart = h('div', { class: 'kaart' }, h('h2', {}, d.afspraak ? T('verzetten') : T('kies')));
-    if (!d.dagen.length) {
+  let kaart = null;
+  if (d.status !== 'adres_onbekend' && d.mag_kiezen) {
+    kaart = h('div', { class: 'kaart' }, h('h2', {}, d.afspraak ? T('verzetten') : T('kies')));
+    if (!d.dagen.length && d.status !== 'planbaar') {
+      // Een seintje vragen kan alleen zolang er nog geen afspraak staat (zo werkt de wachtlijst); bij verzetten volstaat uitleg.
+      kaart.append(h('p', { class: 'zacht', style: 'margin:0' }, T('geen_plek_verzet')));
+    } else if (!d.dagen.length && d.dynamisch && d.op_wachtlijst) {
+      // 0.22: de planner zet per buurt zelf een rit open; de klant staat al op de lijst en krijgt vanzelf bericht.
+      kaart.append(h('p', { class: 'zacht', style: 'margin:0' }, T('per_buurt')));
+    } else if (!d.dagen.length && d.dynamisch) {
+      // Nog niet op de lijst (komt meestal bij de volgende ronde vanzelf): de klant kan het zelf alvast aanzetten.
+      kaart.append(h('p', { class: 'zacht' }, T('per_buurt')),
+        h('button', { class: 'primair', style: 'min-height:2.9rem', onclick: async () => { try { await api(`/plan/${token}/wachtlijst`, { body: { aan: true } }); } catch (e) { melding = h('div', { class: 'melding fout' }, e.message); } laad(); } }, T('seintje')));
+    } else if (!d.dagen.length) {
       kaart.append(h('p', { class: 'zacht' }, T('geen_plek'), d.op_wachtlijst ? ` ${T('seintje_aan')}` : ''),
-        h('button', { class: d.op_wachtlijst ? '' : 'primair', onclick: async () => { try { await api(`/plan/${token}/wachtlijst`, { body: { aan: !d.op_wachtlijst } }); } catch (e) { melding = h('div', { class: 'melding fout' }, e.message); } laad(); } }, d.op_wachtlijst ? T('seintje_uit') : T('seintje')));
+        h('button', { class: d.op_wachtlijst ? '' : 'primair', style: 'min-height:2.9rem', onclick: async () => { try { await api(`/plan/${token}/wachtlijst`, { body: { aan: !d.op_wachtlijst } }); } catch (e) { melding = h('div', { class: 'melding fout' }, e.message); } laad(); } }, d.op_wachtlijst ? T('seintje_uit') : T('seintje')));
     } else {
+      // Kiezen gaat in twee stappen: een tijdvak aantikken, daarna onderaan bevestigen.
+      const balk = h('div', { class: 'bevestig', 'aria-live': 'polite' });
+      const knoppen = [];
+      const toon = () => {
+        knoppen.forEach(k => k.el.setAttribute('aria-pressed', String(!!keuze && keuze.dag === k.dag && keuze.tv === k.tv)));
+        balk.replaceChildren(...(keuze ? [h('button', { class: 'primair', disabled: bezig, onclick: bevestig },
+          h('span', {}, bezig ? T('bezig') : T('bevestig_knop')), h('small', {}, `${keuze.dag.tekst}, ${streep(keuze.tv.label)}`))] : []));
+      };
+      const bevestig = async () => {
+        if (!keuze || bezig) return;
+        bezig = true; toon();
+        try {
+          await api(`/plan/${token}/kies`, { body: { datum: keuze.dag.datum, tijdvak: keuze.tv.code } });
+          melding = h('div', { class: 'melding', role: 'status' }, T('vast'));
+        } catch (e) {
+          melding = h('div', { class: 'melding fout', role: 'alert' }, e.message);
+        }
+        await laad();
+        scrollTo({ top: 0, behavior: 'smooth' });
+      };
       kaart.append(h('ul', { class: 'dagen' }, d.dagen.map(dag => h('li', { class: 'dag' },
         datumBlok(dag.tekst),
         h('div', { class: 'vakken', role: 'group', 'aria-label': dag.tekst }, d.tijdvakken.map(tv => {
           const vrij = dag.tijdvakken.includes(tv.code);
           const huidig = d.afspraak && d.afspraak.datum === dag.datum && d.afspraak.tijdvak === tv.code;
-          return h('button', { class: huidig ? 'gekozen' : '', disabled: !vrij || huidig, 'aria-label': `${dag.tekst}, ${tv.label}${huidig ? `, ${T('uw_keuze')}` : vrij ? '' : `, ${T('vol_kort')}`}`, onclick: () => kies(dag, tv) }, tv.label.replace(' - ', ' – '));
+          const el = h('button', { class: huidig ? 'gekozen' : '', disabled: !vrij || huidig, 'aria-pressed': vrij && !huidig ? 'false' : null,
+            'aria-label': `${dag.tekst}, ${tv.label}${huidig ? `, ${T('uw_keuze')}` : vrij ? '' : `, ${T('vol_kort')}`}`,
+            onclick: () => {
+              if (bezig) return;
+              keuze = keuze && keuze.dag === dag && keuze.tv === tv ? null : { dag, tv }; toon();
+              // Het gekozen tijdvak blijft zichtbaar boven de strook met de bevestigknop.
+              if (keuze) requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+            } }, streep(tv.label));
+          if (vrij && !huidig) knoppen.push({ el, dag, tv });
+          return el;
         }))))));
-      kaart.append(h('p', { class: 'zacht klein', style: 'margin:.9rem 0 0' }, T('vol')));
+      kaart.append(h('p', { class: 'zacht klein voetnoot' }, T('vol')), balk);
     }
-    delen.push(kaart);
-  } else if (d.afspraak) {
-    delen.push(h('p', { class: 'zacht klein' }, T('niet_meer')));
   }
-  if (huisstijl?.whatsapp) delen.push(h('p', { style: 'margin-top:1rem' }, h('a', { class: 'knop wa', href: huisstijl.whatsapp, target: '_blank', rel: 'noopener' }, T('whatsapp'))));
+
+  const delen = [kop(d), melding];
+  // Vóór het kiezen staat de kaart ín het zwarte blok; staat er al een afspraak, dan komt verzetten er los onder.
+  if (kaart && !d.afspraak) delen.push(h('section', { class: 'omlijst' }, held, kaart));
+  else delen.push(held);
+  if (d.status === 'adres_onbekend') delen.push(h('div', { class: 'melding let-op' }, T('adres_onbekend')));
+  if (d.afspraak && loopt) delen.push(opmerking(d));
+  if (kaart && d.afspraak) delen.push(kaart, h('div', { class: 'stil-knop' }, h('button', { class: 'gevaar', onclick: afzeggen }, T('afzeggen'))));
+  if (d.afspraak && !d.mag_kiezen) delen.push(h('p', { class: 'zacht klein', style: 'padding:0 .4rem' }, T('niet_meer')));
+  delen.push(wa());
   app.replaceChildren(...delen.filter(Boolean));
+  melding = null; // een melding hoort bij de handeling van zojuist en blijft niet hangen
 }
 
 // Opmerking voor de monteur, te wijzigen tot de monteur op pad gaat.
 function opmerking(d) {
   const veld = h('textarea', { rows: 2, maxlength: 500, placeholder: T('opmerking_hulp') });
   veld.value = d.klant_opmerking || '';
-  const knop = h('button', { onclick: async () => {
+  const knop = h('button', { style: 'min-height:2.75rem', onclick: async () => {
     try { await api(`/plan/${token}/opmerking`, { body: { tekst: veld.value } }); knop.textContent = T('opgeslagen'); setTimeout(() => { knop.textContent = T('opslaan'); }, 2000); }
-    catch (e) { melding = h('div', { class: 'melding fout' }, e.message); laad(); }
+    catch (e) { melding = h('div', { class: 'melding fout', role: 'alert' }, e.message); laad(); }
   } }, T('opslaan'));
-  return h('div', { class: 'kaart' }, h('label', { style: 'font-size:1rem;color:var(--inkt);font-weight:700' }, T('opmerking_titel'), veld), knop);
+  return h('div', { class: 'kaart' }, h('label', { style: 'font-size:1.05rem;color:var(--inkt);font-weight:800' }, T('opmerking_titel'), veld), knop);
 }
 
 async function afzeggen() {
   if (!confirm(T('afzeg_vraag'))) return;
   try {
     await api(`/plan/${token}/afzeggen`, { method: 'POST' });
-    melding = h('div', { class: 'melding' }, T('afgezegd'));
-  } catch (e) { melding = h('div', { class: 'melding fout' }, e.message); }
-  await laad();
-}
-
-async function kies(dag, tv) {
-  if (!confirm(T('bevestig', dag.tekst, tv.label))) return;
-  try {
-    await api(`/plan/${token}/kies`, { body: { datum: dag.datum, tijdvak: tv.code } });
-    melding = h('div', { class: 'melding' }, T('vast'));
-  } catch (e) {
-    melding = h('div', { class: 'melding fout' }, e.message);
-  }
+    melding = h('div', { class: 'melding', role: 'status' }, T('afgezegd'));
+  } catch (e) { melding = h('div', { class: 'melding fout', role: 'alert' }, e.message); }
   await laad();
   scrollTo({ top: 0, behavior: 'smooth' });
 }

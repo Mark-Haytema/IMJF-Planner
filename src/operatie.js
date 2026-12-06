@@ -6,6 +6,7 @@ import { nu, datumPlus, datumTekst, minTekst } from './tijd.js';
 import { ACTIEF, heropen, verdeelDag, optimaliseerRit, zetVast, beschikbareOpties } from './planning.js';
 import { stuurKlantbericht, meldKantoor } from './berichten.js';
 import { log } from './logboek.js';
+import { aandachtDynamisch, dynamischActief } from './dynamisch.js';
 
 const mist = (stop, monteur) => (stop.vaardigheden || []).filter(v => !(monteur.vaardigheden || []).includes(v));
 
@@ -106,6 +107,15 @@ export async function aandacht(orgId = 1) {
   if (lang.n) voeg('laag', 'wacht_lang', een(lang.n, '1 klant heeft na een week nog geen dag gekozen', '{n} klanten hebben na een week nog geen dag gekozen') + '.', { tab: 'werkorders', status: 'planbaar' });
   const [wl] = await q(`SELECT count(*)::int AS n FROM werkorders WHERE organisatie_id=$1 AND status='planbaar' AND wachtlijst_sinds IS NOT NULL AND wachtlijst_gemeld_op IS NULL`, [orgId]);
   if (wl.n) voeg('laag', 'wachtlijst', een(wl.n, '1 klant wacht op een vrij moment', '{n} klanten wachten op een vrij moment') + '. Zet ritten open om ruimte te maken.', { tab: 'ritten' });
+
+  // Het dynamisch openzetten (src/dynamisch.js): wat de planner niet zelf kan oplossen.
+  const dynamisch = await aandachtDynamisch(orgId).catch(() => []);
+  if (dynamisch.length || wl.n) {
+    const i = punten.findIndex(p => p.soort === 'wachtlijst');
+    // Zet de planner zelf ritten open, dan is "zet ritten open" niet meer de raad: hij doet dat zodra er genoeg wachten.
+    if (i >= 0 && await dynamischActief(orgId)) punten[i] = { ...punten[i], tekst: punten[i].tekst.replace('Zet ritten open om ruimte te maken.', 'De planner zet een rit open zodra er genoeg wachten.'), naar: { tab: 'dynamisch' } };
+  }
+  punten.push(...dynamisch);
 
   const rang = { hoog: 0, gewoon: 1, laag: 2 };
   return punten.sort((a, b) => rang[a.ernst] - rang[b.ernst]);

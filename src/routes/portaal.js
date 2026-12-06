@@ -2,7 +2,7 @@
 // Het portaal levert een gevalideerde werkorder aan en krijgt de planlink voor de klant terug.
 import { Router } from 'express';
 import { q, organisatie } from '../db.js';
-import { eisPortaal, veilig, Fout, nieuwToken, gelijk } from '../auth.js';
+import { eisPortaal, veilig, Fout, nieuwToken, gelijk, merkToegang } from '../auth.js';
 import { zoekAdres } from '../geocode.js';
 import { beschikbareOpties } from '../planning.js';
 import { planUrl, volgUrl, klantVenster, stuurKlantbericht, meldPortaal } from '../berichten.js';
@@ -132,12 +132,12 @@ portaal.delete('/werkorders/:ref', veilig(async (req, res) => {
 // hoeven te veranderen. Het antwoord is dat van de planner (met plan_url), aangevuld met een id.
 export const bumbal = Router();
 
-bumbal.use((req, _res, next) => {
+bumbal.use(merkToegang((req, _res, next) => {
   const sleutel = process.env.PORTAL_API_KEY;
   const gegeven = (req.headers.authorization || '').replace(/^Bearer\s+/i, '') || req.headers.apikey || req.headers['x-api-key'] || req.query.apiKey || '';
   if (!sleutel || !gegeven || !gelijk(gegeven, sleutel)) return next(new Fout(401, 'Ongeldige API-sleutel'));
   next();
-});
+}, 'api-sleutel'));
 
 /** Vertaalt een Bumbal-activiteit naar de velden van de planner. */
 export function vanBumbalActiviteit(a, bekendeVaardigheden = []) {

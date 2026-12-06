@@ -6,17 +6,37 @@ let vasteKlok = null;
 /** Alleen voor tests: zet de klok vast op bv. '2026-11-16T10:00'. */
 export function zetKlok(tekst) { vasteKlok = tekst; }
 
+/** Lokale datum en minuut (Europe/Amsterdam) van een tijdstip. */
+export function lokaal(moment) {
+  const delen = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(moment)).map(p => [p.type, p.value]));
+  return { datum: `${delen.year}-${delen.month}-${delen.day}`, min: Number(delen.hour) * 60 + Number(delen.minute) };
+}
+
 export function nu() {
   if (vasteKlok) {
     const [d, t] = vasteKlok.split('T');
     const [u, m] = t.split(':').map(Number);
     return { datum: d, min: u * 60 + m };
   }
-  const delen = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
-    timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(new Date()).map(p => [p.type, p.value]));
-  return { datum: `${delen.year}-${delen.month}-${delen.day}`, min: Number(delen.hour) * 60 + Number(delen.minute) };
+  return lokaal(new Date());
+}
+
+/** Het tijdstip (Date) dat bij een lokale datum en minuut hoort. */
+export function vanLokaal(datum, min = 0) {
+  const gok = new Date(`${datum}T00:00:00Z`).getTime() + min * 60_000;
+  // Het verschil tussen UTC en Amsterdam op dat moment (een of twee uur).
+  const l = lokaal(gok);
+  return new Date(gok - (new Date(`${l.datum}T00:00:00Z`).getTime() + l.min * 60_000 - gok));
+}
+
+/** Het huidige tijdstip als Date, voor tijdstempels in de database. Volgt in tests de nepklok, anders dan now(). */
+export function nuMoment() {
+  if (!vasteKlok) return new Date();
+  const n = nu();
+  return vanLokaal(n.datum, n.min);
 }
 
 export function datumPlus(datum, dagen) {
@@ -42,6 +62,17 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 export function datumTekst(datum, taal = 'nl') {
   const d = new Date(datum + 'T00:00:00Z');
   return taal === 'en' ? `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}` : `${DAGEN[d.getUTCDay()]} ${d.getUTCDate()} ${MAANDEN[d.getUTCMonth()]}`;
+}
+
+const KORT_DAG = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
+const KORT_MAAND = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+/** Een tijdstip kort en leesbaar: 'vandaag 14:05', 'gisteren 09:10' of 'wo 25 nov 16:20'. */
+export function momentTekst(moment) {
+  const l = lokaal(moment), n = nu();
+  if (l.datum === n.datum) return `vandaag ${minTekst(l.min)}`;
+  if (l.datum === datumPlus(n.datum, -1)) return `gisteren ${minTekst(l.min)}`;
+  const d = new Date(l.datum + 'T00:00:00Z');
+  return `${KORT_DAG[d.getUTCDay()]} ${d.getUTCDate()} ${KORT_MAAND[d.getUTCMonth()]} ${minTekst(l.min)}`;
 }
 
 /** Paaszondag volgens de Gregoriaanse rekenregel. */

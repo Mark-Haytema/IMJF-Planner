@@ -1,10 +1,11 @@
-// Wat de planner zelf bijhoudt: ritten openzetten volgens de vaste weekindeling,
-// en klanten op de wachtlijst een seintje geven zodra er plek is.
+// Wat de planner zelf bijhoudt: ritten openzetten (volgens vaste regels in het rooster, en sinds 0.22 dynamisch: zie
+// src/dynamisch.js), en klanten op de wachtlijst een seintje geven zodra er plek is.
 import { q, organisatie } from './db.js';
 import { nu, datumPlus, weekdag, feestdag } from './tijd.js';
 import { beschikbareOpties } from './planning.js';
 import { stuurKlantbericht } from './berichten.js';
 import { log } from './logboek.js';
+import { draaiRonde, naWijziging } from './dynamisch.js';
 
 export async function isAfwezig(monteurId, datum) {
   const [{ n }] = await q('SELECT count(*)::int AS n FROM afwezigheid WHERE monteur_id=$1 AND $2::date BETWEEN van AND tot', [monteurId, datum]);
@@ -12,14 +13,15 @@ export async function isAfwezig(monteurId, datum) {
 }
 
 /**
- * Zet ritten open volgens de vaste weekindeling, van morgen tot het ingestelde aantal weken vooruit.
+ * Zet ritten open volgens de vaste regels in het rooster (een monteur die op een weekdag altijd dezelfde regio rijdt), van
+ * morgen tot het ingestelde aantal weken vooruit. Werkdagen waarop de planner zelf de regio kiest (`dynamisch`) doen hier niet mee.
  * Feestdagen en dagen waarop de monteur afwezig is worden overgeslagen; bestaande ritten blijven ongemoeid.
  */
 export async function vulWeekindeling(orgId = 1) {
   const o = await organisatie(orgId);
   const weken = o.instellingen.weken_vooruit;
   if (!(weken > 0)) return 0;
-  const regels = await q('SELECT w.* FROM weekindeling w JOIN monteurs m ON m.id = w.monteur_id WHERE w.organisatie_id=$1 AND m.actief', [orgId]);
+  const regels = await q('SELECT w.* FROM weekindeling w JOIN monteurs m ON m.id = w.monteur_id WHERE w.organisatie_id=$1 AND m.actief AND NOT w.dynamisch', [orgId]);
   if (!regels.length) return 0;
   const vandaag = nu().datum;
   const dicht = new Set((await q('SELECT datum FROM geblokkeerd WHERE organisatie_id=$1 AND datum >= $2', [orgId, vandaag])).map(x => x.datum));
@@ -46,7 +48,8 @@ export async function meldWachtlijst(orgId = 1) {
   let gemeld = 0;
   for (const wo of wachtenden) {
     if (!(await beschikbareOpties(wo)).length) continue;
-    await q('UPDATE werkorders SET wachtlijst_gemeld_op=now() WHERE id=$1', [wo.id]);
+    // Lopen er twee rondes tegelijk, dan stuurt alleen de eerste het bericht.
+    if (!(await q('UPDATE werkorders SET wachtlijst_gemeld_op=now() WHERE id=$1 AND wachtlijst_gemeld_op IS NULL RETURNING id', [wo.id])).length) continue;
     await stuurKlantbericht(wo, 'plek');
     await log(wo.id, 'Seintje gestuurd: er is plek vrijgekomen');
     gemeld++;
@@ -54,11 +57,24 @@ export async function meldWachtlijst(orgId = 1) {
   return gemeld;
 }
 
-/** Beide na elkaar; gebruikt door de uurronde en na wijzigingen in ritten of weekindeling. */
-export async function werkPlanningBij(orgId = 1) {
+/**
+ * Alles na elkaar: de vaste ritten, een seintje voor wie nu kan kiezen, het dynamisch openzetten en dan nog een keer de
+ * seintjes. Gebruikt door de uurronde (aanleiding 'uur') en na wijzigingen in ritten, rooster of afwezigheid ('wijziging').
+ * `ritten` telt de ritten uit vaste regels, `opengezet` de ritten die de planner zelf opende.
+ */
+export async function werkPlanningBij(orgId = 1, aanleiding = 'uur') {
   const ritten = await vulWeekindeling(orgId);
-  const seintjes = await meldWachtlijst(orgId);
-  return { ritten, seintjes };
+  let seintjes = await meldWachtlijst(orgId);
+  let dynamisch = null;
+  try {
+    dynamisch = aanleiding === 'wijziging' ? await naWijziging(orgId) : await draaiRonde(orgId, { aanleiding });
+  } catch (e) {
+    console.error('Dynamisch openzetten mislukt:', e.message);
+    await q('INSERT INTO fouten (plek, tekst, detail) VALUES ($1,$2,$3)', ['dynamisch openzetten', String(e.message).slice(0, 500), String(e.stack || '').slice(0, 4000)]).catch(() => {});
+  }
+  if (dynamisch?.opengezet && dynamisch.seintjes == null) seintjes += await meldWachtlijst(orgId);
+  else if (dynamisch?.seintjes) seintjes += dynamisch.seintjes;
+  return { ritten, seintjes, opengezet: dynamisch?.opengezet || 0, dynamisch };
 }
 
 /** ISO-weeknummer (week 1 bevat de eerste donderdag van het jaar), voor ritten die om de week rijden. */

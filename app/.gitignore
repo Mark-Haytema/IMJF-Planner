@@ -1,0 +1,18 @@
+# Wat bij het bouwen ontstaat en niet in de repository hoort
+node_modules
+bouw
+*.ipa
+*.dSYM.zip
+*.xcarchive
+fastlane/report.xml
+fastlane/README.md
+vendor/bundle
+.bundle
+
+# Geheimen: nooit in de repository
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+*.certSigningRequest
+controle/uitvoer

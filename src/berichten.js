@@ -8,6 +8,16 @@ export function basisUrl() {
   if (process.env.REPLIT_DEV_DOMAIN) return `https://${process.env.REPLIT_DEV_DOMAIN}`;
   return `http://localhost:${process.env.PORT || 3000}`;
 }
+/**
+ * De voornaam voor de aanhef ("Hoi Nina,"), zoals in alle mails van IkMaakJeFiets. Een aanspreekvorm vooraan
+ * ("Dhr. Jansen", "Fam. de Vries") geeft geen voornaam: dan de hele naam, zodat er nooit "Hoi Dhr.," staat.
+ */
+export function voornaam(naam) {
+  const n = String(naam || '').trim().replace(/\s+/g, ' ');
+  if (!n) return '';
+  if (/^(dhr|mevr|mw|mr|mrs|ms|fam|familie|de heer|mevrouw|heer|ir|dr|drs|prof)\b\.?/i.test(n)) return n;
+  return n.split(' ')[0];
+}
 export const planUrl = wo => `${basisUrl()}/plan/${wo.token}`;
 export const volgUrl = wo => `${basisUrl()}/volg/${wo.token}`;
 
@@ -23,32 +33,44 @@ export function klantVenster(wo, inst) {
 /** Zwart of wit, wat het best leesbaar is op de gegeven achtergrondkleur. */
 export function tekstOp(kleur) {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(kleur.slice(i, i + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? '#1F1F1F' : '#FFFFFF';
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? '#1F1F1F' : '#FFFFFF';
 }
 
-const KNOP_EN = { afgerond: 'Leave a rating', herinnering: 'Schedule appointment', gewijzigd: 'Follow the mechanic', vertraging: 'Follow the mechanic', afgezegd: 'Pick a new moment', planlink: 'Schedule appointment', plek: 'Pick a day', bevestiging: 'View or reschedule', tijdvak: 'Follow the mechanic', onderweg: 'Follow the mechanic' };
-const KNOP = { afgerond: 'Beoordeling geven', herinnering: 'Afspraak plannen', gewijzigd: 'Monteur volgen', plek: 'Dag kiezen', vertraging: 'Monteur volgen', afgezegd: 'Nieuw moment kiezen', planlink: 'Afspraak plannen', bevestiging: 'Afspraak bekijken of verzetten', tijdvak: 'Monteur volgen', onderweg: 'Monteur volgen' };
+// Bij ophalen en terugbrengen volgt de klant de bus, niet de monteur: stuurKlantbericht geeft dan soort 'volg_bus' mee.
+const KNOP_EN = { volg_bus: 'Follow our van',  aanvraag: 'View your request', account: 'Continue', afgerond: 'Leave a rating', herinnering: 'Schedule appointment', gewijzigd: 'Follow the mechanic', vertraging: 'Follow the mechanic', afgezegd: 'Pick a new moment', planlink: 'Schedule appointment', plek: 'Pick a day', wacht: 'View your appointment', bevestiging: 'View or reschedule', tijdvak: 'Follow the mechanic', onderweg: 'Follow the mechanic' };
+const KNOP = { volg_bus: 'Volg onze bus', partner: 'Werkorder bekijken', aanvraag: 'Aanvraag bekijken', account: 'Verder gaan', afgerond: 'Beoordeling geven', herinnering: 'Afspraak plannen', gewijzigd: 'Monteur volgen', plek: 'Dag kiezen', wacht: 'Afspraak bekijken', vertraging: 'Monteur volgen', afgezegd: 'Nieuw moment kiezen', planlink: 'Afspraak plannen', bevestiging: 'Afspraak bekijken of verzetten', tijdvak: 'Monteur volgen', onderweg: 'Monteur volgen' };
 
-/** Dezelfde tekst als opgemaakte e-mail in de huisstijl; de link wordt een knop. */
+/** Dezelfde tekst als opgemaakte e-mail in de huisstijl van de schermen: een zwart blok met het logo en het
+ *  onderwerp in kapitalen, de tekst in een witte kaart, en de link als oranje pilknop.
+ *  Alles met inline-stijlen en een tabel, omdat mailprogramma's weinig anders begrijpen. Webletters laden daar
+ *  meestal niet; de kop valt dan terug op een smalle, vette systeemletter. */
 export function alsHtml(soort, onderwerp, tekst, o, taal = 'nl') {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const kleur = o.instellingen.merkkleur, op = tekstOp(kleur);
-  const link = tekst.match(/https?:\/\/\S+/)?.[0];
+  const letter = "'Plus Jakarta Sans',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  const kopletter = "'Archivo','Arial Narrow','Helvetica Neue',Helvetica,Arial,sans-serif";
+  // Alleen een link naar onze eigen site wordt de knop. Een ander adres dat in de tekst terecht is gekomen (bijvoorbeeld
+  // via een veld dat een buitenstaander invult) blijft gewone tekst en krijgt nooit onze knop.
+  const link = (tekst.match(/https?:\/\/\S+/g) || []).find(l => l.startsWith(`${basisUrl()}/`));
   const alineas = tekst.split(/\n{2,}/).map(a => a.trim()).filter(Boolean).map(a => {
     const zonder = link ? a.replace(link, '').trim() : a;
     const p = zonder ? `<p style="margin:0 0 16px">${esc(zonder).replace(/\n/g, '<br>')}</p>` : '';
-    const knop = link && a.includes(link) ? `<p style="margin:0 0 20px"><a href="${esc(link)}" style="display:inline-block;background:${kleur};color:${op};font-weight:700;text-decoration:none;padding:12px 22px;border-radius:8px">${(taal === 'en' ? KNOP_EN : KNOP)[soort] || (taal === 'en' ? 'Open' : 'Openen')}</a></p>` : '';
+    const knop = link && a.includes(link) ? `<p style="margin:4px 0 22px"><a href="${esc(link)}" style="display:inline-block;background:${kleur};color:${op};font-weight:700;font-size:16px;text-decoration:none;padding:14px 28px;border-radius:999px">${(taal === 'en' ? KNOP_EN : KNOP)[soort] || (taal === 'en' ? 'Open' : 'Openen')}</a></p>` : '';
     return p + knop;
   }).join('');
-  const kop = o.instellingen.logo_url ? `<img src="${esc(o.instellingen.logo_url)}" alt="${esc(o.naam)}" height="32" style="display:block;border:0">` : `<span style="font-size:18px;font-weight:800;color:#1F1F1F">${esc(o.naam)}</span>`;
-  return `<!doctype html><html lang="${taal === 'en' ? 'en' : 'nl'}"><body style="margin:0;background:#F3F4F5;font-family:'Plus Jakarta Sans',-apple-system,'Segoe UI',Roboto,sans-serif;color:#1F1F1F;font-size:16px;line-height:1.5">
-<div style="max-width:560px;margin:0 auto;padding:24px 16px">
-<div style="background:#FFFFFF;border-radius:12px;overflow:hidden;border:1px solid #E4E6E9">
-<div style="height:6px;background:${kleur}"></div>
-<div style="padding:24px 28px 8px">${kop}<h1 style="font-size:22px;line-height:1.25;margin:20px 0 16px;font-weight:800">${esc(onderwerp)}</h1>${alineas}</div>
-</div>
-<p style="font-size:13px;color:#6B7076;margin:16px 4px 0">${taal === 'en' ? `You are receiving this message because you have an appointment with ${esc(o.naam)}.` : `Je krijgt dit bericht omdat je een afspraak hebt bij ${esc(o.naam)}.`}</p>
-</div></body></html>`;
+  // Het logo staat op zwart: het eigen logo uit Instellingen als dat er is, anders het meegeleverde lichte logo (PNG, want SVG werkt in veel mailprogramma's niet).
+  const logo = o.instellingen.logo_url || `${basisUrl()}/logo-donker.png`;
+  const kop = `<img src="${esc(logo)}" alt="${esc(o.naam)}" height="40" style="display:block;border:0;height:40px;width:auto;color:#FFFFFF;font-family:${letter};font-size:18px;font-weight:800">`;
+  return `<!doctype html><html lang="${taal === 'en' ? 'en' : 'nl'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"></head>
+<body style="margin:0;padding:0;background:#F6F5F3;font-family:${letter};color:#141414;font-size:16px;line-height:1.55">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F5F3"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+<tr><td style="background:#141414;border-radius:24px 24px 0 0;padding:28px 28px 26px">${kop}
+<div style="height:3px;width:44px;background:${kleur};border-radius:2px;margin:22px 0 14px;font-size:0;line-height:0">&nbsp;</div>
+<h1 style="margin:0;color:#FFFFFF;font-family:${kopletter};font-stretch:78%;font-size:30px;line-height:1.05;font-weight:900;text-transform:uppercase">${esc(onderwerp)}</h1></td></tr>
+<tr><td style="background:#FFFFFF;border:1px solid #E6E3DE;border-top:0;border-radius:0 0 24px 24px;padding:26px 28px 10px">${alineas}</td></tr>
+<tr><td style="padding:16px 8px 0;font-size:13px;line-height:1.5;color:#66635E">${soort === 'partner' ? `Je krijgt dit bericht vanwege een werkorder van je organisatie bij ${esc(o.naam)}.` : soort === 'aanvraag' ? (taal === 'en' ? `You are receiving this message because of a repair request with ${esc(o.naam)}.` : `Je krijgt dit bericht vanwege een reparatieaanvraag bij ${esc(o.naam)}.`) : taal === 'en' ? `You are receiving this message because you have an appointment with ${esc(o.naam)}.` : `Je krijgt dit bericht omdat je een afspraak hebt bij ${esc(o.naam)}.`}</td></tr>
+</table></td></tr></table></body></html>`;
 }
 
 let transport;
@@ -59,37 +81,50 @@ export async function mailer() {
 }
 
 /** De berichten in het Engels, voor klanten die hun pagina op Engels hebben gezet. */
+// Hoe we het bezoek in het Engels noemen, per soort werk (zoals WAT hieronder voor het Nederlands).
+const WAT_EN = {
+  stop: { bezoek: "our mechanic's visit", komt: 'Our mechanic will arrive', loopt: 'Our mechanic is running behind schedule', onderweg: 'Our mechanic is now on the way to you', volg: 'Follow the mechanic live', klaar: 'The job is done' },
+  ophalen: { bezoek: 'collecting your bike', komt: 'We will collect your bike', loopt: 'We are running a little late collecting your bike', onderweg: 'We are on our way to collect your bike', volg: 'Follow our van live', klaar: 'We have collected your bike' },
+  afleveren: { bezoek: 'bringing your bike back', komt: 'We will bring your bike back', loopt: 'We are running a little late bringing your bike back', onderweg: 'We are on our way with your bike', volg: 'Follow our van live', klaar: 'Your bike is back home' },
+};
+
 function tekstVoorEn(soort, wo, o, extra) {
-  const groet = `Dear ${wo.klant_naam || 'customer'},`;
+  const w = WAT_EN[wo.soort] || WAT_EN.stop, bezoek = w.bezoek, monteur = w === WAT_EN.stop;
+  const groet = `Hi ${voornaam(wo.klant_naam) || 'there'},`;
   const slot = `\n\nKind regards,\n${o.naam}`;
   const tv = o.instellingen.tijdvakken.find(t => t.code === wo.tijdvak_code);
   const dag = extra.datum ? datumTekst(extra.datum, 'en') : '';
   const rond = () => minTekst(Math.ceil(wo.eta_min / 5) * 5);
   switch (soort) {
     case 'planlink':
-      return ['Schedule your appointment', `${groet}\n\nYour repair request has been approved. Pick a day and time slot for our mechanic's visit:\n${planUrl(wo)}${slot}`];
+      if (wo.soort === 'afleveren' && wo.aanvraag_id) return ['Your bike is ready: choose when we bring it back', `${groet}\n\nGood news: your bike is ready. Pick a day and time slot for ${bezoek}:\n${planUrl(wo)}${slot}`];
+      return ['Schedule your appointment', `${groet}\n\nYour repair request has been approved. Pick a day and time slot for ${bezoek}:\n${planUrl(wo)}${slot}`];
     case 'herinnering':
-      return ['Reminder: schedule your appointment', `${groet}\n\nYou have not yet picked a moment for our mechanic's visit. It only takes a minute:\n${planUrl(wo)}\n\nNo longer needed? Then there is nothing you need to do.${slot}`];
+      return ['Reminder: schedule your appointment', `${groet}\n\nYou have not yet picked a moment for ${bezoek}. It only takes a minute:\n${planUrl(wo)}\n\nNo longer needed? Then there is nothing you need to do.${slot}`];
     case 'gewijzigd': {
       const v = klantVenster(wo, o.instellingen);
-      return [`New time window: our mechanic will arrive on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}`, `${groet}\n\nThe schedule has changed. Our mechanic now expects to arrive on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}. Apologies for the inconvenience.\n\nFollow the mechanic live:\n${volgUrl(wo)}${slot}`];
+      return [`New time window: ${w.komt.charAt(0).toLowerCase()}${w.komt.slice(1)} on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}`, `${groet}\n\nThe schedule has changed. ${w.komt} on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}. Apologies for the inconvenience.\n\n${w.volg}:\n${volgUrl(wo)}${slot}`];
     }
     case 'plek':
-      return ['A time slot has opened up', `${groet}\n\nYou asked us to let you know when a slot became available in your area. You can now pick a day:\n${planUrl(wo)}${slot}`];
+      return ['A time slot has opened up', `${groet}\n\nGood news: we now have room in your area. Pick a day and time slot for ${bezoek}:\n${planUrl(wo)}${slot}`];
+    case 'wacht':
+      // The planner opens a route per neighbourhood (src/dynamisch.js): nothing to choose yet.
+      if (wo.soort === 'afleveren' && wo.aanvraag_id) return ['Your bike is ready', `${groet}\n\nGood news: your bike is ready. We plan our routes per neighbourhood. As soon as a route opens in your area you will get a message from us, and you can pick a day and time slot yourself. There is nothing you need to do right now.${slot}`];
+      return ['Your request has been approved', `${groet}\n\nYour repair request has been approved. We plan our routes per neighbourhood. As soon as a route opens in your area you will get a message from us, and you can pick a day and time slot for ${bezoek} yourself. There is nothing you need to do right now.${slot}`];
     case 'bevestiging':
-      return [`Appointment confirmed: ${dag}`, `${groet}\n\nYour appointment is scheduled for ${dag}, between ${tv?.label}.\nThe day before the visit you will receive a more precise one-hour window.\n\nView or reschedule your appointment:\n${planUrl(wo)}${slot}`];
+      return [`Appointment confirmed: ${dag}`, `${groet}\n\nYour appointment for ${bezoek} is scheduled for ${dag}, between ${tv?.label}.\nThe day before the visit you will receive a more precise one-hour window.\n\nView or reschedule your appointment:\n${planUrl(wo)}${slot}`];
     case 'tijdvak': {
       const v = klantVenster(wo, o.instellingen);
-      return [`Our mechanic will arrive on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}`, `${groet}\n\nOur mechanic expects to arrive on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}. This window may still shift a little on the day itself.\n\nFollow the mechanic live:\n${volgUrl(wo)}${slot}`];
+      return [`${w.komt} on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}`, `${groet}\n\n${w.komt} on ${dag} between ${minTekst(v.van)} and ${minTekst(v.tot)}. This window may still shift a little on the day itself.\n\n${w.volg}:\n${volgUrl(wo)}${slot}`];
     }
     case 'vertraging':
-      return [`Our mechanic is running a little late: around ${rond()}`, `${groet}\n\nOur mechanic is running behind schedule. We now expect to arrive around ${rond()}. Apologies for the inconvenience.\n\nFollow the mechanic live:\n${volgUrl(wo)}${slot}`];
+      return [`${monteur ? 'Our mechanic is' : 'We are'} running a little late: around ${rond()}`, `${groet}\n\n${w.loopt}. We now expect to arrive around ${rond()}. Apologies for the inconvenience.\n\n${w.volg}:\n${volgUrl(wo)}${slot}`];
     case 'afgezegd':
       return ['Your appointment has been cancelled', `${groet}\n\nYour appointment on ${dag} has been cancelled. You can pick a new moment whenever it suits you:\n${planUrl(wo)}${slot}`];
     case 'afgerond':
-      return [`Thank you for choosing ${o.naam}`, `${groet}\n\nThe job is done. Thank you for choosing us!\n\nWe would love to hear how it went. Leaving a rating takes half a minute:\n${volgUrl(wo)}${slot}`];
+      return [`Thank you for choosing ${o.naam}`, `${groet}\n\n${w.klaar}. Thank you for choosing us!\n\nWe would love to hear how it went. Leaving a rating takes half a minute:\n${volgUrl(wo)}${slot}`];
     case 'onderweg':
-      return ['Our mechanic is on the way', `${groet}\n\nOur mechanic is now on the way to you. Follow live:\n${volgUrl(wo)}${slot}`];
+      return [monteur ? 'Our mechanic is on the way' : 'We are on our way', `${groet}\n\n${w.onderweg}. ${w.volg}:\n${volgUrl(wo)}${slot}`];
     default:
       return [soort, ''];
   }
@@ -104,7 +139,7 @@ const WAT = {
 
 function tekstVoor(soort, wo, o, extra) {
   if (wo.taal === 'en') return tekstVoorEn(soort, wo, o, extra);
-  const groet = `Hoi ${wo.klant_naam || 'daar'},`;
+  const groet = `Hoi ${voornaam(wo.klant_naam) || 'daar'},`;
   const slot = `\n\nGroet,\n${o.naam}`;
   const tv = o.instellingen.tijdvakken.find(t => t.code === wo.tijdvak_code);
   const w = WAT[wo.soort] || WAT.stop;
@@ -112,13 +147,19 @@ function tekstVoor(soort, wo, o, extra) {
   const rond = () => minTekst(Math.ceil(wo.eta_min / 5) * 5);
   switch (soort) {
     case 'planlink':
+      // Terugbrengen na een reparatie in de werkplaats: dit is ook het bericht dat de fiets klaar is (een aparte mail "klaar" komt er dan niet).
+      if (wo.soort === 'afleveren' && wo.aanvraag_id) return ['Je fiets is klaar: kies wanneer we hem terugbrengen', `${groet}\n\nGoed nieuws: je fiets is klaar. Je kunt nu zelf een dag en tijdvak kiezen voor ${w.bezoek}:\n${planUrl(wo)}${slot}`];
       return ['Plan jouw afspraak eenvoudig in!', `${groet}\n\nJe kunt nu zelf een dag en tijdvak kiezen voor ${w.bezoek}:\n${planUrl(wo)}${slot}`];
     case 'herinnering':
       return ['Herinnering: plan nu je afspraak!', `${groet}\n\nJe hebt nog geen moment gekozen voor ${w.bezoek}. Kiezen kan in een minuut:\n${planUrl(wo)}\n\nKomt het niet meer uit? Dan hoef je niets te doen.${slot}`];
     case 'plek':
-      return ['Er is plek vrijgekomen', `${groet}\n\nJe vroeg om een seintje zodra er bij jou in de buurt een moment vrij is. Je kunt nu een dag kiezen:\n${planUrl(wo)}${slot}`];
+      return ['Er is plek vrijgekomen', `${groet}\n\nGoed nieuws: er is bij jou in de buurt plek. Je kunt nu zelf een dag en tijdvak kiezen voor ${w.bezoek}:\n${planUrl(wo)}${slot}`];
+    case 'wacht':
+      // De planner zet per buurt een rit open (src/dynamisch.js): er valt nu nog niets te kiezen.
+      if (wo.soort === 'afleveren' && wo.aanvraag_id) return ['Je fiets is klaar', `${groet}\n\nGoed nieuws: je fiets is klaar. We plannen onze ritten per buurt. Zodra er bij jou in de buurt een rit open gaat, krijg je een bericht van ons en kies je zelf een dag en tijdvak. Je hoeft nu niets te doen.${slot}`];
+      return ['Je aanvraag is goedgekeurd', `${groet}\n\nJe aanvraag is goedgekeurd. We plannen onze ritten per buurt. Zodra er bij jou in de buurt een rit open gaat, krijg je een bericht van ons en kies je zelf een dag en tijdvak voor ${w.bezoek}. Je hoeft nu niets te doen.${slot}`];
     case 'bevestiging':
-      return [`Bevestiging van jouw afspraak: ${dag}`, `${groet}\n\nJe afspraak staat gepland op ${dag}, tussen ${tv?.label}.\nDe dag ervoor krijg je een nauwkeuriger tijdvak van een uur.\n\nAfspraak bekijken of verzetten:\n${planUrl(wo)}${slot}`];
+      return [`Bevestiging van jouw afspraak: ${dag}`, `${groet}\n\nJe afspraak voor ${w.bezoek} staat gepland op ${dag}, tussen ${tv?.label}.\nDe dag ervoor krijg je een nauwkeuriger tijdvak van een uur.\n\nAfspraak bekijken of verzetten:\n${planUrl(wo)}${slot}`];
     case 'tijdvak': {
       const v = klantVenster(wo, o.instellingen);
       return [`${w.komt} ${dag} tussen ${minTekst(v.van)} en ${minTekst(v.tot)}`, `${groet}\n\n${w.komt} ${dag} tussen ${minTekst(v.van)} en ${minTekst(v.tot)}. Dit tijdvak kan op de dag zelf nog iets verschuiven.\n\n${w.volg}:\n${volgUrl(wo)}${slot}`];
@@ -140,9 +181,19 @@ function tekstVoor(soort, wo, o, extra) {
   }
 }
 
-/** Slaat het bericht altijd op en verstuurt het als SMTP is ingesteld. Gooit nooit een fout. */
+const VOLG_KNOP = ['gewijzigd', 'vertraging', 'tijdvak', 'onderweg'];
+
+/**
+ * Slaat het bericht altijd op en verstuurt het als SMTP is ingesteld. Gooit nooit een fout.
+ * Een 'planlink' wordt 'wacht' als de klant nu niets kan kiezen en de planner zelf ritten openzet (src/dynamisch.js).
+ */
 export async function stuurKlantbericht(wo, soort, extra = {}) {
   try {
+    if (soort === 'planlink') {
+      // Pas hier geladen: dynamisch.js gebruikt zelf (via de wachtlijst) deze module.
+      soort = await (await import('./dynamisch.js')).planlinkOfWacht(wo).catch(e => { console.error('Planlink of wachten:', e.message); return 'planlink'; });
+      if (!soort) return;
+    }
     const o = await organisatie(wo.organisatie_id);
     wo = await metSoort(wo);
     const [onderwerp, tekst] = tekstVoor(soort, wo, o, extra);
@@ -152,7 +203,7 @@ export async function stuurKlantbericht(wo, soort, extra = {}) {
       const t = await mailer();
       if (t) {
         try {
-          await t.sendMail({ from: process.env.MAIL_FROM || o.naam, to: wo.email, subject: onderwerp, text: tekst, html: alsHtml(soort, onderwerp, tekst, o, wo.taal) });
+          await t.sendMail({ from: process.env.MAIL_FROM || o.naam, to: wo.email, subject: onderwerp, text: tekst, html: alsHtml(VOLG_KNOP.includes(soort) && wo.soort && wo.soort !== 'stop' ? 'volg_bus' : soort, onderwerp, tekst, o, wo.taal) });
           status = 'verzonden';
         } catch (e) { status = `mislukt: ${e.message}`.slice(0, 200); }
       }
@@ -177,8 +228,10 @@ export async function meldPortaal(woId, poging = 1) {
     const v = klantVenster(wo, o.instellingen);
     const body = JSON.stringify({
       referentie: wo.extern_ref, status: wo.status, datum: wo.datum, tijdvak: wo.tijdvak_code,
+      // Het tijdvak dat de klant koos als tijden, zodat het portaal het kan tonen zonder de codes van de planner te kennen.
+      tijdvak_van: wo.rit_id && wo.venster_van != null ? minTekst(wo.venster_van) : null, tijdvak_tot: wo.rit_id && wo.venster_tot != null ? minTekst(wo.venster_tot) : null,
       verwacht_van: v ? minTekst(v.van) : null, verwacht_tot: v ? minTekst(v.tot) : null,
-      reden: wo.afmeld_reden, notitie: wo.monteur_notitie, beoordeling: wo.beoordeling, beoordeling_tekst: wo.beoordeling_tekst, volg_url: volgUrl(wo),
+      reden: wo.afmeld_reden, notitie: wo.monteur_notitie, beoordeling: wo.beoordeling, beoordeling_tekst: wo.beoordeling_tekst, volg_url: volgUrl(wo), plan_url: planUrl(wo),
     });
     const headers = { 'Content-Type': 'application/json' };
     if (process.env.PORTAL_WEBHOOK_SECRET) headers['X-Planner-Signature'] = crypto.createHmac('sha256', process.env.PORTAL_WEBHOOK_SECRET).update(body).digest('hex');
@@ -234,7 +287,7 @@ export function waLink(nummer, tekst = '') {
 /** Het bericht dat bij de huidige stand van de werkorder hoort, als WhatsApp-link naar de klant. */
 export async function waLinkVoorStand(wo, datum) {
   const soort = { planbaar: 'planlink', dag_gekozen: 'bevestiging', ingepland: 'tijdvak', onderweg: 'onderweg', afgerond: 'afgerond' }[wo.status];
-  if (!soort || !waNummer(wo.telefoon)) return null;
+  if (!soort || !waNummer(wo.telefoon) || !(await magWhatsapp(wo))) return null;
   const o = await organisatie(wo.organisatie_id);
   try { return waLink(wo.telefoon, tekstVoor(soort, await metSoort(wo), o, { datum })[1]); } catch { return null; }
 }
@@ -249,24 +302,44 @@ export function sjabloonVariabelen(soort, wo, o, extra = {}) {
   const tv = o.instellingen.tijdvakken.find(t => t.code === wo.tijdvak_code), w = WAT[wo.soort] || WAT.stop;
   const v = wo.gepland_aankomst_min != null ? klantVenster(wo, o.instellingen) : null;
   return {
-    naam: wo.klant_naam || 'daar', bedrijf: o.naam, wat: w.bezoek, referentie: wo.extern_ref,
-    link: ['planlink', 'herinnering', 'plek', 'bevestiging', 'afgezegd'].includes(soort) ? planUrl(wo) : volgUrl(wo),
+    naam: voornaam(wo.klant_naam) || 'daar', bedrijf: o.naam, wat: w.bezoek, referentie: wo.extern_ref,
+    link: ['planlink', 'herinnering', 'plek', 'wacht', 'bevestiging', 'afgezegd'].includes(soort) ? planUrl(wo) : volgUrl(wo),
     datum: extra.datum ? datumTekst(extra.datum, wo.taal) : '', tijdvak: tv?.label || '',
     van: v ? minTekst(v.van) : '', tot: v ? minTekst(v.tot) : '', tijd: wo.eta_min != null ? minTekst(Math.ceil(wo.eta_min / 5) * 5) : '',
   };
 }
 
+/**
+ * Mag de planner deze klant voor deze werkorder via WhatsApp benaderen? Het portaal geeft de toestemming van de klant mee
+ * (kolom whatsapp_toestemming, sinds 0.16); zonder die informatie geldt wat altijd gold: ja.
+ * Er wordt op de referentie gekeken en niet alleen op deze rij: wordt een bezoek opnieuw gepland, dan krijgt de oude
+ * werkorder een volgnummer achter de referentie ("4821~1") en komt er een nieuwe rij; ook die mag dan niet.
+ */
+export async function magWhatsapp(wo) {
+  if (wo?.whatsapp_toestemming === false) return false;
+  if (!wo?.extern_ref) return true;
+  const [r] = await q(`SELECT 1 AS nee FROM werkorders WHERE organisatie_id=$1 AND split_part(extern_ref, '~', 1) = $2 AND NOT whatsapp_toestemming LIMIT 1`,
+    [wo.organisatie_id ?? 1, String(wo.extern_ref).split('~')[0]]);
+  return !r;
+}
+
 async function stuurWhatsapp(wo, soort, onderwerp, tekst, o, extra) {
   // Rechtstreeks via WATI, als dat is ingesteld en er voor dit soort bericht een sjabloon is gekozen.
   const sjabloon = o?.instellingen.whatsapp_sjablonen?.[wo.taal === 'en' ? `${soort}_en` : soort] || o?.instellingen.whatsapp_sjablonen?.[soort];
-  if (!process.env.WHATSAPP_WEBHOOK_URL && watiAan() && sjabloon && waNummer(wo.telefoon)) {
+  const viaWati = !process.env.WHATSAPP_WEBHOOK_URL && watiAan() && sjabloon && waNummer(wo.telefoon);
+  // Zou er een bericht uitgaan, maar gaf de klant in het portaal geen toestemming voor WhatsApp? Dan niet; wel terug te zien onder Klantberichten.
+  if ((viaWati || (process.env.WHATSAPP_WEBHOOK_URL && waNummer(wo.telefoon))) && !(await magWhatsapp(wo))) {
+    await q('INSERT INTO berichten (werkorder_id, soort, aan, onderwerp, tekst, status) VALUES ($1,$2,$3,$4,$5,$6)', [wo.id, 'whatsapp', waNummer(wo.telefoon), `${soort}: ${onderwerp}`, tekst, 'niet verzonden (geen toestemming voor WhatsApp)']);
+    return;
+  }
+  if (viaWati) {
     const uit = await stuurWati(waNummer(wo.telefoon), sjabloon, sjabloonVariabelen(soort, wo, o, extra), `planner_${soort}`);
     await q('INSERT INTO berichten (werkorder_id, soort, aan, onderwerp, tekst, status) VALUES ($1,$2,$3,$4,$5,$6)', [wo.id, 'whatsapp', waNummer(wo.telefoon), `${soort}: sjabloon ${sjabloon}`, tekst, uit.status]);
     return;
   }
   const url = process.env.WHATSAPP_WEBHOOK_URL, naar = waNummer(wo.telefoon);
   if (!url || !naar) return;
-  const link = ['planlink', 'herinnering', 'plek', 'bevestiging', 'afgezegd'].includes(soort) ? planUrl(wo) : volgUrl(wo);
+  const link = ['planlink', 'herinnering', 'plek', 'wacht', 'bevestiging', 'afgezegd'].includes(soort) ? planUrl(wo) : volgUrl(wo);
   const body = JSON.stringify({ kanaal: 'whatsapp', naar, soort, taal: wo.taal || 'nl', referentie: wo.extern_ref, klant_naam: wo.klant_naam, onderwerp, tekst, link });
   const headers = { 'Content-Type': 'application/json' };
   if (process.env.WHATSAPP_WEBHOOK_SECRET) headers['X-Planner-Signature'] = crypto.createHmac('sha256', process.env.WHATSAPP_WEBHOOK_SECRET).update(body).digest('hex');

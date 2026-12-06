@@ -26,7 +26,7 @@ Nog niet getest, en dus onderdeel van stap 1:
 3. **E-mail.** Zet `SMTP_URL` en `MAIL_FROM`. Vul in het beheerscherm bij Instellingen het e-mailadres van kantoor in.
 4. **Controle.** Open in het beheerscherm de pagina Systeem. Alle regels onder "Klaar voor gebruik?" moeten zijn afgevinkt. Klik op "Stuur testbericht aan kantoor" en kijk of het aankomt.
 5. **Back-up.** Zet `deploy/backup.sh` in cron (elke nacht) en kopieer de map `backups/` dagelijks naar een andere plek. Oefen één keer `deploy/herstel.sh`.
-6. **Inrichting.** Draai `npm run inrichting` voor de zones, soorten werk, tijdvakken en sluittijden zoals ze in Bumbal stonden, en loop ze na. Voeg dan monteurs met pincode toe en leg de vaste weekindeling vast (per rit: soort werk, zones, voertuig). Maak voor iedereen op kantoor een eigen account.
+6. **Inrichting.** Draai `npm run inrichting` voor de zones, soorten werk, tijdvakken en sluittijden zoals ze in Bumbal stonden, en loop ze na. Voeg dan monteurs met pincode toe en leg het werkrooster vast (Ritten > Werkrooster: per monteur de werkdagen; de planner kiest zelf de regio's, of kies per dag vaste regio's, soort werk en voertuig). Maak voor iedereen op kantoor een eigen account.
 7. **Bewaking.** Laat een gratis bewakingsdienst elke paar minuten `https://<domein>/gezond?alles=1` opvragen. `ok: false` of geen antwoord betekent storing; `vroom_bereikbaar: false` betekent dat de planner zelf verder rekent en VROOM aandacht nodig heeft.
 8. **iPhone.** Laat elke monteur de monteur-pagina openen, inloggen en locatie toestaan. Zet de pagina op het beginscherm.
 

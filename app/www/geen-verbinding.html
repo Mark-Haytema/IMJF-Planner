@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Geen verbinding</title>
+<style>html,body{background:#141414;color:#fff;font:16px/1.5 -apple-system,sans-serif;margin:0}p{padding:30vh 1.5rem;text-align:center}a{color:#F18C25}</style>
+</head>
+<body>
+<!--
+  Capacitor laadt deze pagina als een pagina van de planner niet geladen kan worden (server.errorPath in capacitor.config.json).
+  Het echte scherm zit in index.html; deze pagina stuurt er alleen naartoe.
+-->
+<p>Geen verbinding. <a href="index.html#geen-verbinding">Verder</a></p>
+<script>location.replace('index.html#geen-verbinding');</script>
+</body>
+</html>

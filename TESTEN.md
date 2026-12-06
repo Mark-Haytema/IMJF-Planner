@@ -116,7 +116,7 @@ docker compose -f docker-compose.lokaal.yml stop vroom
 ## 9. Nieuw in 0.7
 
 1. **Accounts.** Log in met het algemene wachtwoord (e-mailveld leeg), maak onder Gebruikers een planner aan, log uit en log in met dat account. Instellingen en Gebruikers zijn dan verborgen.
-2. **Vaste week.** Ritten > Vaste weekindeling: kies een monteur en twee dagen, klik Vastleggen. In Komende ritten staan ze vier weken vooruit. Verwijder er één: hij komt niet terug.
+2. **Vaste week.** Ritten > Werkrooster (tot 0.21: Vaste weekindeling): kies een monteur en twee dagen, kies "Vaste regio's" en klik Vastleggen. In Komende ritten staan ze vier weken vooruit. Verwijder er één: hij komt niet terug.
 3. **Afwezigheid.** Meld dezelfde monteur een week afwezig; de lege ritten verdwijnen. Trek het in: ze komen terug.
 4. **Wachtlijst.** Sluit alle ritten, open een planlink, klik "Geef me een seintje". Zet een rit weer open; binnen een uur (of na herstart van de planner) staat de mail in Mailpit.
 5. **Engels en opmerking.** Klik rechtsboven op een planlink op English, kies een dag, laat een opmerking achter. De bevestiging in Mailpit is Engels; de monteur ziet de opmerking.
@@ -143,12 +143,37 @@ Zet eerst de inrichting klaar: `docker compose -f docker-compose.lokaal.yml exec
 5. **WhatsApp.** Vul onder Instellingen een WhatsApp-nummer in: op de klantpagina verschijnt de knop. In het venster van een werkorder met telefoonnummer staat "WhatsApp de klant".
 6. **Geblokkeerde dag.** Voeg onder Ritten een geblokkeerde dag toe; de dag verdwijnt uit de keuzes van de klant.
 
+## 12. Portaal v2 (sinds 0.18): van aanvraag tot afgehaalde fiets
+
+Starten gaat het makkelijkst met `start-lokaal.command` (dubbelklikken op de Mac); dat vult ook de voorbeeldgegevens van v2. Met de hand: na het starten van Docker `docker compose -f docker-compose.lokaal.yml exec planner node scripts/demo-v2.js`.
+
+| Wat | Adres | Inloggen |
+| --- | --- | --- |
+| Aanvraagformulier | http://localhost:3000/ | geen |
+| Mijn account (klant) | http://localhost:3000/account | `sanne@example.com` / `demo-klant-1`; Engels: `emily@example.com` / `demo-klant-2` |
+| Kantoor | http://localhost:3000/beheer | `karin@example.com` / `demo-kantoor-1` (of alleen het wachtwoord `test`) |
+| Kantoor met tweede stap | http://localhost:3000/beheer | `tom@example.com` / `demo-kantoor-2`; de code komt uit een app waarin je de sleutel `JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP` zet |
+| Werkplaatsbord | http://localhost:3000/werkplaats | `wim@example.com` / `demo-werkplaats` |
+| Partnerportaal | http://localhost:3000/partner | `petra@example.com` / `demo-partner-1` |
+
+Alle mails staan in de testmailbox (http://localhost:8025).
+
+1. **Aanvragen als klant.** Open het formulier op je telefoonformaat (of maak het venster smal). Kies "op locatie", vul een adres in Amsterdam in, voeg een foto toe en verstuur. Je komt op de statuspagina; in de testmailbox staat de bevestiging met dezelfde link.
+2. **Beoordelen.** Log in als Karin. De aanvraag staat bij **Aanvragen** en op het startscherm onder **Nieuw binnen**. Zet hem in afwachting met een reden (mail, en de statuspagina toont het). Open hem daarna bij Aanvragen en kies **Verder: beoordelen en inplannen**: hij staat weer onder Nieuw binnen, waar je hem goedkeurt en inplant. De werkorder staat op het planbord; de klant krijgt de planlink.
+3. **Een account voor de klant.** Open de klant bij **Klanten** en stuur een link om een wachtwoord te kiezen. Volg de link uit de testmailbox, kies een wachtwoord: je bent ingelogd en ziet de aanvraag.
+4. **Werkplaats.** Doe als Sanne een aanvraag "in de werkplaats". Keur hem goed als Karin (mail "je kunt je fiets brengen"). Log in als Wim op het werkplaatsbord en sleep de fiets door de kolommen tot **klaar** (mail "je fiets staat klaar") en **opgehaald**.
+5. **Partner.** Log in als Petra, maak een werkorder. Wijs hem als Karin af met een reden; Petra ziet de reden in het portaal.
+6. **Tweede stap.** Log in als Tom: na het wachtwoord vraagt het scherm om de code.
+7. **Wat niet mag.** Wim komt het kantoor niet in. Een verkeerd wachtwoord tien keer achter elkaar geeft "te veel pogingen". Een bestand dat geen foto, video of pdf is wordt geweigerd.
+
 ## Wat je lokaal niet kunt testen
+
+- **De koppelingen naar buiten.** Bij Instellingen > Koppelingen (log in met alleen het wachtwoord `test`, zonder e-mailadres) kun je de schermen bekijken en een sleutel invullen; de test werkt alleen met een echte sleutel van de dienst. Lokaal staat er niets ingevuld. Pay.nl, Plug&Pay en GA4 zijn alleen een geraamte.
 
 - **De monteur-pagina op een echte iPhone.** Een telefoon deelt zijn locatie alleen via HTTPS. Dat werkt pas op de server met een domein (zie README, "Hosten met Docker").
 - **De iPhone-app** uit `app/`, voor locatie delen met het scherm uit. Die bouw je op een Mac met Xcode zodra de server draait; zie `app/LEESMIJ.md`.
 - **Echte rijtijden.** Lokaal rekent de planner met de reistijdschatting; OSRM zet je op de server aan.
-- **De koppeling vanuit het echte portaal.** Die vervangt de Bumbal-aanroep en moet nog gemaakt worden.
+- **De koppeling vanuit het oude portaal.** Die werkt in een aparte testopstelling (versie 0.17); met Portaal v2 is hij op termijn niet meer nodig.
 
 ## Opruimen of opnieuw beginnen
 
@@ -156,3 +181,14 @@ Zet eerst de inrichting klaar: `docker compose -f docker-compose.lokaal.yml exec
 docker compose -f docker-compose.lokaal.yml down        # stoppen, gegevens blijven
 docker compose -f docker-compose.lokaal.yml down -v     # stoppen en alles wissen
 ```
+
+## Dynamisch plannen (0.22)
+
+Met de voorbeeldgegevens (`npm run demo2`; `start-lokaal.command` doet dat vanzelf) staan er twee monteurs met een werkrooster zonder vaste regio en wachten er werkorders in vier buurten buiten Amsterdam. De stappen 1 tot en met 5 zijn op 06-12-2026 zo in een browser doorlopen (Chromium, 1440 breed; het scherm is ook donker en 390 breed bekeken), zonder maildienst: welke berichten er gingen is in de database nagekeken, niet in Mailpit.
+
+1. **Het scherm.** Kantoor > Dynamisch plannen. Je ziet "Ingebouwde regels" (er is geen sleutel van Claude), de vraag per regio met een streep op het minimum van 5, en bij "Wat de planner deed" de rit die voor Amstelveen is opengezet, met de reden.
+2. **Het minimum.** Diemen en Duivendrecht heeft 3 wachtenden: "nog 2 nodig". Voeg twee werkorders toe bij Werkorders > "Werkorder handmatig toevoegen", met een adres dat echt bestaat in postcode 1110-1115 (het adres wordt opgezocht bij PDOK; bijvoorbeeld het gemeentehuis: D.J. den Hartoglaan 1, 1111 ZB Diemen). Na de eerste zegt het scherm "Er rijdt nog geen rit in de buurt: de klant hoort van ons zodra er plek is" en krijgt die klant "Je aanvraag is goedgekeurd". Bij de tweede gaat er een rit open: de vier die wachtten krijgen "Er is plek vrijgekomen" en de laatste de gewone planlink.
+3. **Je hoort van ons.** Voeg een werkorder toe in Hoofddorp (bijvoorbeeld Raadhuisplein 1, 2132 TZ). De klant krijgt "Je aanvraag is goedgekeurd" met de uitleg dat we per buurt plannen; de planpagina (de link staat bij de werkorder) zegt hetzelfde en biedt nog geen dag aan.
+4. **Nu bekijken.** De knop laat de planner opnieuw kijken; er komt een regel bij in "Wat de planner deed", ook als er niets open gaat (met de uitleg waarom).
+5. **Voorstel in plaats van zelf openzetten.** Zet in de instellingen onderaan het scherm "Zelf openzetten" uit, maak het minimum 3 en klik Opslaan. De planner kijkt meteen opnieuw: bovenaan verschijnt "Voorstellen om goed te keuren" met voor Hoofddorp een knop Openzetten. Na het klikken staat de rit open, staat bij de rit wie hem goedkeurde en krijgen de wachtenden bericht. Zet de instellingen daarna terug.
+6. **Claude.** Vul bij Instellingen > Koppelingen > Claude een API-sleutel van Anthropic in en klik Test. Daarna staat in het scherm "Claude beslist" en bij elke ronde welk model antwoordde. Dit is in de bouwomgeving nooit tegen de echte dienst geprobeerd.

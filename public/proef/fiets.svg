@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Proeffoto: de hele fiets">
+<rect width="800" height="600" fill="#E2E8DC"/>
+<rect y="470" width="800" height="130" fill="#000" opacity=".12"/>
+<g fill="none" stroke="#1F1F1F" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="220" cy="350" r="120"/><circle cx="580" cy="350" r="120"/><path d="M220 350 L336 350" stroke-width="3"/><path d="M220 350 L314 418" stroke-width="3"/><path d="M220 350 L256 460" stroke-width="3"/><path d="M220 350 L184 460" stroke-width="3"/><path d="M220 350 L126 418" stroke-width="3"/><path d="M220 350 L104 350" stroke-width="3"/><path d="M220 350 L126 282" stroke-width="3"/><path d="M220 350 L184 240" stroke-width="3"/><path d="M220 350 L256 240" stroke-width="3"/><path d="M220 350 L314 282" stroke-width="3"/><path d="M580 350 L696 350" stroke-width="3"/><path d="M580 350 L674 418" stroke-width="3"/><path d="M580 350 L616 460" stroke-width="3"/><path d="M580 350 L544 460" stroke-width="3"/><path d="M580 350 L486 418" stroke-width="3"/><path d="M580 350 L464 350" stroke-width="3"/><path d="M580 350 L486 282" stroke-width="3"/><path d="M580 350 L544 240" stroke-width="3"/><path d="M580 350 L616 240" stroke-width="3"/><path d="M580 350 L674 282" stroke-width="3"/><path d="M220 350 L340 180 L520 180 L580 350 M340 180 L400 350 L220 350 M400 350 L520 180" stroke="#F18C25" stroke-width="14"/><path d="M320 150 L380 150 M505 140 L560 120 M520 180 L505 140" stroke-width="14"/><circle cx="400" cy="350" r="22" fill="#1F1F1F"/>
+</g>
+<text x="32" y="560" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700" fill="#1F1F1F" opacity=".7">Proeffoto · de hele fiets</text>
+</svg>

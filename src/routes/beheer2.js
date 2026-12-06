@@ -16,13 +16,14 @@ const ORG = 1;
 beheer2.get('/ik', (req, res) => res.json(req.gebruiker));
 
 // ---- Gebruikers (alleen een beheerder) ---------------------------------------------------------
-const veiligeGebruiker = g => ({ id: g.id, naam: g.naam, email: g.email, rol: g.rol, actief: g.actief, laatst_ingelogd: g.laatst_ingelogd });
+const veiligeGebruiker = g => ({ id: g.id, naam: g.naam, email: g.email, rol: g.rol, actief: g.actief, laatst_ingelogd: g.laatst_ingelogd, tweede_stap: !!g.totp_actief });
 function controleer(b, nieuw) {
   const naam = String(b.naam || '').trim(), email = String(b.email || '').trim().toLowerCase();
   if (!naam) throw new Fout(400, 'Vul een naam in');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Fout(400, 'Vul een geldig e-mailadres in');
   if ((nieuw || b.wachtwoord) && String(b.wachtwoord || '').length < 10) throw new Fout(400, 'Het wachtwoord moet minstens 10 tekens zijn');
-  return { naam, email, rol: b.rol === 'beheerder' ? 'beheerder' : 'planner', actief: b.actief !== false };
+  // v2: de rol werkplaats ziet alleen het werkplaatsbord (zie eisBeheer en eisRol in src/auth.js).
+  return { naam, email, rol: ['beheerder', 'werkplaats'].includes(b.rol) ? b.rol : 'planner', actief: b.actief !== false };
 }
 async function nogEenBeheerder(behalveId) {
   const [{ n }] = await q(`SELECT count(*)::int AS n FROM gebruikers WHERE rol='beheerder' AND actief AND id <> $1`, [behalveId]);
@@ -59,7 +60,9 @@ beheer2.delete('/gebruikers/:id', eisBeheerder, veilig(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// ---- Vaste weekindeling ------------------------------------------------------------------------
+// ---- Rooster (tot 0.21: vaste weekindeling) ---------------------------------------------------
+// Per monteur en weekdag één regel. Met `dynamisch` kiest de planner zelf de regio's (src/dynamisch.js); zonder is het een
+// vaste rit in de opgegeven regio's, die vanzelf open gaat.
 beheer2.get('/weekindeling', veilig(async (_req, res) => {
   res.json(await q(`SELECT w.*, m.naam AS monteur_naam, (SELECT string_agg(x.naam, ', ' ORDER BY x.naam) FROM regios x WHERE x.id = w.regio_id OR x.id = ANY(w.extra_regio_ids)) AS regio_naam FROM weekindeling w JOIN monteurs m ON m.id=w.monteur_id
                       LEFT JOIN regios g ON g.id=w.regio_id WHERE w.organisatie_id=$1 ORDER BY m.naam, (w.weekdag + 6) % 7`, [ORG]));
@@ -70,15 +73,16 @@ beheer2.post('/weekindeling', veilig(async (req, res) => {
   const start = Number(b.start_min ?? 510), eind = Number(b.eind_min ?? 1110);
   if (!b.monteur_id || !dagen.length) throw new Fout(400, 'Kies een monteur en minstens één dag');
   if (!(eind > start)) throw new Fout(400, 'Eindtijd moet na de starttijd liggen');
+  const dynamisch = b.dynamisch === true || b.dynamisch === 1 || b.dynamisch === '1';
   for (const d of dagen) {
     await q(
-      `INSERT INTO weekindeling (organisatie_id, monteur_id, weekdag, regio_id, start_min, eind_min, pauze_min, alleen_zakelijk, werk, extra_regio_ids, voertuig_id, naam, weken) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
-       ON CONFLICT (monteur_id, weekdag) DO UPDATE SET regio_id=$4, start_min=$5, eind_min=$6, pauze_min=$7, alleen_zakelijk=$8, werk=$9, extra_regio_ids=$10, voertuig_id=$11, naam=$12, weken=$13`,
-      [ORG, Number(b.monteur_id), d, b.regio_id ? Number(b.regio_id) : null, start, eind, Math.max(0, Number(b.pauze_min ?? 30) || 0), !!b.alleen_zakelijk,
-        ['stop', 'transport'].includes(b.werk) ? b.werk : 'alles', (Array.isArray(b.extra_regio_ids) ? b.extra_regio_ids : []).map(Number).filter(Boolean), b.voertuig_id ? Number(b.voertuig_id) : null,
-        String(b.naam || '').trim().slice(0, 60) || null, ['even', 'oneven'].includes(b.weken) ? b.weken : 'alle']);
+      `INSERT INTO weekindeling (organisatie_id, monteur_id, weekdag, regio_id, start_min, eind_min, pauze_min, alleen_zakelijk, werk, extra_regio_ids, voertuig_id, naam, weken, dynamisch) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+       ON CONFLICT (monteur_id, weekdag) DO UPDATE SET regio_id=$4, start_min=$5, eind_min=$6, pauze_min=$7, alleen_zakelijk=$8, werk=$9, extra_regio_ids=$10, voertuig_id=$11, naam=$12, weken=$13, dynamisch=$14`,
+      [ORG, Number(b.monteur_id), d, !dynamisch && b.regio_id ? Number(b.regio_id) : null, start, eind, Math.max(0, Number(b.pauze_min ?? 30) || 0), !!b.alleen_zakelijk,
+        ['stop', 'transport'].includes(b.werk) ? b.werk : 'alles', dynamisch ? [] : (Array.isArray(b.extra_regio_ids) ? b.extra_regio_ids : []).map(Number).filter(Boolean), b.voertuig_id ? Number(b.voertuig_id) : null,
+        String(b.naam || '').trim().slice(0, 60) || null, ['even', 'oneven'].includes(b.weken) ? b.weken : 'alle', dynamisch]);
   }
-  res.status(201).json({ ok: true, ...(await werkPlanningBij(ORG)) });
+  res.status(201).json({ ok: true, ...(await werkPlanningBij(ORG, 'wijziging')) });
 }));
 
 beheer2.delete('/weekindeling/:id', veilig(async (req, res) => {
@@ -107,7 +111,7 @@ beheer2.post('/afwezigheid', veilig(async (req, res) => {
 
 beheer2.delete('/afwezigheid/:id', veilig(async (req, res) => {
   await q('DELETE FROM afwezigheid WHERE id=$1 AND organisatie_id=$2', [req.params.id, ORG]);
-  res.json({ ok: true, ...(await werkPlanningBij(ORG)) });
+  res.json({ ok: true, ...(await werkPlanningBij(ORG, 'wijziging')) });
 }));
 
 // ---- Werkorder: alles op één plek ----------------------------------------------------------------

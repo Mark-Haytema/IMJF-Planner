@@ -32,10 +32,16 @@ echo
 
 $C exec -T planner npm run -s inrichting
 $C exec -T planner npm run -s testdag
+# Portaal v2: voorbeeldklanten, aanvragen in alle standen, partners en werkplaatsfietsen. Opnieuw starten geeft geen dubbelen.
+$C exec -T planner npm run -s demo2
 
 echo
-echo "Klaar."
-echo "  Kantoor:      http://localhost:3000/beheer    (wachtwoord: test, e-mailveld leeg)"
-echo "  Monteur:      http://localhost:3000/monteur   (Testmonteur, pincode 1111)"
-echo "  Testmailbox:  http://localhost:8025"
-command -v open >/dev/null 2>&1 && open http://localhost:3000/beheer
+echo "Klaar. Alles hieronder is verzonnen testwerk; er gaat geen e-mail of bericht echt de deur uit."
+echo "  Aanvragen:    http://localhost:3000/            het formulier voor klanten"
+echo "  Klantaccount: http://localhost:3000/account     sanne@example.com / demo-klant-1"
+echo "  Partner:      http://localhost:3000/partner     petra@example.com / demo-partner-1"
+echo "  Kantoor:      http://localhost:3000/beheer      wachtwoord: test (e-mailveld leeg), of karin@example.com / demo-kantoor-1"
+echo "  Werkplaats:   http://localhost:3000/werkplaats  wim@example.com / demo-werkplaats"
+echo "  Monteur:      http://localhost:3000/monteur     Testmonteur, pincode 1111"
+echo "  Testmailbox:  http://localhost:8025             hier komen alle e-mails binnen (ook codes om in te loggen)"
+command -v open >/dev/null 2>&1 && open http://localhost:3000/

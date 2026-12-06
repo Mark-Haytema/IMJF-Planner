@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Proeffoto: lekke band">
+<rect width="800" height="600" fill="#DDE5E0"/>
+<rect y="470" width="800" height="130" fill="#000" opacity=".12"/>
+<g fill="none" stroke="#1F1F1F" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="400" cy="250" r="230" stroke-width="34"/><circle cx="400" cy="250" r="196" stroke-width="4"/><path d="M400 250 L596 250" stroke-width="3"/><path d="M400 250 L584 317" stroke-width="3"/><path d="M400 250 L550 376" stroke-width="3"/><path d="M400 250 L498 420" stroke-width="3"/><path d="M400 250 L434 443" stroke-width="3"/><path d="M400 250 L366 443" stroke-width="3"/><path d="M400 250 L302 420" stroke-width="3"/><path d="M400 250 L250 376" stroke-width="3"/><path d="M400 250 L216 317" stroke-width="3"/><path d="M400 250 L204 250" stroke-width="3"/><path d="M400 250 L216 183" stroke-width="3"/><path d="M400 250 L250 124" stroke-width="3"/><path d="M400 250 L302 80" stroke-width="3"/><path d="M400 250 L366 57" stroke-width="3"/><path d="M400 250 L434 57" stroke-width="3"/><path d="M400 250 L498 80" stroke-width="3"/><path d="M400 250 L550 124" stroke-width="3"/><path d="M400 250 L584 183" stroke-width="3"/><circle cx="400" cy="250" r="18" fill="#1F1F1F"/><path d="M250 478 Q400 500 550 478" stroke="#F18C25" stroke-width="14"/><path d="M560 420 l34 -30 M580 446 l44 -10" stroke="#C2321F" stroke-width="8"/>
+</g>
+<text x="32" y="560" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700" fill="#1F1F1F" opacity=".7">Proeffoto · lekke band</text>
+</svg>

@@ -67,8 +67,34 @@ export const STANDAARD_INSTELLINGEN = {
   weken_vooruit: 4,       // zo ver vooruit zet de vaste weekindeling ritten open (0 = uit)
   vertraging_min: 15,     // klant krijgt een bericht als de monteur zoveel minuten later komt dan het gemelde uur (0 = nooit)
   bewaar_maanden: 24,     // klantgegevens van afgehandelde werkorders worden daarna gewist (0 = nooit)
-  merkkleur: '#EF8A25',   // huiskleur op de klantpagina's, de monteur-pagina en in e-mails
+  merkkleur: '#F18C25',   // huiskleur op de klantpagina's, de monteur-pagina en in e-mails
   logo_url: '',           // https-adres van het logo; leeg = bedrijfsnaam als tekst
+  review_url: '',         // https-adres waar de klant een Google-review kan schrijven; leeg = geen uitnodiging
+  review_min_sterren: 4,  // de uitnodiging verschijnt vanaf zoveel sterren (1-5)
+  // v2 (src/prijs.js): de prijsindicatie in het aanvraagformulier. Voorlopige bedragen; kantoor stelt ze in.
+  voorrijkosten_cent: 2995,     // voorrijkosten op locatie als de regio zelf geen bedrag heeft
+  ophalen_brengen_cent: 1500,   // bovenop de voorrijkosten bij ophalen en terugbrengen
+  fast_lane_cent: 2500,         // toeslag voor Fast Lane (eerder aan de beurt)
+  // v2 (src/routes/aanvraag.js): welke soorten het openbare aanvraagformulier aanbiedt (en bij indienen toestaat), in deze
+  // volgorde. Toegestaan: 'op_locatie', 'werkplaats', 'ophalen_brengen'. Kantoor en partners houden altijd alle drie.
+  aanvraag_soorten: ['op_locatie', 'werkplaats'],
+  // v2 (src/aanvraagberichten.js): berichten aan de klant rond een aanvraag.
+  aanvraag_berichten: 1,        // bevestiging, vraag van kantoor, afgewezen, fiets klaar, geannuleerd (0 = uit)
+  werkplaats_adres: '',         // waar de klant zijn fiets brengt en ophaalt; leeg = het adres van het depot
+  werkplaats_open: '',          // openingstijden in gewone woorden, bv. 'maandag tot en met vrijdag van 9 tot 17 uur'
+  // 0.22 (src/dynamisch.js): de planner zet zelf ritten open voor de regio's waar genoeg werkorders wachten.
+  dynamisch_aan: 1,             // 0 = uit: ritten komen alleen van vaste regels in het rooster of met de hand
+  dynamisch_zelf: 1,            // 1 = de planner zet zelf open; 0 = hij doet een voorstel en kantoor keurt goed
+  dynamisch_min_per_rit: 5,     // een rit gaat pas open als er minstens zoveel werkorders voor wachten
+  dynamisch_dagen_vooraf: 2,    // een rit gaat op zijn vroegst zoveel dagen vooruit open (klanten moeten nog kunnen kiezen)
+  dynamisch_dagen_vooruit: 14,  // en op zijn laatst zoveel dagen vooruit
+  dynamisch_max_wacht_dagen: 7, // wacht iemand langer en is er te weinig voor een rit, dan komt het op de aandachtslijst
+  dynamisch_combineer_km: 6,    // regio's waarvan het midden zo dicht bij elkaar ligt mogen samen in één rit
+  dynamisch_reis_min: 12,       // geschatte reistijd per stop, voor het aantal stops dat op een dag past
+  dynamisch_tel_nieuw: 0,       // 1 = aanvragen die nog beoordeeld worden tellen al mee voor het minimum (rit gaat eerder open, maar minder zeker)
+  // Welke achtergrond (foto met een rustige lus) achter welk scherm staat; '' = geen. Kantoor kiest dit bij Instellingen >
+  // Bedrijf en huisstijl (src/achtergronden.js): een meegeleverde naam of 'eigen:<id>' voor een zelf toegevoegde.
+  achtergronden: { aanvraag: 'monteur', klant: 'monteur', partner: 'fietsenrij', kantoor: 'standaard', werkplaats: 'standaard', monteur: 'standaard' },
 };
 
 export async function init() {

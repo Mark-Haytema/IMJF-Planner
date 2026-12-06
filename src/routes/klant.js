@@ -1,14 +1,16 @@
 // Wat de klant ziet: het planportaal (/plan/:token) en track & trace (/volg/:token).
 // De link met het token is het enige wat de klant nodig heeft; er is geen login.
 import { Router } from 'express';
+import { achtergrondenVoorSchermen } from '../achtergronden.js';
 import { regelsVoor } from '../regels.js';
 import { waLink } from '../berichten.js';
 import { q, organisatie } from '../db.js';
 import { veilig, Fout } from '../auth.js';
 import { beschikbareOpties, kiesOptie, magKiezen, berekenEta } from '../planning.js';
-import { klantVenster, volgUrl, meldPortaal, stuurKlantbericht } from '../berichten.js';
-import { minTekst, datumTekst, nu } from '../tijd.js';
+import { klantVenster, volgUrl, meldPortaal, meldKantoor, stuurKlantbericht } from '../berichten.js';
+import { minTekst, datumTekst, nu, nuMoment } from '../tijd.js';
 import { log } from '../logboek.js';
+import { dynamischActief } from '../dynamisch.js';
 
 export const klant = Router();
 
@@ -16,6 +18,12 @@ async function vind(token) {
   const [wo] = await q('SELECT * FROM werkorders WHERE token=$1', [String(token)]);
   if (!wo) throw new Fout(404, 'Deze link is niet (meer) geldig.');
   return wo;
+}
+
+/** Het adres voor een Google-review: alleen als het is ingesteld en de klant genoeg sterren gaf. Anders null. */
+function reviewUrl(o, score) {
+  const url = String(o.instellingen.review_url || '').trim(), minimaal = Number(o.instellingen.review_min_sterren) || 4;
+  return url && score != null && score >= minimaal ? url : null;
 }
 
 const adresTekst = wo => [[wo.straat, wo.huisnummer].filter(Boolean).join(' '), [wo.postcode, wo.plaats].filter(Boolean).join(' ')].filter(Boolean).join(', ');
@@ -38,6 +46,8 @@ klant.get('/plan/:token', veilig(async (req, res) => {
     status: wo.status, afspraak: await afspraak(wo, o), mag_kiezen: mag,
     tijdvakken: regelsVoor(o.instellingen, ws).alle().map(t => ({ code: t.code, label: t.label })), soort: ws?.soort || 'stop',
     taal: wo.taal, klant_opmerking: wo.klant_opmerking, op_wachtlijst: !!wo.wachtlijst_sinds,
+    // 0.22: zet de planner per buurt zelf ritten open, dan zegt de pagina "je hoort van ons" in plaats van "geen plek".
+    dynamisch: await dynamischActief(wo.organisatie_id ?? 1),
     dagen: [...new Set(opties.map(x => x.datum))].map(d => ({
       datum: d, tekst: datumTekst(d, wo.taal), tijdvakken: opties.filter(x => x.datum === d).map(x => x.tijdvak),
     })),
@@ -93,6 +103,7 @@ klant.get('/volg/:token', veilig(async (req, res) => {
     bestemming: wo.lat != null ? { lat: wo.lat, lon: wo.lon } : null,
     reden: wo.status === 'niet_gelukt' ? wo.afmeld_reden : null,
     kan_beoordelen: wo.status === 'afgerond', beoordeling: wo.beoordeling, taal: wo.taal,
+    review_url: reviewUrl(o, wo.beoordeling),
     soort: wo.werksoort_id ? (await q('SELECT soort FROM werksoorten WHERE id=$1', [wo.werksoort_id]))[0]?.soort || 'stop' : 'stop',
   });
 }));
@@ -103,10 +114,17 @@ klant.post('/volg/:token/beoordeling', veilig(async (req, res) => {
   if (wo.status !== 'afgerond') throw new Fout(409, 'Beoordelen kan nadat het bezoek is afgerond.');
   const score = Number(req.body.score);
   if (!Number.isInteger(score) || score < 1 || score > 5) throw new Fout(400, 'Kies 1 tot 5 sterren.');
-  await q('UPDATE werkorders SET beoordeling=$2, beoordeling_tekst=$3, beoordeeld_op=now() WHERE id=$1', [wo.id, score, String(req.body.tekst || '').trim().slice(0, 1000) || null]);
+  const tekst = String(req.body.tekst || '').trim().slice(0, 1000) || null;
+  await q('UPDATE werkorders SET beoordeling=$2, beoordeling_tekst=$3, beoordeeld_op=$4 WHERE id=$1', [wo.id, score, tekst, nuMoment()]);
   await log(wo.id, `Klant gaf ${score} ${score === 1 ? 'ster' : 'sterren'}`, 'klant');
+  // Een lage beoordeling gaat direct naar kantoor, zodat iemand de klant kan bellen.
+  if (score <= 2) {
+    const [rit] = wo.rit_id ? await q('SELECT r.datum, m.naam FROM ritten r JOIN monteurs m ON m.id=r.monteur_id WHERE r.id=$1', [wo.rit_id]) : [];
+    meldKantoor(`Lage beoordeling: ${wo.klant_naam}`,
+      `${wo.klant_naam} (${wo.extern_ref}) gaf ${score} ${score === 1 ? 'ster' : 'sterren'}${rit ? ` na het bezoek van ${rit.naam} op ${datumTekst(rit.datum)}` : ''}.\n\n${tekst ? `De klant schreef:\n${tekst}` : 'De klant schreef er niets bij.'}\n\nOpen de werkorder om de klant te bellen.`, wo.organisatie_id);
+  }
   meldPortaal(wo.id);
-  res.json({ ok: true });
+  res.json({ ok: true, review_url: reviewUrl(await organisatie(wo.organisatie_id), score) });
 }));
 
 /** De afspraak als agenda-item (.ics), voor de agenda op telefoon of computer. */
@@ -158,16 +176,17 @@ klant.post('/plan/:token/opmerking', veilig(async (req, res) => {
 klant.post('/plan/:token/wachtlijst', veilig(async (req, res) => {
   const wo = await vind(req.params.token);
   if (wo.status !== 'planbaar') throw new Fout(409, 'Er staat al een afspraak gepland.');
-  if (!wo.email) throw new Fout(409, 'We hebben geen e-mailadres van u om een seintje naar te sturen.');
+  if (!wo.email) throw new Fout(409, 'We hebben geen e-mailadres van je om een seintje naar te sturen.');
   const aan = req.body.aan !== false;
   await q('UPDATE werkorders SET wachtlijst_sinds=$2, wachtlijst_gemeld_op=NULL WHERE id=$1', [wo.id, aan ? new Date() : null]);
   await log(wo.id, aan ? 'Klant wil een seintje als er plek komt' : 'Klant hoeft geen seintje meer', 'klant');
   res.json({ ok: true });
 }));
 
-/** Huisstijl voor de schermen: naam, kleur en logo. Openbaar, bevat niets vertrouwelijks. */
+/** Huisstijl voor de schermen: naam, kleur, logo en per scherm de achtergrond. Openbaar, bevat niets vertrouwelijks. */
 klant.get('/merk', veilig(async (_req, res) => {
   const o = await organisatie(1);
   res.set('Cache-Control', 'public, max-age=300');
-  res.json({ naam: o.naam, kleur: o.instellingen.merkkleur, logo: o.instellingen.logo_url || null, whatsapp: waLink(o.instellingen.whatsapp_nummer) });
+  res.json({ naam: o.naam, kleur: o.instellingen.merkkleur, logo: o.instellingen.logo_url || null, whatsapp: waLink(o.instellingen.whatsapp_nummer),
+    achtergronden: await achtergrondenVoorSchermen(o.instellingen) });
 }));

@@ -1,21 +1,26 @@
 {
   "name": "imjf-monteur-app",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "iPhone-schil om de monteur-pagina heen, zodat locatie delen doorgaat met het scherm uit",
+  "description": "iPhone-app voor de monteurs: een schil om de monteur-pagina heen, zodat locatie delen doorgaat met het scherm uit",
   "scripts": {
-    "ios:toevoegen": "cap add ios",
-    "ios:bijwerken": "cap sync ios",
+    "ios:klaarzetten": "cap sync ios && node info-plist.js",
     "ios:open": "cap open ios",
-    "ios:instellen": "node info-plist.js"
+    "ios:instellen": "node info-plist.js",
+    "ios:opnieuw-aanmaken": "cap add ios --packagemanager SPM; cap sync ios && node info-plist.js && node beeld/maak-beelden.cjs",
+    "beelden": "node beeld/maak-beelden.cjs",
+    "controle": "node controle/startscherm.cjs"
   },
   "dependencies": {
     "@capacitor-community/background-geolocation": "^1.2.26",
     "@capacitor/core": "^7.0.0",
-    "@capacitor/ios": "^7.0.0"
+    "@capacitor/ios": "^7.0.0",
+    "@capacitor/preferences": "^7.0.4"
   },
   "devDependencies": {
-    "@capacitor/cli": "^7.0.0"
+    "@capacitor/cli": "^7.0.0",
+    "plist": "^3.1.1",
+    "pngjs": "^7.0.0"
   },
   "type": "module"
 }

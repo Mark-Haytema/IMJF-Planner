@@ -12,6 +12,8 @@ import { zoekAdres } from '../geocode.js';
 import { planUrl, volgUrl, klantVenster, meldPortaal, stuurKlantbericht } from '../berichten.js';
 import { nu, datumPlus, weekdag, minTekst, feestdag } from '../tijd.js';
 import { motorStatus } from '../rekenmotor.js';
+import { zonderHandtekening } from '../akkoord.js';
+import { tussenbewijs } from './kantoor-tweestap.js';
 
 export const beheer = Router();
 const ORG = 1;
@@ -22,6 +24,9 @@ beheer.post('/login', beperk(), veilig(async (req, res) => {
     // Inloggen met een eigen account.
     const [g] = await q('SELECT * FROM gebruikers WHERE lower(email)=$1 AND actief', [email]);
     if (!g || !klopWachtwoord(req.body.wachtwoord, g.wachtwoord_hash)) throw new Fout(401, 'E-mailadres of wachtwoord klopt niet');
+    // v2: met de tweede stap aan is het wachtwoord niet genoeg. Er komt een kort geldig tussenbewijs terug (geen sessie);
+    // daarmee en met een code uit de app gaat het verder via POST /api/beheer/login/code (src/routes/kantoor-tweestap.js).
+    if (g.totp_actief) return res.json({ ok: false, tweede_stap: true, bewijs: tussenbewijs(g) });
     await q('UPDATE gebruikers SET laatst_ingelogd=now() WHERE id=$1', [g.id]);
     zetCookie(req, res, 'beheer', teken({ rol: 'beheer', gid: g.id, naam: g.naam, niveau: g.rol }, 7), 7);
     return res.json({ ok: true, naam: g.naam, rol: g.rol });
@@ -79,24 +84,40 @@ beheer.put('/instellingen', veilig(async (req, res) => {
   const inst = { ...o.instellingen };
   for (const k of Object.keys(STANDAARD_INSTELLINGEN)) {
     if (req.body.instellingen?.[k] === undefined) continue;
+    if (k === 'achtergronden') continue; // eigen route: PUT /api/beheer/achtergronden/keuze (src/routes/kantoor-achtergronden.js)
+    if (k.startsWith('dynamisch_')) continue; // eigen route met grenzen: PUT /api/beheer/dynamisch/instellingen (src/routes/kantoor-dynamisch.js)
     if (k === 'tijdvakken') {
       const tv = req.body.instellingen.tijdvakken.map(t => ({ code: String(t.code), label: String(t.label), van: Number(t.van), tot: Number(t.tot), ...(t.standaard === false ? { standaard: false } : {}) }));
       if (!tv.length || tv.some(t => !t.code || !(t.tot > t.van))) throw new Fout(400, 'Ongeldig tijdvak');
       inst.tijdvakken = tv;
     } else if (k === 'merkkleur') {
       const kleur = String(req.body.instellingen.merkkleur).trim();
-      if (!/^#[0-9a-f]{6}$/i.test(kleur)) throw new Fout(400, 'Huiskleur moet een kleurcode zijn zoals #EF8A25');
+      if (!/^#[0-9a-f]{6}$/i.test(kleur)) throw new Fout(400, 'Huiskleur moet een kleurcode zijn zoals #F18C25');
       inst.merkkleur = kleur.toUpperCase();
     } else if (k === 'logo_url') {
       const url = String(req.body.instellingen.logo_url).trim();
       if (url && !/^https:\/\/[^\s"'<>]+$/i.test(url)) throw new Fout(400, 'Het logo moet een https-adres zijn');
       inst.logo_url = url;
+    } else if (k === 'review_url') {
+      const url = String(req.body.instellingen.review_url ?? '').trim();
+      if (url && !/^https:\/\/[^\s"'<>]+$/i.test(url)) throw new Fout(400, 'Het adres voor reviews moet een https-adres zijn');
+      inst.review_url = url;
+    } else if (k === 'review_min_sterren') {
+      const sterren = Number(req.body.instellingen.review_min_sterren);
+      if (!Number.isInteger(sterren) || sterren < 1 || sterren > 5) throw new Fout(400, 'Kies voor de review-uitnodiging een heel aantal sterren van 1 tot 5');
+      inst.review_min_sterren = sterren;
     } else if (k === 'regels') {
       try { inst.regels = schoonRegels(req.body.instellingen.regels, inst); } catch (e) { throw new Fout(400, e.message); }
     } else if (k === 'portaal_url' || k === 'portaal_ticket_url') {
       const u = String(req.body.instellingen[k] || '').trim();
       if (u && !/^https:\/\/[^\s]+$/.test(u)) throw new Fout(400, 'Een adres van het portaal begint met https://');
       inst[k] = u;
+    } else if (k === 'aanvraag_soorten') {
+      // Welke soorten het openbare aanvraagformulier aanbiedt; kantoor en partners houden ze alle drie.
+      const gekozen = req.body.instellingen.aanvraag_soorten;
+      const lijst = Array.isArray(gekozen) ? ['op_locatie', 'ophalen_brengen', 'werkplaats'].filter(s => gekozen.includes(s)) : [];
+      if (!lijst.length) throw new Fout(400, 'Kies minstens één soort reparatie voor het aanvraagformulier');
+      inst.aanvraag_soorten = lijst;
     } else if (k === 'whatsapp_sjablonen') {
       // WATI-sjabloonnamen per soort bericht: kleine letters, cijfers en lage streepjes, zoals WATI ze noemt.
       const uit = {};
@@ -172,7 +193,7 @@ beheer.post('/ritten', veilig(async (req, res) => {
       [ORG, d, Number(b.monteur_id), b.regio_id ? Number(b.regio_id) : null, start, eind, !!b.alleen_zakelijk, pauze, werk, extra, b.voertuig_id ? Number(b.voertuig_id) : null, String(b.naam || '').trim().slice(0, 60) || null]);
     r.length ? gemaakt++ : overgeslagen++;
   }
-  werkPlanningBij(ORG).catch(() => {}); // wie op de wachtlijst staat krijgt een seintje
+  werkPlanningBij(ORG, 'wijziging').catch(() => {}); // wie op de wachtlijst staat krijgt een seintje
   res.status(201).json({ gemaakt, overgeslagen, feestdagen, afwezig, ...(geblokkeerd ? { geblokkeerd } : {}) });
 }));
 
@@ -220,6 +241,8 @@ function uitgebreid(wo, o) {
   const v = klantVenster(wo, o.instellingen);
   return {
     ...wo, plan_url: planUrl(wo), volg_url: volgUrl(wo),
+    // De handtekening zelf hoort niet in lijsten; die staat alleen bij de details van de werkorder.
+    akkoord: zonderHandtekening(wo.akkoord),
     gepland: minTekst(wo.gepland_aankomst_min), verwacht: minTekst(wo.eta_min),
     klant_venster: v ? `${minTekst(v.van)} - ${minTekst(v.tot)}` : '',
     tijdvak: o.instellingen.tijdvakken.find(t => t.code === wo.tijdvak_code)?.label || (wo.spoed ? 'spoed' : ''),
@@ -265,8 +288,10 @@ beheer.get('/werkorders', veilig(async (req, res) => {
 }));
 
 beheer.post('/werkorders', veilig(async (req, res) => {
-  const wo = await slaWerkorderOp({ ...req.body, referentie: req.body.referentie || `H-${Date.now().toString(36).toUpperCase()}` }, ORG, req.gebruiker.naam);
-  res.status(201).json({ ...wo, plan_url: planUrl(wo) });
+  const nieuw = await slaWerkorderOp({ ...req.body, referentie: req.body.referentie || `H-${Date.now().toString(36).toUpperCase()}` }, ORG, req.gebruiker.naam);
+  // Opnieuw gelezen: bij dynamisch plannen (0.22) kan de klant in plaats van de planlink "je hoort van ons" hebben gekregen.
+  const [wo] = await q('SELECT * FROM werkorders WHERE id=$1', [nieuw.id]);
+  res.status(201).json({ ...wo, akkoord: zonderHandtekening(wo.akkoord), plan_url: planUrl(wo) });
 }));
 
 /** Kantoor zet een werkorder handmatig op een rit (mag ook buiten de regels om, bv. spoed). */

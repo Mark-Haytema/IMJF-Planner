@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Proeffoto: ketting en tandwiel">
+<rect width="800" height="600" fill="#E6E0EA"/>
+<rect y="470" width="800" height="130" fill="#000" opacity=".12"/>
+<g fill="none" stroke="#1F1F1F" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="270" cy="300" r="120" stroke-dasharray="18 14" stroke-width="16"/><circle cx="270" cy="300" r="84" stroke-width="5"/><circle cx="270" cy="300" r="20" fill="#1F1F1F"/><circle cx="600" cy="300" r="52" stroke-dasharray="12 10" stroke-width="12"/><circle cx="600" cy="300" r="12" fill="#1F1F1F"/><path d="M270 180 L600 248 M270 420 L600 352" stroke-dasharray="20 10" stroke="#F18C25" stroke-width="12"/><path d="M270 300 L170 420" stroke-width="16"/><rect x="130" y="412" width="70" height="26" rx="8" fill="#1F1F1F"/>
+</g>
+<text x="32" y="560" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700" fill="#1F1F1F" opacity=".7">Proeffoto · ketting en tandwiel</text>
+</svg>
